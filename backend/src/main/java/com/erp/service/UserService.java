@@ -21,5 +21,29 @@ public class UserService {
 
     public List<User> getAllUsers() {
         return userRepository.findAll();
+    
+    }
+
+    public User getUserById(Long id) {
+        return userRepository.findById(id).orElse(null);
+    }
+
+    
+
+
+    public User updateUser(Long id, User updatedUser) {
+
+        User existingUser = userRepository.findById(id).orElse(null);
+
+        if (existingUser == null) {
+        return null;
+        }
+
+        existingUser.setName(updatedUser.getName());
+        existingUser.setEmail(updatedUser.getEmail());
+        existingUser.setPassword(updatedUser.getPassword());
+        existingUser.setRole(updatedUser.getRole());
+
+        return userRepository.save(existingUser);
     }
 }
