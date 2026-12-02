@@ -1,74 +1,78 @@
-# ERP System
+# 🏗️ Malgudi ERP System
 
-An ERP system under active development with a Spring Boot REST API, a React frontend, and MySQL persistence.
+Enterprise Resource Planning (ERP) web application built with **Java 17**, **Spring Boot 3.5**, **React 19 + Vite**, and **MySQL**, integrated with **Malgudi BI Hub** for lead-to-quotation workflows.
 
-## Project Status
+---
 
-### Completed
+## ✨ Implemented Modules
 
-- Spring Boot backend initialized with Java 17 and Spring Boot 3.5.5.
-- REST endpoint available at `GET /api/hello`.
-- Standard API response DTO with message and status fields.
-- Initial JPA `User` entity with `id`, `name`, `email`, `password`, and `role` fields.
-- User repository and service layer added for creating and listing users.
-- React 19 frontend initialized with Vite.
+1. **Multi-Company Login & Tenant Isolation**
+   - Supports multiple legal entities (`MCE-CRANES`, `MCE-SPARES`, `MCE-AUTO`).
+   - Company-scoped authentication (`findByEmailAndCompanyId`) with one-click demo accounts.
+2. **Techno-Commercial Crane Quotation Generator**
+   - **Live Lead Import** from Malgudi BI Hub (`GET http://localhost:3000/api/leads`) or direct launch via **"📄 Quote"** button in BI Hub.
+   - **Dynamic Engineering Templates** for **EOT Crane**, **Jib Crane**, **Gantry Crane**, **Hoist**, and **LCS Crane**.
+   - **Auto GST Logic** (`CGST+SGST` for intra-state vs `IGST` for inter-state), Packing & Forwarding, and line-item totals.
+   - **Save to MySQL** (`POST /api/quotations`), **Saved Quotations History**, and **A4 Print / Save as PDF** letterhead view.
 
-### In Progress
+---
 
-- Build the ERP frontend screens and connect them to the backend API.
-- Add REST controllers for user creation and user listing.
-- Define the MySQL schema and seed data.
-- Add validation, authentication, error handling, and automated tests.
-
-## Tech Stack
-
-- Java 17
-- Spring Boot 3.5.5
-- Spring Web
-- Spring Data JPA / Hibernate
-- MySQL
-- React 19
-- Vite 7
-- Maven
-
-## Project Structure
+## 📁 Project Structure
 
 ```text
-backend/   Spring Boot application and REST API
-database/  Database schema and seed scripts
-docs/      Project documentation and interview preparation
-frontend/  React/Vite application
+erp-system/
+├── backend/                          # Spring Boot 3.5 (Port 8080)
+│   ├── pom.xml
+│   └── src/main/java/com/erp/
+│       ├── config/                   # CorsConfig, DataInitializer
+│       ├── controller/               # AuthController, CompanyController, QuotationController
+│       ├── dto/                      # LoginRequest/Response, CompanyDto, QuotationRequest
+│       ├── entity/                   # Company, User, Quotation, QuotationItem
+│       ├── repository/               # JpaRepository interfaces
+│       └── service/                  # AuthService, CompanyService, QuotationService
+├── frontend/                         # React 19 + Vite 7 (Port 5173)
+│   └── src/
+│       ├── components/               # LoginPage, DashboardView, QuotationBuilder
+│       ├── data/                     # craneTemplates.js
+│       ├── App.jsx
+│       └── styles.css
+├── database/                         # SQL schema notes
+└── docs/
+    ├── DAY_WISE_LEARNING_GUIDE.md    # Beginner-to-Deployment Step-by-Step Guide
+    └── Interview Prep                # Git & interview concepts
 ```
 
-## Running Locally
+---
 
-### Backend
+## 🚀 Quick Start
 
-From the `backend` directory:
+1. **Create MySQL Database:**
+   ```sql
+   CREATE DATABASE IF NOT EXISTS erp_db;
+   ```
+2. **Start Backend (Port 8080):**
+   ```powershell
+   cd backend
+   mvn spring-boot:run
+   ```
+3. **Start Frontend (Port 5173):**
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+4. *(Optional)* **Start Malgudi BI Hub (Port 3000)** to pull live leads:
+   ```powershell
+   cd "../../Dashboard/malgudi-hub/backend"
+   node server.js
+   ```
 
-```bash
-mvn spring-boot:run
-```
+---
 
-The backend runs on the default Spring Boot port, `http://localhost:8080`.
+## 📖 Learning & Interview Guide
 
-Test the initial endpoint:
-
-```text
-GET http://localhost:8080/api/hello
-```
-
-### Frontend
-
-From the `frontend` directory:
-
-```bash
-npm install
-npm run dev
-```
-
-Vite will display the local frontend URL in the terminal.
-
-## Database
-
-Database setup is not complete yet. MySQL configuration and the production schema will be added as the persistence layer is implemented. See [database/README.md](database/README.md) for the current database notes.
+New to Full-Stack Development? Read the step-by-step guide in [`docs/DAY_WISE_LEARNING_GUIDE.md`](docs/DAY_WISE_LEARNING_GUIDE.md) covering:
+- Frontend (React) → Backend (Spring Boot) → Database (MySQL & MongoDB)
+- Multi-company architecture & CORS
+- Linking BI Hub + ERP
+- Production Deployment

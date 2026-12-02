@@ -1,0 +1,132 @@
+package com.erp.service;
+
+import com.erp.dto.QuotationRequest;
+import com.erp.entity.Company;
+import com.erp.entity.Quotation;
+import com.erp.entity.QuotationItem;
+import com.erp.repository.CompanyRepository;
+import com.erp.repository.QuotationRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Service
+public class QuotationService {
+
+    private final QuotationRepository quotationRepository;
+    private final CompanyRepository companyRepository;
+
+    public QuotationService(QuotationRepository quotationRepository, CompanyRepository companyRepository) {
+        this.quotationRepository = quotationRepository;
+        this.companyRepository = companyRepository;
+    }
+
+    public List<Quotation> getQuotationsByCompany(Long companyId) {
+        return quotationRepository.findByCompanyIdOrderByIdDesc(companyId);
+    }
+
+    public Quotation getQuotationById(Long id) {
+        return quotationRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Quotation not found with id: " + id));
+    }
+
+    @Transactional
+    public Quotation createQuotation(QuotationRequest req) {
+        Company company = companyRepository.findById(req.getCompanyId())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid company ID: " + req.getCompanyId()));
+
+        Quotation quotation = new Quotation();
+        long count = quotationRepository.countByCompanyId(company.getId()) + 1;
+        int year = LocalDate.now().getYear();
+        String quoteNumber = String.format("QT-%s-%d-%03d", company.getCode(), year, count);
+
+        quotation.setQuoteNumber(quoteNumber);
+        quotation.setQuoteDate(LocalDate.now());
+        quotation.setValidityDays(req.getValidityDays() != null ? req.getValidityDays() : 30);
+        quotation.setCompany(company);
+
+        quotation.setLeadRef(req.getLeadRef());
+        quotation.setCustomerName(req.getCustomerName());
+        quotation.setContactPerson(req.getContactPerson());
+        quotation.setCustomerLocation(req.getCustomerLocation());
+        quotation.setCustomerState(req.getCustomerState());
+        quotation.setCustomerEmail(req.getCustomerEmail());
+        quotation.setCustomerPhone(req.getCustomerPhone());
+
+        quotation.setProductType(req.getProductType());
+        quotation.setSubject(req.getSubject());
+        quotation.setTechnicalSpecsJson(req.getTechnicalSpecsJson());
+
+        quotation.setSupplierScope(req.getSupplierScope());
+        quotation.setCustomerScope(req.getCustomerScope());
+        quotation.setCommercialTerms(req.getCommercialTerms());
+        quotation.setStatus(req.getStatus() != null ? req.getStatus() : "DRAFT");
+        quotation.setCreatedBy(req.getCreatedBy());
+
+        double subtotal = 0.0;
+        if (req.getItems() != null) {
+            for (QuotationRequest.QuotationItemDto itemDto : req.getItems()) {
+                QuotationItem item = new QuotationItem();
+                item.setItemName(itemDto.getItemName());
+                item.setDescription(itemDto.getDescription());
+                int qty = itemDto.getQuantity() != null ? itemDto.getQuantity() : 1;
+                double price = itemDto.getUnitPrice() != null ? itemDto.getUnitPrice() : 0.0;
+                double lineTotal = qty * price;
+                item.setQuantity(qty);
+                item.setUnit(itemDto.getUnit() != null ? itemDto.getUnit() : "Nos");
+                item.setUnitPrice(price);
+                item.setLineTotal(lineTotal);
+                item.setQuotation(quotation);
+                quotation.getItems().add(item);
+                subtotal += lineTotal;
+            }
+        }
+
+        double packing = req.getPackingForwarding() != null ? req.getPackingForwarding() : 0.0;
+        double gstRate = req.getGstRate() != null ? req.getGstRate() : 18.0;
+        double taxableAmount = subtotal + packing;
+        double gstAmount = Math.round(taxableAmount * (gstRate / 100.0) * 100.0) / 100.0;
+        double grandTotal = taxableAmount + gstAmount;
+
+        // Auto-determine CGST+SGST (intra-state) vs IGST (inter-state) if not explicitly set
+        String gstType = req.getGstType();
+        if (gstType == null || gstType.isBlank()) {
+            boolean isSameState = isCompanyHomeState(company.getCity(), req.getCustomerState());
+            gstType = isSameState ? "CGST+SGST" : "IGST";
+        }
+
+        quotation.setSubtotal(subtotal);
+        quotation.setPackingForwarding(packing);
+        quotation.setGstRate(gstRate);
+        quotation.setGstType(gstType);
+        quotation.setGstAmount(gstAmount);
+        quotation.setGrandTotal(grandTotal);
+
+        return quotationRepository.save(quotation);
+    }
+
+    @Transactional
+    public Quotation updateStatus(Long id, String status) {
+        Quotation quotation = getQuotationById(id);
+        quotation.setStatus(status);
+        return quotationRepository.save(quotation);
+    }
+
+    private boolean isCompanyHomeState(String companyCity, String customerState) {
+        if (companyCity == null || customerState == null) return false;
+        String city = companyCity.toLowerCase();
+        String state = customerState.toLowerCase();
+        if (city.contains("bengaluru") || city.contains("bangalore")) {
+            return state.contains("karnataka");
+        }
+        if (city.contains("chennai")) {
+            return state.contains("tamil nadu");
+        }
+        if (city.contains("hyderabad")) {
+            return state.contains("telangana");
+        }
+        return false;
+    }
+}
