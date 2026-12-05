@@ -41,6 +41,8 @@ public class Quotation {
     private String customerName;
     private String contactPerson;
     private String customerLocation;
+    @Column(columnDefinition = "TEXT")
+    private String customerAddress;
     private String customerState;
     private String customerEmail;
     private String customerPhone;
@@ -50,7 +52,7 @@ public class Quotation {
     private String subject;
 
     // JSON string holding product-specific technical specs (SWL, Span, HOL, Duty Class, Speeds, etc.)
-    @Column(columnDefinition = "TEXT")
+    @Column(columnDefinition = "LONGTEXT")
     private String technicalSpecsJson;
 
     // Commercials
@@ -154,6 +156,14 @@ public class Quotation {
 
     public void setCustomerLocation(String customerLocation) {
         this.customerLocation = customerLocation;
+    }
+
+    public String getCustomerAddress() {
+        return customerAddress;
+    }
+
+    public void setCustomerAddress(String customerAddress) {
+        this.customerAddress = customerAddress;
     }
 
     public String getCustomerState() {

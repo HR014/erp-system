@@ -6,7 +6,7 @@ const FALLBACK_COMPANIES = [
   { id: 3, code: 'MCE-AUTO', name: 'Malgudi Automation & Systems', city: 'Hyderabad' }
 ];
 
-export default function LoginPage({ onLoginSuccess }) {
+export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleTheme }) {
   const [companies, setCompanies] = useState([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [email, setEmail] = useState('');
@@ -113,6 +113,11 @@ export default function LoginPage({ onLoginSuccess }) {
   return (
     <div className="login-container">
       <div className="login-card">
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+          <button type="button" className="theme-toggle-btn" onClick={onToggleTheme}>
+            {theme === 'light' ? '🌙 Night Mode' : '☀️ Day Mode'}
+          </button>
+        </div>
         <div className="brand-header">
           <div className="brand-badge">Enterprise ERP Portal</div>
           <h1 className="brand-title">Malgudi ERP</h1>

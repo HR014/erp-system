@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import QuotationBuilder from './QuotationBuilder';
 
-export default function DashboardView({ userSession, initialLead, onLogout }) {
+export default function DashboardView({ userSession, initialLead, theme = 'dark', onToggleTheme, onLogout }) {
   const [activeModule, setActiveModule] = useState(initialLead ? 'quotations' : 'quotations');
 
   return (
@@ -43,6 +43,9 @@ export default function DashboardView({ userSession, initialLead, onLogout }) {
         </div>
 
         <div className="dash-user-info">
+          <button type="button" className="theme-toggle-btn" onClick={onToggleTheme}>
+            {theme === 'light' ? '🌙 Night' : '☀️ Day'}
+          </button>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '14px', fontWeight: '600' }}>{userSession.name}</div>
             <div style={{ fontSize: '12px', color: '#9ca3af' }}>

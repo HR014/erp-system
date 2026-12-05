@@ -1,155 +1,925 @@
 export const PRODUCT_TYPES = [
-  'EOT Crane',
+  'Single Girder EOT (SGEOT)',
+  'Double Girder EOT (DGEOT)',
   'Jib Crane',
-  'Gantry Crane',
-  'Hoist',
-  'LCS Crane'
+  'Gantry / Goliath Crane',
+  'Underslung Crane',
+  'Electric Wire Rope Hoist',
+  'Electric Chain Hoist (D / E / TEJ)',
+  'KBK / LCS Crane',
+  'Goods Lift'
 ];
 
+// Official Malgudi Cranes & Equipments Pvt. Ltd. Costing Catalogs (from SGEOT/DGEOT Excel)
+export const WHEEL_BLOCK_CATALOG = {
+  125: { code: 'CRWB 125', malgudi: 96000, carlstahl: 116865 },
+  160: { code: 'CRWB 160', malgudi: 118000, carlstahl: 153300 },
+  200: { code: 'CRWB 200', malgudi: 146000, carlstahl: 210000 },
+  250: { code: 'CRWB 250', malgudi: 180000, carlstahl: 276780 },
+  320: { code: 'CRWB 320', malgudi: 244000, carlstahl: 371700 },
+  400: { code: 'CRWB 400', malgudi: 326000, carlstahl: 549780 }
+};
+
+export const GANTRY_ISMB_RATES = {
+  'ISMB 200': 3007,
+  'ISMB 250': 4268,
+  'ISMB 300': 4559,
+  'ISMB 350': 5723,
+  'ISMB 400': 6790,
+  'ISMB 450': 7857,
+  'ISMB 500': 9312,
+  'ISMB 550': 11155,
+  'ISMB 600': 12998
+};
+
+export const RAIL_RATES = {
+  '40x30 Square Bar': 1500,
+  '40x32 Square Bar': 1500,
+  '40x40 Square Bar': 1800,
+  '50x30 Square Bar': 1500,
+  '50x40 Square Bar': 1900
+};
+
+export const BUSBAR_RATES = {
+  'Silver Line (125A GI Shrouded)': 1800,
+  'Safe Lane (125A GI Shrouded)': 1500,
+  'Crane Kit NBM (125A)': 1500
+};
+
+// Hoist Price Matrix by Capacity (MT) and HOL (m)
+export const HOIST_CATALOG = {
+  Malgudi: {
+    1: { 6: 140000, 9: 148000, 12: 156000 },
+    2: { 6: 155000, 9: 165000, 12: 175000 },
+    3: { 6: 160000, 9: 170000, 12: 180000 },
+    5: { 6: 195000, 9: 207000, 12: 219000 },
+    7.5: { 6: 255000, 9: 270000, 12: 285000 },
+    10: { 6: 355000, 9: 370000, 12: 385000 },
+    15: { 6: 540000, 9: 565000, 12: 590000 }
+  },
+  Carlstahl: {
+    1: { 6: 326326, 9: 335251, 12: 353101 },
+    2: { 6: 344088, 9: 353013, 12: 370863 },
+    3: { 6: 373425, 9: 382350, 12: 400200 },
+    5: { 6: 457447, 9: 466372, 12: 484222 },
+    7.5: { 6: 744737, 9: 753662, 12: 771512 },
+    10: { 6: 809034, 9: 817959, 12: 835809 },
+    15: { 6: 1278767, 9: 1305542, 12: 1305542 }
+  }
+};
+
+export const MOTOR_RATINGS = {
+  1: { hoistKw: '1.5 kW', hoistSpeed: '5 / 1.25 m/min', ctKw: '0.25 kW x 1', ltKw: '0.37 kW x 2', rope: '6.5 mm', wheelDia: 125 },
+  2: { hoistKw: '3.0 kW', hoistSpeed: '1.25 ~ 5 m/min Micro VFD', ctKw: '0.37 kW x 1', ltKw: '0.37 kW x 2', rope: '6.5 mm', wheelDia: 125 },
+  3: { hoistKw: '3.0 kW', hoistSpeed: '1.25 ~ 5 m/min Micro VFD', ctKw: '0.37 kW x 1', ltKw: '0.37 kW x 2', rope: '8.0 mm', wheelDia: 125 },
+  5: { hoistKw: '4.0 kW', hoistSpeed: '1.0 ~ 4.0 m/min Micro VFD', ctKw: '0.37 kW x 2', ltKw: '0.37 kW x 2', rope: '8.0 mm', wheelDia: 160 },
+  7.5: { hoistKw: '5.5 kW', hoistSpeed: '1.2 ~ 4.5 m/min Micro VFD', ctKw: '0.55 kW x 2', ltKw: '0.75 kW x 2', rope: '10.0 mm', wheelDia: 160 },
+  10: { hoistKw: '7.5 / 9.2 kW', hoistSpeed: '1.2 ~ 4.7 m/min Micro VFD', ctKw: '0.55 kW x 2', ltKw: '0.75 kW x 2', rope: '11 / 14 mm', wheelDia: 200 },
+  15: { hoistKw: '9.2 / 11 kW', hoistSpeed: '1.2 ~ 4.7 m/min Micro VFD', ctKw: '0.55 kW x 2', ltKw: '1.5 kW x 2', rope: '14.0 mm', wheelDia: 250 }
+};
+
+/**
+ * Calculates SGEOT or DGEOT Crane & Project Costing using Malgudi's Excel engineering formulas
+ */
+export function calculateEotCosting({
+  isDoubleGirder = false,
+  capacity = 5,
+  span = 16,
+  hol = 9,
+  bayLength = 35,
+  qty = 1,
+  hoistMake = 'Carlstahl',
+  gantrySection = 'ISMB 350',
+  railSection = '50x40 Square Bar',
+  busbarMake = 'Silver Line (125A GI Shrouded)',
+  includeGantry = false,
+  includeRailBusbar = true,
+  includeLoadCell = false,
+  includeRrc = false,
+  includeAntiCollision = false,
+  profitMarginPct = 30,
+  customSheet = null
+}) {
+  const getRate = (id, fallback) => {
+    const row = customSheet?.rows?.find((r) => r.id === id);
+    return row ? Number(row.rate) : fallback;
+  };
+
+  const cap = Number(capacity) || 5;
+  const sp = Number(span) || 16;
+  const lift = Number(hol) || 9;
+  const bay = Number(bayLength) || 0;
+  const craneQty = Number(qty) || 1;
+
+  // 1. Girder Steel Weight estimation (based on Malgudi Admin Rate Sheet)
+  const steelRatePerKg =
+    getRate('steelMaterial', 65) +
+    getRate('fabricationLabour', 25) +
+    getRate('shotBlasting', 8) +
+    getRate('steelTransport', 2);
+  const singleGirderKgPerMtr = 110 + cap * 14 + sp * 4.5;
+  const girderCount = isDoubleGirder ? 2 : 1;
+  const girderWtKg = singleGirderKgPerMtr * sp * girderCount * 1.05; // +5% scrap
+  const girderCost = girderWtKg * steelRatePerKg;
+
+  // Maintenance Platform (required on DGEOT, optional short platform on SGEOT)
+  const platformWtKg = isDoubleGirder ? sp * 75 * 1.05 : 367.5;
+  const platformCost = platformWtKg * steelRatePerKg;
+
+  // End Carriage Fabrication
+  const endCarriageCost = (30000 + sp * 1100) * (isDoubleGirder ? 1.35 : 1);
+
+  // 2. Hoist Lookup
+  const nearestCap = [1, 2, 3, 5, 7.5, 10, 15].reduce((prev, curr) =>
+    Math.abs(curr - cap) < Math.abs(prev - cap) ? curr : prev
+  );
+  const holBucket = lift <= 6 ? 6 : lift <= 9 ? 9 : 12;
+  const baseHoistPrice = HOIST_CATALOG[hoistMake]?.[nearestCap]?.[holBucket] || 466372;
+  const hoistCost = isDoubleGirder ? Math.round(baseHoistPrice * 1.65) : baseHoistPrice;
+
+  // 3. Wheel Block Lookup
+  const motorSpec = MOTOR_RATINGS[nearestCap] || MOTOR_RATINGS[5];
+  const wbDia = isDoubleGirder ? Math.max(160, motorSpec.wheelDia) : motorSpec.wheelDia;
+  const wheelBlockEntry = WHEEL_BLOCK_CATALOG[wbDia] || WHEEL_BLOCK_CATALOG[160];
+  const wheelBlockCost = hoistMake === 'Carlstahl' ? wheelBlockEntry.carlstahl : wheelBlockEntry.malgudi;
+
+  // 4. Electricals, VFD Panel & Safety (pulled from Admin Rate Sheet)
+  const vfdPanelCost = cap >= 7.5 || isDoubleGirder ? getRate('vfdPanelDg', 165000) : getRate('vfdPanelSg', 95000);
+  const limitsPendantCost = getRate('limitsPendant', 12000);
+  const festoonCableCost = sp * getRate('festoonCable', 5000);
+  const currentCollectorCost = getRate('currentCollector', 6000);
+  const loadCellCost = includeLoadCell ? getRate('loadCell', 75000) : 0;
+  const rrcCost = includeRrc ? getRate('rrc', 45000) : 0;
+  const antiCollisionCost = includeAntiCollision ? getRate('antiCollision', 15000) : 0;
+
+  const rawCraneCost =
+    girderCost +
+    platformCost +
+    endCarriageCost +
+    hoistCost +
+    wheelBlockCost +
+    vfdPanelCost +
+    limitsPendantCost +
+    festoonCableCost +
+    currentCollectorCost +
+    loadCellCost +
+    rrcCost +
+    antiCollisionCost;
+
+  const craneUnitSellingPrice = Math.round(rawCraneCost * (1 + (Number(profitMarginPct) || 30) / 100));
+  const craneWeightTon = Number(((girderWtKg + platformWtKg + 950) / 1000).toFixed(2));
+  const wheelLoadTon = Number(((craneWeightTon * 0.42) + cap * 0.38).toFixed(2));
+
+  // 5. Runway / Gantry / Busbar / Rail / I&C
+  const runwayRailMtrs = bay * 2;
+  const gantryRate = GANTRY_ISMB_RATES[gantrySection] || 5723;
+  const railRate = RAIL_RATES[railSection] || 1900;
+  const busbarRate = BUSBAR_RATES[busbarMake] || 1800;
+
+  const lineItems = [
+    {
+      itemName: `Design, Manufacturing and Supply of ${isDoubleGirder ? 'Double' : 'Single'} Girder EOT Crane (${cap}T)`,
+      description: `Span: ${sp}m | HOL: ${lift}m | ${hoistMake} Hoist | Class 2m/M5 | Fuji/Schneider VFD`,
+      quantity: craneQty,
+      unit: 'NOS',
+      unitPrice: craneUnitSellingPrice
+    }
+  ];
+
+  if (includeGantry && runwayRailMtrs > 0) {
+    lineItems.push({
+      itemName: `Design, Manufacturing & Supply of Gantry Girder (${gantrySection})`,
+      description: `Runway both sides (${runwayRailMtrs} mtrs)`,
+      quantity: runwayRailMtrs,
+      unit: 'MTR',
+      unitPrice: gantryRate
+    });
+  }
+
+  if (includeRailBusbar && bay > 0) {
+    lineItems.push({
+      itemName: `Supply of Shrouded Bus Bar 125A (${busbarMake.split(' ')[0]})`,
+      description: `4-Pole GI Shrouded DSL Bus Bar along ${bay}m bay`,
+      quantity: bay,
+      unit: 'MTR',
+      unitPrice: busbarRate
+    });
+    lineItems.push({
+      itemName: `Supply of Runway Rail (${railSection})`,
+      description: `Both sides (${runwayRailMtrs} mtrs)`,
+      quantity: runwayRailMtrs,
+      unit: 'MTR',
+      unitPrice: railRate
+    });
+  }
+
+  lineItems.push({
+    itemName: 'Installation, Testing & Commissioning (I&C)',
+    description: includeRailBusbar ? 'Crane, Bus Bar & Rail erection and load testing' : 'Site erection & commissioning',
+    quantity: craneQty,
+    unit: 'SET',
+    unitPrice: isDoubleGirder ? getRate('icDgeot', 125000) : getRate('icSgeot', 75000)
+  });
+
+  lineItems.push({
+    itemName: 'Transportation Charges',
+    description: 'Ex-Works Bhosari Pune to Customer Site',
+    quantity: 1,
+    unit: 'LOT',
+    unitPrice: getRate('transportSite', 30000)
+  });
+
+  const specs = [
+    { key: 'Crane Type', value: `${isDoubleGirder ? 'DG EOT' : 'SG EOT'} CRANE OF ${cap} MT` },
+    { key: 'Design Standard', value: 'IS:3177-1999 & IS:807-2006 (Class 2m / M5)' },
+    { key: 'Span / Height of Lift', value: `${sp} Mtr Span | ${lift} Mtr HOL` },
+    { key: 'Bay Length / Location', value: `${bay > 0 ? `${bay} Mtr` : 'Existing'} | Indoor` },
+    { key: 'Hoist Make', value: hoistMake === 'Carlstahl' ? 'Carl Stahl Craftsman (German Make)' : 'Malgudi Make (UMH-H-ICB)' },
+    { key: 'Hoist Speed & Motor', value: `${motorSpec.hoistSpeed} | ${motorSpec.hoistKw}` },
+    { key: 'Rope Dia & Falls', value: `${motorSpec.rope} | 4/1 Reeving` },
+    { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw} | Fuji VFD | Festoon Cable` },
+    { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | Fuji VFD` },
+    { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
+    { key: 'Safety Features', value: `Limit Switches, EM Disc Brakes, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+  ];
+
+  return {
+    lineItems,
+    specs,
+    craneUnitSellingPrice,
+    craneWeightTon,
+    wheelLoadTon
+  };
+}
+
+export const isModularCrane = (type) => type === 'KBK / LCS Crane';
+
+const modularCraneSpecs = (craneType) => [
+  { key: 'Type of Crane', value: craneType },
+  { key: 'Crane Capacity (SWL)', value: '' },
+  { key: 'Span / Width', value: '' },
+  { key: 'Height', value: '' },
+  { key: 'Bay Length', value: '' },
+  { key: 'Operation', value: '' },
+  { key: 'Location', value: '' },
+  { key: 'Number of CT', value: '' },
+  { key: 'Number of Hoists', value: '' },
+  { key: 'Long Travel', value: '' },
+  { key: 'Cross Travel', value: '' },
+  { key: 'Cross Travel & Long Travel Brake Type', value: '' },
+  { key: 'Painting', value: '' },
+  { key: 'MPCB Box', value: '' },
+  { key: 'Qty', value: '' },
+  ...['Column', 'Cross Support Beam', 'Runway Support Beam', 'Hardware', 'Surface Treatment']
+    .map((key) => ({ key, value: 'Our Scope', group: 'LCS Crane Structure - Malgudi Scope' }))
+];
+
+export function buildJibCraneSpecs({ rotation = 'Manual', crossTravel = 'Motorized', capacity = '', span = '', lift = '' } = {}) {
+  const motorized = rotation === 'Motorized';
+  const structure = 'Jib Crane Structure';
+  const rotationMotor = 'Motor Specification - Rotation';
+  return [
+    { key: 'Type of Crane', value: 'Jib Crane' },
+    { key: 'Crane Capacity (SWL)', value: capacity },
+    { key: 'Span / Arm Length', value: span },
+    { key: 'Total Height', value: 'Will be confirmed' },
+    { key: 'Lifting Height', value: lift },
+    { key: 'Rotation Angle', value: motorized ? '350 degrees' : '270 degrees' },
+    { key: 'Operation', value: 'From Floor Through Pendant Push Button Control' },
+    { key: 'Location', value: 'Indoor' },
+    { key: 'Hoisting (Up / Down)', value: 'Electric' },
+    { key: 'Hoist Cross Travel', value: crossTravel },
+    { key: 'Rotation Drive', value: rotation },
+    { key: 'Painting', value: 'RAL Epoxy Paint as per requirement' },
+    { key: 'MPCB Box', value: '1 No.' },
+    ...(motorized ? [
+      { key: 'RRC (Radio Remote Control)', value: 'N/A' }
+    ] : []),
+    { key: 'Hoist Make', value: '' },
+    { key: 'Column', value: 'Round Pipe', group: structure },
+    { key: 'Arm', value: motorized ? 'I Beam' : 'ISMB / Box Girder', group: structure },
+    { key: 'Vertical Support', value: 'ISMB / Box Girder', group: structure },
+    { key: 'Hardware', value: 'Standard', group: structure },
+    { key: 'Surface Treatment', value: 'Standard', group: structure },
+    ...(motorized ? [
+      { key: 'Speed', value: '0.5-1 m/min', group: rotationMotor },
+      { key: 'Motor Power', value: '2.2 kW', group: rotationMotor },
+      { key: 'Motor Make', value: 'SEW / Nord', group: rotationMotor }
+    ] : [])
+  ];
+}
+
 export const CRANE_TEMPLATES = {
-  'EOT Crane': {
-    defaultSubject: 'Techno-Commercial Offer for Supply of Single Girder EOT Crane',
-    specs: [
-      { key: 'Design Standard', value: 'IS 3177 / IS 807 (Class II / M5)' },
-      { key: 'Safe Working Load (SWL)', value: '3 Ton (3000 kg)' },
-      { key: 'Span (c/c of Gantry Rail)', value: '15.0 Meters' },
-      { key: 'Height of Lift (HOL)', value: '6.0 Meters' },
-      { key: 'Main Hoist Speed', value: '4.0 / 0.67 m/min (Dual Speed / VFD)' },
-      { key: 'Cross Travel (CT) Speed', value: '15.0 m/min (VFD Controlled)' },
-      { key: 'Long Travel (LT) Speed', value: '20.0 m/min (VFD Controlled)' },
-      { key: 'Control System', value: 'Pendant Push Button + Optional Radio Remote' },
-      { key: 'Power Supply & DSL', value: '415V, 3-Ph, 50Hz AC | Shrouded Bus Bar + C-Track Festoon' },
-      { key: 'Motors & Brakes', value: 'Crane Duty Squirrel Cage (IP55) with Electro-Magnetic Disc Brakes' }
-    ],
-    defaultItems: [
-      { itemName: 'Single Girder EOT Crane', description: 'As per technical specifications above, complete with Bridge Girder, End Carriages & Hoist Unit', quantity: 1, unit: 'Set', unitPrice: 1450000 },
-      { itemName: 'Shrouded DSL Bus Bar & Festooning', description: '4-Pole Shrouded Bus Bar for Long Travel (30m bay) + C-Track Festoon Cable System', quantity: 1, unit: 'Lot', unitPrice: 125000 },
-      { itemName: 'Erection, Testing & Commissioning', description: 'Site installation, load testing & operator handover (excluding test weights)', quantity: 1, unit: 'Job', unitPrice: 85000 }
-    ]
+  'Single Girder EOT (SGEOT)': {
+    defaultSubject: 'Offer for supply of SG EOT Crane of 5T Capacity',
+    specs: calculateEotCosting({ isDoubleGirder: false, capacity: 5, span: 16, hol: 9, bayLength: 35 }).specs,
+    defaultItems: calculateEotCosting({ isDoubleGirder: false, capacity: 5, span: 16, hol: 9, bayLength: 35 }).lineItems
+  },
+  'Double Girder EOT (DGEOT)': {
+    defaultSubject: 'Offer for supply of DG EOT Crane of 10T Capacity',
+    specs: calculateEotCosting({ isDoubleGirder: true, capacity: 10, span: 16, hol: 9, bayLength: 35 }).specs,
+    defaultItems: calculateEotCosting({ isDoubleGirder: true, capacity: 10, span: 16, hol: 9, bayLength: 35 }).lineItems
   },
   'Jib Crane': {
-    defaultSubject: 'Techno-Commercial Offer for Supply of Pillar Mounted Jib Crane',
-    specs: [
-      { key: 'Type & Standard', value: 'Free-Standing Pillar Mounted Jib Crane (IS 3177 / IS 807)' },
-      { key: 'Safe Working Load (SWL)', value: '1 Ton (1000 kg)' },
-      { key: 'Jib Arm Radius (Outreach)', value: '4.0 Meters' },
-      { key: 'Height of Lift (HOL)', value: '4.5 Meters' },
-      { key: 'Slewing Angle & Mode', value: '360° Continuous / Manual or Motorized Slewing' },
-      { key: 'Hoist Unit', value: 'Electric Chain Hoist with Motorized Trolley' },
-      { key: 'Hoisting Speed', value: '5.4 m/min' },
-      { key: 'Foundation', value: 'Base Plate with J-Type Anchor Bolts & Template Provided' }
-    ],
+    defaultSubject: 'Offer for supply of Pillar Mounted Jib Crane',
+    specs: buildJibCraneSpecs(),
     defaultItems: [
-      { itemName: 'Pillar Mounted Jib Crane (360°)', description: 'Heavy-duty tubular pillar, cantilevered I-beam jib arm, slewing bearing assembly', quantity: 1, unit: 'Set', unitPrice: 245000 },
-      { itemName: 'Electric Chain Hoist + Trolley', description: '1T Capacity, 4.5m Lift with Pendant Control & Limit Switches', quantity: 1, unit: 'Nos', unitPrice: 95000 },
-      { itemName: 'Anchor Bolts & Erection', description: 'Foundation J-Bolts template + site erection & load test', quantity: 1, unit: 'Job', unitPrice: 35000 }
+      { itemName: 'Design, Manufacturing & Supply of Pillar Mounted Jib Crane', description: 'Tubular column, slewing bearing assembly, arm & electric hoist', quantity: 1, unit: 'NOS', unitPrice: 950000 },
+      { itemName: 'Installation & Commissioning', description: 'Anchor bolt template, erection & load test', quantity: 1, unit: 'JOB', unitPrice: 65000 },
+      { itemName: 'Transportation', description: 'Ex-Works Pune to Site', quantity: 1, unit: 'LOT', unitPrice: 5000 }
     ]
   },
-  'Gantry Crane': {
-    defaultSubject: 'Techno-Commercial Offer for Supply of Outdoor Double/Single Girder Gantry Crane',
+  'Gantry / Goliath Crane': {
+    defaultSubject: 'Offer for supply of Outdoor Gantry / Goliath Crane',
     specs: [
-      { key: 'Type & Standard', value: 'Full Gantry Crane (A-Frame Legs) — IS 3177 / IS 807' },
+      { key: 'Type & Standard', value: 'Full Gantry / Goliath Crane (A-Frame Legs) — IS 3177 / IS 807' },
       { key: 'Safe Working Load (SWL)', value: '5 Ton (5000 kg)' },
-      { key: 'Span + Cantilever', value: '12.0m Span + 2.0m Cantilever (1 Side)' },
+      { key: 'Span + Cantilever', value: '12.0m Span + 2.0m Cantilever' },
       { key: 'Height of Lift (HOL)', value: '7.0 Meters' },
-      { key: 'Duty Class', value: 'M5 (Medium-Heavy Outdoor Duty)' },
-      { key: 'Outdoor Protection', value: 'IP55 Motors, Rain Canopy for Hoist, Storm Rail Clamps' },
-      { key: 'Travel Rail', value: 'ISCR-50 / CR-50 Ground Rail Compatible' },
-      { key: 'Control', value: 'Wireless Radio Remote Control (RRC) + Backup Pendant' }
+      { key: 'Duty Class', value: 'Class 2m / M5 Outdoor Duty' },
+      { key: 'Outdoor Protection', value: 'IP55 Motors, Rain Canopy, Storm Rail Clamps' },
+      { key: 'Control', value: 'Radio Remote Control (RRC) + Backup Pendant' }
     ],
     defaultItems: [
-      { itemName: 'Gantry Crane Structure & Hoist', description: 'Box-type bridge girder, A-frame legs, end carriages, wire rope hoist', quantity: 1, unit: 'Set', unitPrice: 1850000 },
-      { itemName: 'Cable Reeling Drum (Spring/Motorized)', description: 'For Long Travel power feeding along ground rail', quantity: 1, unit: 'Set', unitPrice: 110000 },
-      { itemName: 'Erection & Commissioning', description: 'Site assembly, alignment & load testing', quantity: 1, unit: 'Job', unitPrice: 120000 }
+      { itemName: 'Design, Manufacturing & Supply of Gantry Crane', description: 'Box girder, A-frame legs, end carriages & wire rope hoist', quantity: 1, unit: 'SET', unitPrice: 1850000 },
+      { itemName: 'Cable Reeling Drum & Rail', description: 'Spring/Motorized cable reel + ground rail', quantity: 1, unit: 'SET', unitPrice: 110000 },
+      { itemName: 'Erection & Commissioning', description: 'Site assembly, alignment & load testing', quantity: 1, unit: 'JOB', unitPrice: 120000 }
     ]
   },
-  'Hoist': {
-    defaultSubject: 'Techno-Commercial Offer for Supply of Electric Wire Rope / Chain Hoist',
+  'Underslung Crane': {
+    defaultSubject: 'Offer for supply of Underslung EOT Crane',
     specs: [
-      { key: 'Hoist Type', value: 'Modular Electric Wire Rope / Chain Hoist — IS 3938' },
-      { key: 'Safe Working Load (SWL)', value: '1 Ton (1000 kg)' },
-      { key: 'Height of Lift (HOL)', value: '6.0 Meters' },
-      { key: 'Reeving / Falls', value: '2/1 or 4/1 Fall' },
-      { key: 'Trolley Type', value: 'Motorized Monorail Trolley (Adjustable for ISMB 200-350)' },
-      { key: 'Hoisting Speed', value: '6.0 m/min | CT Speed: 15 m/min' },
-      { key: 'Safety Features', value: 'Upper/Lower Limit Switch, Overload Limiter, Fail-Safe Disc Brake' }
+      { key: 'Crane Type', value: 'Single Girder Underslung Crane (IS 3177)' },
+      { key: 'Safe Working Load (SWL)', value: '2 MT (2000 kg)' },
+      { key: 'Hoist Make', value: 'Carl Stahl Craftsman / Malgudi' },
+      { key: 'Suspension', value: 'Suspended from existing roof truss / portal I-beams' },
+      { key: 'Control', value: 'Pendant Push Button with VFD Smooth Start/Stop' }
     ],
     defaultItems: [
-      { itemName: 'Electric Hoist with Motorized Trolley', description: 'Complete with wire rope/load chain, hook block, control panel & pendant', quantity: 1, unit: 'Nos', unitPrice: 220000 },
-      { itemName: 'C-Track Festooning (15m)', description: 'Flat flexible cable, trolleys & C-rail track', quantity: 1, unit: 'Lot', unitPrice: 35000 }
+      { itemName: 'Design, Manufacturing & Supply of Underslung Crane', description: 'Bridge girder, underslung end carriages & hoist unit', quantity: 1, unit: 'NOS', unitPrice: 780000 },
+      { itemName: 'Installation & Commissioning', description: 'Erection & load test', quantity: 1, unit: 'JOB', unitPrice: 55000 }
     ]
   },
-  'LCS Crane': {
-    defaultSubject: 'Techno-Commercial Offer for Supply of Industrial Goods Lift (LCS Cage Crane)',
+  'Electric Wire Rope Hoist': {
+    defaultSubject: 'Offer for supply of Electric Wire Rope Hoist (Carlstahl / Malgudi)',
     specs: [
-      { key: 'Equipment Type', value: 'Wall-Supported Industrial Goods Lift (Cage Type)' },
-      { key: 'Rated Capacity', value: '1000 kg (Material Only — Non-Passenger)' },
-      { key: 'Travel & Stops', value: '9.0 Meters (G + 2 Floors / 3 Stops)' },
-      { key: 'Cage Dimensions', value: '1500 x 1500 x 2000 mm (MS Chequered Plate Floor)' },
-      { key: 'Enclosure & Gates', value: 'Weldmesh Safety Enclosure with Electro-Mechanical Interlocked Gates' },
-      { key: 'Safety Devices', value: 'Floor Limit Switches, Slack Rope Switch, Emergency Stop' }
+      { key: 'Hoist Type', value: 'Electric Wire Rope Hoist — IS 3938 (Single Girder / Monorail)' },
+      { key: 'Make / Series', value: 'Carl Stahl Craftsman (CLH) / Malgudi (UMH-H-ICB)' },
+      { key: 'Safe Working Load (SWL)', value: '2000 kg (2 Ton)' },
+      { key: 'Height of Lift (HOL)', value: '6.0 / 9.0 Meters' },
+      { key: 'Hoisting / CT Speed', value: '4.0 / 1.0 m/min | CT: 15~20 m/min (Fuji VFD)' },
+      { key: 'Trolley', value: 'Motorized Monorail Trolley (ISMB 200-350)' }
     ],
     defaultItems: [
-      { itemName: 'Goods Lift / LCS Cage System', description: 'Guide rails, structural mast, MS cage, hoist drive unit & floor control boxes', quantity: 1, unit: 'Set', unitPrice: 980000 },
-      { itemName: 'Installation & Commissioning', description: 'Erection, safety interlock testing & trial run', quantity: 1, unit: 'Job', unitPrice: 95000 }
+      { itemName: 'Supply of Electric Wire Rope Hoist with Motorized Trolley', description: 'Complete with wire rope, hook block, VFD panel & pendant', quantity: 1, unit: 'NOS', unitPrice: 344088 }
+    ]
+  },
+  'Electric Chain Hoist (D / E / TEJ)': {
+    defaultSubject: 'Offer for supply of Electric Chain Hoist (D-Series / E-Series / TEJ)',
+    specs: [
+      { key: 'Hoist Type', value: 'Electric Chain Hoist — D Series / E Series / TEJ Make' },
+      { key: 'Safe Working Load (SWL)', value: '1000 kg (1 Ton) / 250 kg / 500 kg / 2000 kg' },
+      { key: 'Height of Lift (HOL)', value: '4.0 / 6.0 Meters' },
+      { key: 'Hoisting Speed', value: '5.4 m/min (Single / Dual Speed)' },
+      { key: 'Trolley Type', value: 'Hook Suspension / Push-Pull / Geared / Motorized Trolley' },
+      { key: 'Safety Features', value: 'Upper & Lower Limit Switch, Overload Slip Clutch, EM Disc Brake' }
+    ],
+    defaultItems: [
+      { itemName: 'Supply of Electric Chain Hoist (1T, 6m Lift)', description: 'With load chain, chain bag, pendant & motorized/manual trolley', quantity: 1, unit: 'NOS', unitPrice: 125000 }
+    ]
+  },
+  'KBK / LCS Crane': {
+    defaultSubject: 'Supply of KBK System and Support Structure',
+    specs: modularCraneSpecs('KBK Rail System'),
+    defaultItems: [
+      { itemName: 'Supply of KBK / LCS Crane', description: '', quantity: 1, unit: 'SET', unitPrice: 0 }
+    ]
+  },
+  'Goods Lift': {
+    defaultSubject: 'Offer for supply of Industrial Goods Lift',
+    specs: [
+      { key: 'Equipment Type', value: 'Wall-Supported Industrial Goods Lift' },
+      { key: 'Rated Capacity', value: '' },
+      { key: 'Travel & Stops', value: '' },
+      { key: 'Safety Devices', value: 'Electro-mechanical gate interlocks, limit switches, slack rope switch' }
+    ],
+    defaultItems: [
+      { itemName: 'Design, Manufacturing & Supply of Goods Lift', description: 'Guide mast, cage, hoist drive & floor interlocks', quantity: 1, unit: 'SET', unitPrice: 980000 },
+      { itemName: 'Installation & Commissioning', description: 'Erection & safety testing', quantity: 1, unit: 'JOB', unitPrice: 95000 }
     ]
   }
 };
 
 export const DEFAULT_SUPPLIER_SCOPE =
-  '1. Engineering design, GA drawing & fabrication as per IS standards.\n' +
-  '2. Surface preparation, 2 coats red-oxide primer + 2 coats Golden Yellow / Industrial enamel paint.\n' +
-  '3. Factory Acceptance Test (FAT) & supply of equipment Ex-Works.';
+  'Submission of Drawing, QAP, Procurement of Material, Production Planning, Manufacturing of Crane.\n' +
+  'Transportation Included / Ex-Works Bhosari Pune as specified in Price Schedule.';
 
 export const DEFAULT_CUSTOMER_SCOPE =
-  '1. Civil foundation, RCC columns, gantry girders & crane runway rails (for EOT/Gantry).\n' +
-  '2. Main 415V 3-Phase power supply isolator up to DSL / Control Panel.\n' +
-  '3. Unloading crane, site storage, scaffolding & calibrated test weights during load testing.';
+  '1. Forklifts, Hydra Cranes etc. required for material movement at site in your scope.\n' +
+  '2. Load required for Load Test in your scope.\n' +
+  '3. All civil work, foundation & main 415V 3-Ph power feeder up to DSL in your scope.\n' +
+  '4. Any activities/equipment not explicitly mentioned in our scope shall be in your scope.';
+
+export const DEFAULT_PAYMENT_TERM = '100% against Proforma Invoice prior to dispatch.';
+export const DEFAULT_DELIVERY_TERM = '6 to 8 weeks from date of firm PO / GA approval.';
+
+const paymentTermsPattern = /^([\t ]*(?:\d+[.)][\t ]*)?Payment terms:[\t ]*)([^\r\n]*)(?:\r?\n[\t ]*[^\w\r\n]*Our payment terms will be:[\t ]*([^\r\n]*))?/im;
+
+export function readPaymentTerm(terms) {
+  const match = String(terms || '').match(paymentTermsPattern);
+  return (match?.[2]?.trim() || match?.[3]?.trim() || '');
+}
+
+export function formatPaymentTerms(terms, wording = readPaymentTerm(terms)) {
+  const source = String(terms || '');
+  if (!paymentTermsPattern.test(source) || !wording.trim()) return source;
+  return source.replace(paymentTermsPattern, (_match, label) => label.trimEnd() + ' ' + wording.trim());
+}
 
 export const DEFAULT_COMMERCIAL_TERMS =
-  '• Price Basis: Ex-Works our factory (Freight & Transit Insurance extra at actuals).\n' +
-  '• Payment Terms: 30% Advance with PO, 60% against Proforma Invoice before dispatch, 10% on commissioning.\n' +
-  '• Delivery Period: 6–8 Weeks from receipt of advance and GA drawing approval.\n' +
-  '• Warranty: 12 months from commissioning or 18 months from dispatch, whichever is earlier.';
+  '1. Validity: The offer is valid for 30 days from the date of receipt.\n' +
+  `2. Delivery terms: ${DEFAULT_DELIVERY_TERM}\n` +
+  '3. Price basis: The quoted prices are on each ex-work, basis.\n' +
+  '4. Packing & forwarding @2%, extra, freight charges at actual extra.\n' +
+  '5. Insurance: To be arranged by you.\n' +
+  '6. GST TAX: @18%\n' +
+  `7. Payment terms: ${DEFAULT_PAYMENT_TERM}\n` +
+  '8. Inspection: At Our Works.\n' +
+  '9. Warranty: Product supplied by us shall be warranted for material of construction, good workmanship and against any design deficiency for the period of 12 months from the date of dispatch. Equipment warranty is valid against defective workmanship and / or poor performance of the system only. Our liability is limited to repair or replace the same and not subject to any wear/tear or Modification of consumables/spares.\n' +
+  '10. Deviations: In case of any deviations or additions required in the specifications/drawings, there will be Consequent delay in delivery of the item. Cost implication due to Changes effected will be extra as mutually agreed.';
 
 export const FALLBACK_LEADS = [
   {
-    Sr: 3,
-    Date: '2025-01-14',
-    'Company Name': 'Kirloskar Brothers',
+    Sr: 608,
+    Date: '2026-11-30',
+    'Company Name': 'SIDHIGIRI ENGINEERING',
     Location: 'Pune',
     State: 'Maharashtra',
-    'Product Type': 'Hoist',
-    'Lead Owner': 'Priya Sharma',
+    'Product Type': 'Single Girder EOT (SGEOT)',
+    'Lead Owner': 'SSV',
     'Inquiry Status': 'Quotation Sent',
-    'Contact Person': 'Ashok Kirloskar',
-    'Expected Order Value': 285000,
-    Remarks: '1T Electric Hoist'
+    'Contact Person': 'Anil Borule',
+    Phone: '98819 34727',
+    Email: 'anilborule@shidhigiri.in',
+    'Expected Order Value': 4157239,
+    Remarks: '5T x 16m Span, 9m HOL, 35m Bay'
   },
   {
-    Sr: 5,
-    Date: '2025-01-25',
-    'Company Name': 'Thermax Ltd',
+    Sr: 607,
+    Date: '2026-11-30',
+    'Company Name': 'SIDHIGIRI ENGINEERING',
     Location: 'Pune',
     State: 'Maharashtra',
-    'Product Type': 'Gantry Crane',
-    'Lead Owner': 'Priya Sharma',
+    'Product Type': 'Double Girder EOT (DGEOT)',
+    'Lead Owner': 'SSV',
+    'Inquiry Status': 'Quotation Sent',
+    'Contact Person': 'Anil Borule',
+    Phone: '98819 34727',
+    Email: 'anilborule@shidhigiri.in',
+    'Expected Order Value': 3230113,
+    Remarks: '10T DGEOT x 16m Span, 9m HOL'
+  },
+  {
+    Sr: 606,
+    Date: '2026-12-02',
+    'Company Name': 'HYVA INDIA PVT LTD',
+    Location: 'Pune',
+    State: 'Maharashtra',
+    'Product Type': 'Double Girder EOT (DGEOT)',
+    'Lead Owner': 'SSV',
     'Inquiry Status': 'Inquiry',
-    'Contact Person': 'V.M. Dhyani',
-    'Expected Order Value': 950000,
-    Remarks: 'Outdoor Gantry'
-  },
-  {
-    Sr: 18,
-    Date: '2025-08-01',
-    'Company Name': 'Siemens India',
-    Location: 'Pune',
-    State: 'Maharashtra',
-    'Product Type': 'EOT Crane',
-    'Lead Owner': 'Amit Shah',
-    'Inquiry Status': 'Quotation Sent',
-    'Contact Person': 'Suresh Prabhu',
-    'Expected Order Value': 2200000,
-    Remarks: '3T 15M Span EOT'
+    'Contact Person': 'Pradip Sir',
+    Phone: '7875959254',
+    Email: 'pdhage@hyva.com',
+    'Expected Order Value': 3753143,
+    Remarks: '10T DGEOT x 21.7m Span, 9m HOL'
   }
 ];
+
+// Real Historical Malgudi Quotations Reference Catalog (from SGEOT/DGEOT Excel & Word Samples)
+export const HISTORICAL_QUOTES_CATALOG = [
+  {
+    refNo: '608-SIDHIGIRI-SGEOT-5T',
+    customer: 'SIDHIGIRI ENGINEERING',
+    date: '2026-12-03',
+    productType: 'Single Girder EOT (SGEOT)',
+    capacity: 5,
+    span: 16,
+    hol: 9,
+    bayLength: 35,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 1957119,
+    projectCost: 4157239,
+    source: 'Malgudi Archive'
+  },
+  {
+    refNo: '607-SIDHIGIRI-DGEOT-10T',
+    customer: 'SIDHIGIRI ENGINEERING',
+    date: '2026-12-03',
+    productType: 'Double Girder EOT (DGEOT)',
+    capacity: 10,
+    span: 16,
+    hol: 9,
+    bayLength: 35,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 2922113,
+    projectCost: 3230113,
+    source: 'Malgudi Archive'
+  },
+  {
+    refNo: '606-HYVA-DGEOT-10T',
+    customer: 'HYVA INDIA PVT LTD',
+    date: '2026-12-03',
+    productType: 'Double Girder EOT (DGEOT)',
+    capacity: 10,
+    span: 21.7,
+    hol: 9,
+    bayLength: 0,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 3598143,
+    projectCost: 3753143,
+    source: 'Malgudi Archive'
+  },
+  {
+    refNo: '601-JOHNFINLAY-SGEOT-10T',
+    customer: 'JOHN FINLAY MINING EQUIPMENT',
+    date: '2026-11-30',
+    productType: 'Single Girder EOT (SGEOT)',
+    capacity: 10,
+    span: 27.5,
+    hol: 9,
+    bayLength: 40,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 2687277,
+    projectCost: 6698953,
+    source: 'Malgudi Archive'
+  },
+  {
+    refNo: 'REF-SHREE-PAINTS-5T',
+    customer: 'Shree Paints',
+    date: '2026-10-15',
+    productType: 'Single Girder EOT (SGEOT)',
+    capacity: 5,
+    span: 10,
+    hol: 8.5,
+    bayLength: 22,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 1188862,
+    projectCost: 1383462,
+    source: 'Excel Costing'
+  },
+  {
+    refNo: 'REF-KIRLOSKAR-5T',
+    customer: 'Kirloskar Chillars',
+    date: '2026-10-20',
+    productType: 'Single Girder EOT (SGEOT)',
+    capacity: 5,
+    span: 18.5,
+    hol: 7.5,
+    bayLength: 110,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 2109706,
+    projectCost: 9310319,
+    source: 'Excel Costing'
+  },
+  {
+    refNo: 'REF-DUNCUN-10T',
+    customer: 'Duncun',
+    date: '2026-10-12',
+    productType: 'Single Girder EOT (SGEOT)',
+    capacity: 10,
+    span: 18,
+    hol: 6,
+    bayLength: 67,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 2351065,
+    projectCost: 2861565,
+    source: 'Excel Costing'
+  },
+  {
+    refNo: 'REF-FM-LOGISTIC-3T',
+    customer: 'FM Logistic',
+    date: '2026-10-18',
+    productType: 'Single Girder EOT (SGEOT)',
+    capacity: 3,
+    span: 10,
+    hol: 9,
+    bayLength: 20,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 1365683,
+    projectCost: 1549683,
+    source: 'Excel Costing'
+  },
+  {
+    refNo: 'REF-PRIME-INFRA-DGEOT-15T',
+    customer: 'Prime Building Infra',
+    date: '2026-11-05',
+    productType: 'Double Girder EOT (DGEOT)',
+    capacity: 15,
+    span: 13,
+    hol: 6.5,
+    bayLength: 83,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 3078952,
+    projectCost: 3471652,
+    source: 'Excel Costing'
+  },
+  {
+    refNo: 'REF-EBNAR-DGEOT-15T',
+    customer: 'Ebnar India',
+    date: '2026-11-10',
+    productType: 'Double Girder EOT (DGEOT)',
+    capacity: 15,
+    span: 15,
+    hol: 9,
+    bayLength: 75,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 2960163,
+    projectCost: 6297827,
+    source: 'Excel Costing'
+  },
+  {
+    refNo: 'REF-BELLATOR-DGEOT-10T',
+    customer: 'Bellator',
+    date: '2026-11-12',
+    productType: 'Double Girder EOT (DGEOT)',
+    capacity: 10,
+    span: 28,
+    hol: 8,
+    bayLength: 31,
+    hoistMake: 'Carlstahl',
+    craneUnitPrice: 7089583,
+    projectCost: 7437283,
+    source: 'Excel Costing'
+  }
+];
+
+function extractNumber(str, fallback = 0) {
+  const m = String(str || '').match(/[\d.]+/);
+  return m ? Number(m[0]) : fallback;
+}
+
+/**
+ * Finds matching earlier quotations from both MySQL saved quotes and Malgudi's historical archive
+ * based on Product Type, Capacity, Span, HOL, and Hoist Make.
+ */
+export function findMatchingQuotations(params, savedQuotes = []) {
+  const targetType = params.productType || '';
+  const targetCap = Number(params.capacity) || 0;
+  const targetSpan = Number(params.span) || 0;
+  const targetHol = Number(params.hol) || 0;
+  const targetHoist = (params.hoistMake || '').toLowerCase();
+
+  // Normalize saved MySQL quotes into comparable records
+  const normalizedSaved = (savedQuotes || []).map((q) => {
+    let specs = [];
+    try {
+      const saved = JSON.parse(q.technicalSpecsJson || '[]');
+      const primary = Array.isArray(saved) ? saved : saved?.specs;
+      specs = Array.isArray(primary) ? primary.filter(row => row && typeof row === 'object') : [];
+    } catch {
+      specs = [];
+    }
+    const specText = specs.map((s) => `${s.key}:${s.value}`).join(' | ');
+    const spanSpec = specs.find((s) => /span/i.test(s.key))?.value || '';
+    const capSpec = specs.find((s) => /type|capacity|swl/i.test(s.key))?.value || '';
+    const hoistSpec = specs.find((s) => /hoist make/i.test(s.key))?.value || '';
+
+    const spanParts = String(spanSpec).split('|');
+    const parsedSpan = extractNumber(spanParts[0], 0);
+    const parsedHol = spanParts[1] ? extractNumber(spanParts[1], 0) : extractNumber(specs.find((s) => /hol|lift/i.test(s.key))?.value, 0);
+    const parsedCap = extractNumber(capSpec, 0);
+    const firstItem = (q.items || [])[0];
+
+    return {
+      refNo: q.quoteNumber,
+      customer: q.customerName,
+      date: q.quoteDate,
+      productType: q.productType,
+      capacity: parsedCap,
+      span: parsedSpan,
+      hol: parsedHol,
+      hoistMake: /carl/i.test(hoistSpec) ? 'Carlstahl' : 'Malgudi',
+      craneUnitPrice: firstItem ? firstItem.unitPrice : q.subtotal,
+      projectCost: q.subtotal,
+      items: q.items,
+      technicalSpecsJson: q.technicalSpecsJson,
+      source: 'ERP Saved DB',
+      rawSpecHint: specText
+    };
+  });
+
+  const pool = [...normalizedSaved, ...HISTORICAL_QUOTES_CATALOG];
+
+  return pool
+    .map((entry) => {
+      let score = 0;
+
+      // 1. Product Type match (35 pts)
+      if (entry.productType === targetType) {
+        score += 35;
+      } else if (
+        (entry.productType || '').includes('EOT') &&
+        targetType.includes('EOT')
+      ) {
+        score += 10;
+      }
+
+      // 2. Capacity match (30 pts)
+      if (entry.capacity && targetCap) {
+        const capDiff = Math.abs(entry.capacity - targetCap);
+        if (capDiff === 0) score += 30;
+        else if (capDiff <= 2.5) score += 18;
+        else if (capDiff <= 5) score += 8;
+      }
+
+      // 3. Span match (20 pts)
+      if (entry.span && targetSpan) {
+        const spanDiff = Math.abs(entry.span - targetSpan);
+        if (spanDiff === 0) score += 20;
+        else if (spanDiff <= 2) score += 14;
+        else if (spanDiff <= 5) score += 8;
+      }
+
+      // 4. HOL match (10 pts)
+      if (entry.hol && targetHol) {
+        const holDiff = Math.abs(entry.hol - targetHol);
+        if (holDiff === 0) score += 10;
+        else if (holDiff <= 1.5) score += 6;
+      }
+
+      // 5. Hoist Make match (5 pts)
+      if (entry.hoistMake && targetHoist && entry.hoistMake.toLowerCase().includes(targetHoist)) {
+        score += 5;
+      }
+
+      return {
+        ...entry,
+        matchScore: Math.min(100, score),
+        isExact: score >= 95
+      };
+    })
+    .filter((e) => e.matchScore >= 45)
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 4);
+}
+
+export const PRODUCT_SHORT_CODES = {
+  'Single Girder EOT (SGEOT)': 'SGEOT',
+  'Double Girder EOT (DGEOT)': 'DG EOT',
+  'Jib Crane': 'JC',
+  'Gantry / Goliath Crane': 'GANTRY',
+  'Underslung Crane': 'UC',
+  'Electric Wire Rope Hoist': 'WRH',
+  'Electric Chain Hoist (D / E / TEJ)': 'CH',
+  'KBK / LCS Crane': 'KBK',
+  'Goods Lift': 'GL'
+};
+
+export function formatMalgudiQuoteNo({
+  seqNo = 610,
+  revNo = 0,
+  customerName = '',
+  productType = 'Single Girder EOT (SGEOT)',
+  capacity = '',
+  dateStr = ''
+}) {
+  const cleanCust = (customerName || 'CUSTOMER')
+    .toUpperCase()
+    .replace(/\b(PVT\.?|LTD\.?|PRIVATE|LIMITED|INDIA|SYSTEMS?)\b/g, '')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .join(' ') || 'CUSTOMER';
+
+  const prodCode = PRODUCT_SHORT_CODES[productType] || 'EOT';
+  const capVal = Number(capacity);
+  const capLabel = capVal > 0 ? (capVal < 1 ? `${Math.round(capVal * 1000)}KG` : `${capVal}T`)
+    : capacity === 0 || capacity === '0' ? 'NA' : '';
+
+  const d = dateStr ? new Date(dateStr) : new Date();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmtDate = isNaN(d.getTime())
+    ? '4-Dec-26'
+    : `${d.getDate()}-${months[d.getMonth()]}-${String(d.getFullYear()).slice(-2)}`;
+
+  const revPart = revNo > 0 ? `-R${revNo}` : '';
+  return [`${seqNo}${revPart}`, cleanCust, prodCode, capLabel, fmtDate].filter(Boolean).join('-');
+}
+
+export function parseCapacityTon(text, fallback = 5) {
+  const str = String(text || '');
+  // Check kg first (e.g. "500 kg", "3000kg", "1000 KG")
+  const kgMatch = str.match(/([\d.]+)\s*kg/i);
+  if (kgMatch) {
+    const kg = Number(kgMatch[1]);
+    if (kg > 0) return Number((kg / 1000).toFixed(2));
+  }
+  // Check Ton / MT / T (e.g. "3T", "3 T", "5 MT", "10 Ton", "SWL: 3")
+  const tonMatch = str.match(/(?:SWL[:\s]*)?([\d.]+)\s*(?:MT|TONS?|T)\b/i) || str.match(/SWL[:\s]*([\d.]+)/i);
+  if (tonMatch) {
+    const t = Number(tonMatch[1]);
+    if (t > 0 && t <= 100) return t;
+  }
+  return fallback;
+}
+
+export function buildHoistSpecs({
+  isChainHoist = false,
+  capacity = 3,
+  hol = 6,
+  hoistMake = 'Carlstahl',
+  flangeWidth = 'Confirm while PO release'
+}) {
+  const cap = Number(capacity) || 3;
+  const lift = Number(hol) || 6;
+  const flangeLabel = String(flangeWidth || '').trim() || 'Confirm while PO release';
+  const nearestCap = [1, 2, 3, 5, 7.5, 10, 15].reduce((prev, curr) =>
+    Math.abs(curr - cap) < Math.abs(prev - cap) ? curr : prev
+  );
+  const motorSpec = MOTOR_RATINGS[nearestCap] || MOTOR_RATINGS[3];
+  const makeLabel = hoistMake === 'Carlstahl' ? 'Carlstahl Craftsman' : 'Malgudi';
+
+  let modelNo = '';
+  if (isChainHoist) {
+    modelNo = cap <= 1 ? 'CA2010-1-100-C' : cap <= 2 ? 'CA2020-2-100-C' : `CA20${Math.round(cap * 10)}`;
+  } else {
+    const clhMap = { 1: 'CLH 01', 2: 'CLH 02', 3: 'CLH 03', 5: 'CLH 05', 7.5: 'CLH 07', 10: 'CLH 10', 15: 'CLH 11' };
+    modelNo = hoistMake === 'Carlstahl'
+      ? (clhMap[nearestCap] || 'CLH 03')
+      : `MA-${cap}T-WR`;
+  }
+
+  const weightKg = isChainHoist ? (cap <= 1 ? 79 : 115) : (cap <= 1 ? 270 : cap <= 2 ? 375 : cap <= 3 ? 405 : cap <= 5 ? 520 : 950);
+  const headroomMm = isChainHoist ? 598 : (cap <= 2 ? 520 : cap <= 3 ? 550 : cap <= 5 ? 600 : 720);
+
+  return [
+    { key: 'Make', value: makeLabel },
+    { key: 'Model No.', value: modelNo },
+    { key: 'Load Capacity (SWL)', value: `${Math.round(cap * 1000)} Kg (${cap} MT)` },
+    { key: 'Height of Clear Lift', value: `${lift} Meters` },
+    { key: 'Flange Width (Beam)', value: flangeLabel },
+    { key: 'Lifting speed fast/slow', value: isChainHoist ? '8 / 2 m/min' : motorSpec.hoistSpeed },
+    { key: 'Class of Duty (FEM / ISO)', value: '2m / M5' },
+    { key: 'Head Room', value: `${headroomMm} mm` },
+    { key: isChainHoist ? 'Chain' : 'Wire Rope', value: isChainHoist ? '7 x 21 (BS EN818-7) DAT Type' : `${motorSpec.rope}, 6x36 Steel Core` },
+    { key: 'No. of Falls', value: isChainHoist ? (cap <= 1 ? '1' : '2') : '4/1 Reeving' },
+    { key: 'Ambient Temp.', value: '-10°C to 50°C' },
+    { key: 'Application', value: 'Indoor' },
+    { key: 'Gear Box', value: 'Helical Gearbox (Oil Lubricated)' },
+    { key: 'Hook', value: 'DIN 15401 – Single Shank Swivel Hook' },
+    { key: 'Paint', value: 'Powder coated with Black & Red / RAL 1028' },
+    { key: 'Over Travel Limit', value: 'Electrical Limit Switch (Upper & Lower)' },
+    { key: 'Overload Protection', value: isChainHoist ? 'Mechanical Slipping Clutch' : 'Mechanical with Disc Springs / Overload Relay' },
+    { key: 'Connectors', value: 'Plug In type for Pendant and Input Supply' },
+    { key: 'Hoist Weight', value: `${weightKg} Kg` },
+    { key: 'Lifting motor power', value: isChainHoist ? '1.5 / 0.37 kW' : motorSpec.hoistKw },
+    { key: 'Control Supply', value: 'Contactor - 24 Volts AC' },
+    { key: 'Power Supply', value: '415±10% Volts, 3 Phase, 50±5% Hz, AC Supply' },
+    { key: 'Motor Enclosure', value: 'IP 55' },
+    { key: 'Hoist Brake Type', value: 'Electromagnetic Disc Brake – DC' },
+    { key: 'Cross Travel Type', value: 'Motorized Monorail Trolley (VFD Controlled)' },
+    { key: 'Travel speed fast/slow', value: '20 / 5 m/min (or 25 / 6 m/min)' },
+    { key: 'Travel motor power', value: isChainHoist ? '0.37 / 0.09 kW' : motorSpec.ctKw },
+    { key: 'Travel Brake Type', value: 'Electromagnetic Disc Brake – DC' },
+    { key: 'Additional Limit Switch', value: 'Rotary Limit Switch (Optional)' }
+  ];
+}
+
+export function buildHoistLineItems({
+  isChainHoist = false,
+  capacity = 3,
+  hol = 6,
+  qty = 1,
+  hoistMake = 'Carlstahl',
+  flangeWidth = 'Confirm while PO release'
+}) {
+  const cap = Number(capacity) || 3;
+  const lift = Number(hol) || 6;
+  const flangeLabel = String(flangeWidth || '').trim() || 'Confirm while PO release';
+  const nearestCap = [1, 2, 3, 5, 7.5, 10, 15].reduce((prev, curr) =>
+    Math.abs(curr - cap) < Math.abs(prev - cap) ? curr : prev
+  );
+  const holBucket = lift <= 6 ? 6 : lift <= 9 ? 9 : 12;
+  const basePrice = isChainHoist
+    ? Math.round(95000 + cap * 35000 + lift * 3000)
+    : (HOIST_CATALOG[hoistMake]?.[nearestCap]?.[holBucket] || 373425);
+
+  return [
+    {
+      itemName: `Supply of ${cap}T ${isChainHoist ? 'Electric Chain Hoist' : 'Electric Wire Rope Hoist'} (${hoistMake})`,
+      description: `SWL: ${cap} MT | HOL: ${lift}m | Flange: ${flangeLabel} | Motorized Trolley | VFD Panel & Pendant`,
+      quantity: Number(qty) || 1,
+      unit: 'NOS',
+      unitPrice: basePrice
+    },
+    {
+      itemName: 'C-Track Festooning & Power Cable',
+      description: 'Flexible flat cable with trolleys & end clamps',
+      quantity: 1,
+      unit: 'LOT',
+      unitPrice: 25000
+    }
+  ];
+}

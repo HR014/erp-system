@@ -22,6 +22,16 @@ function getLeadFromUrl() {
 export default function App() {
   const [session, setSession] = useState(null);
   const [initialLead, setInitialLead] = useState(() => getLeadFromUrl());
+  const [theme, setTheme] = useState(() => localStorage.getItem('erp_theme') || 'dark');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('erp_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   useEffect(() => {
     const saved = sessionStorage.getItem('erp_session');
@@ -48,10 +58,12 @@ export default function App() {
     <DashboardView
       userSession={session}
       initialLead={initialLead}
+      theme={theme}
+      onToggleTheme={toggleTheme}
       onClearInitialLead={() => setInitialLead(null)}
       onLogout={handleLogout}
     />
   ) : (
-    <LoginPage onLoginSuccess={handleLoginSuccess} />
+    <LoginPage onLoginSuccess={handleLoginSuccess} theme={theme} onToggleTheme={toggleTheme} />
   );
 }

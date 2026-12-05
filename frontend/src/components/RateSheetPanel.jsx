@@ -1,0 +1,216 @@
+import React, { useState, useEffect } from 'react';
+import {
+  RATE_SHEET_MODULES,
+  DEFAULT_RATE_SHEETS,
+  getModuleKeyForProduct
+} from '../data/rateSheetDefaults';
+
+export default function RateSheetPanel({
+  userSession,
+  activeProductType,
+  rateSheets,
+  onUpdateRateSheet,
+  onApplyNonEotSheet
+}) {
+  const [selectedModule, setSelectedModule] = useState(() =>
+    getModuleKeyForProduct(activeProductType)
+  );
+  const [inflationInput, setInflationInput] = useState(5);
+  const [saveNote, setSaveNote] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const isAdmin = (userSession?.role || '').toUpperCase().includes('ADMIN');
+
+  // Auto-switch right-side sheet when product type changes on the left
+  useEffect(() => {
+    setSelectedModule(getModuleKeyForProduct(activeProductType));
+  }, [activeProductType]);
+
+  const currentSheet = rateSheets[selectedModule] || DEFAULT_RATE_SHEETS[selectedModule];
+
+  const handleRowRateChange = (rowId, newVal) => {
+    if (!isAdmin) return;
+    const updatedRows = currentSheet.rows.map((r) =>
+      r.id === rowId ? { ...r, rate: Number(newVal) || 0 } : r
+    );
+    onUpdateRateSheet(selectedModule, { ...currentSheet, rows: updatedRows });
+  };
+
+  const handleApplyInflation = () => {
+    if (!isAdmin) return;
+    const pct = Number(inflationInput) || 0;
+    const factor = 1 + pct / 100;
+    const updatedRows = currentSheet.rows.map((r) => ({
+      ...r,
+      rate: Math.round(r.rate * factor)
+    }));
+    const nextInflation = (Number(currentSheet.inflationPct) || 0) + pct;
+    onUpdateRateSheet(selectedModule, {
+      ...currentSheet,
+      inflationPct: nextInflation,
+      rows: updatedRows
+    });
+    setSaveNote(`Applied ${pct >= 0 ? '+' : ''}${pct}% inflation to ${selectedModule}. Click Save to persist.`);
+  };
+
+  const handleResetDefaults = () => {
+    if (!isAdmin) return;
+    const def = DEFAULT_RATE_SHEETS[selectedModule];
+    onUpdateRateSheet(selectedModule, JSON.parse(JSON.stringify(def)));
+    setSaveNote('Reset to factory base rates.');
+  };
+
+  const handleSaveToServer = async () => {
+    if (!isAdmin) return;
+    setIsSaving(true);
+    setSaveNote('');
+
+    // Always persist in localStorage
+    const nextAll = { ...rateSheets, [selectedModule]: currentSheet };
+    localStorage.setItem('erp_rate_sheets', JSON.stringify(nextAll));
+
+    try {
+      const res = await fetch(`http://localhost:8080/api/rates/${selectedModule}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ratesJson: JSON.stringify(currentSheet),
+          updatedBy: userSession?.name || 'Admin'
+        })
+      });
+      if (res.ok) {
+        setSaveNote('✅ Saved to MySQL Rate Sheet!');
+      } else {
+        setSaveNote('💾 Saved locally (backend returned error).');
+      }
+    } catch {
+      setSaveNote('💾 Saved locally (Spring Boot offline).');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <aside className="info-card rate-sheet-panel no-print">
+      <div className="card-head-row" style={{ marginBottom: '10px' }}>
+        <h3 style={{ fontSize: '15px' }}>📊 Costing Data Sheet</h3>
+        <span className="badge-pill">
+          {isAdmin ? '🔓 Admin Editable' : '🔒 Read-Only'}
+        </span>
+      </div>
+
+      <div className="form-group" style={{ marginBottom: '12px' }}>
+        <label className="form-label">Product Rate Module</label>
+        <select
+          className="select-field"
+          value={selectedModule}
+          onChange={(e) => {
+            setSelectedModule(e.target.value);
+            setSaveNote('');
+          }}
+        >
+          {RATE_SHEET_MODULES.map((m) => (
+            <option key={m.key} value={m.key}>{m.label}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Inflation Adjustment Bar */}
+      <div className="inflation-box">
+        <div style={{ fontSize: '11px', fontWeight: 700, color: '#93c5fd', marginBottom: '6px' }}>
+          INFLATION / ESCALATION ADJUSTER (Current: {currentSheet.inflationPct || 0}%)
+        </div>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <input
+            type="number"
+            className="input-field"
+            style={{ width: '90px', padding: '7px 10px' }}
+            value={inflationInput}
+            onChange={(e) => setInflationInput(e.target.value)}
+            disabled={!isAdmin}
+            title="Inflation %"
+          />
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ flex: 1, padding: '8px 10px', fontSize: '12px' }}
+            disabled={!isAdmin}
+            onClick={handleApplyInflation}
+          >
+            📈 Apply {Number(inflationInput) >= 0 ? `+${inflationInput}` : inflationInput}%
+          </button>
+        </div>
+      </div>
+
+      {/* Editable Raw Cost Table */}
+      <div className="rate-table-wrap">
+        <table className="rate-table">
+          <thead>
+            <tr>
+              <th>Component / Head</th>
+              <th>Unit</th>
+              <th style={{ textAlign: 'right' }}>Rate (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {currentSheet.rows.map((row) => (
+              <tr key={row.id}>
+                <td>{row.name}</td>
+                <td style={{ color: '#9ca3af', fontSize: '11px' }}>{row.unit}</td>
+                <td style={{ textAlign: 'right' }}>
+                  <input
+                    type="number"
+                    className="rate-cell-input"
+                    value={row.rate}
+                    disabled={!isAdmin}
+                    onChange={(e) => handleRowRateChange(row.id, e.target.value)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {saveNote && (
+        <div className="alert-box alert-info" style={{ padding: '8px 10px', fontSize: '12px', marginTop: '10px', marginBottom: '10px' }}>
+          {saveNote}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px' }}>
+        {selectedModule !== 'EOT_SHARED' && (
+          <button
+            type="button"
+            className="submit-btn"
+            style={{ padding: '9px 12px', fontSize: '12.5px' }}
+            onClick={() => onApplyNonEotSheet(selectedModule, currentSheet)}
+          >
+            ⚡ Apply {selectedModule.replace('_', ' ')} Rates to Quote
+          </button>
+        )}
+        {isAdmin && (
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ flex: 1, fontSize: '12px' }}
+              disabled={isSaving}
+              onClick={handleSaveToServer}
+            >
+              {isSaving ? 'Saving...' : '💾 Save Sheet'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ fontSize: '12px' }}
+              onClick={handleResetDefaults}
+            >
+              ↺ Reset
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

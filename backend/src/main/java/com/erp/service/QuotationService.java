@@ -27,6 +27,10 @@ public class QuotationService {
         return quotationRepository.findByCompanyIdOrderByIdDesc(companyId);
     }
 
+    public List<Quotation> getAllQuotations() {
+        return quotationRepository.findAll();
+    }
+
     public Quotation getQuotationById(Long id) {
         return quotationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Quotation not found with id: " + id));
@@ -34,16 +38,24 @@ public class QuotationService {
 
     @Transactional
     public Quotation createQuotation(QuotationRequest req) {
-        Company company = companyRepository.findById(req.getCompanyId())
+        Company company = companyRepository.findByIdForQuotationSave(req.getCompanyId())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid company ID: " + req.getCompanyId()));
 
-        Quotation quotation = new Quotation();
         long count = quotationRepository.countByCompanyId(company.getId()) + 1;
+        long seqNo = 609 + count;
         int year = LocalDate.now().getYear();
-        String quoteNumber = String.format("QT-%s-%d-%03d", company.getCode(), year, count);
+        String quoteNumber = (req.getQuoteNumber() != null && !req.getQuoteNumber().trim().isEmpty())
+                ? req.getQuoteNumber().trim()
+                : String.format("%d-%s-%d", seqNo, company.getCode(), year);
 
-        quotation.setQuoteNumber(quoteNumber);
-        quotation.setQuoteDate(LocalDate.now());
+        Quotation quotation = quotationRepository
+                .findFirstByCompanyIdAndQuoteNumberIgnoreCaseOrderByIdDesc(company.getId(), quoteNumber)
+                .orElseGet(Quotation::new);
+        if (quotation.getId() == null) {
+            quotation.setQuoteNumber(quoteNumber);
+            quotation.setQuoteDate(LocalDate.now());
+            quotation.setCreatedBy(req.getCreatedBy());
+        }
         quotation.setValidityDays(req.getValidityDays() != null ? req.getValidityDays() : 30);
         quotation.setCompany(company);
 
@@ -51,6 +63,7 @@ public class QuotationService {
         quotation.setCustomerName(req.getCustomerName());
         quotation.setContactPerson(req.getContactPerson());
         quotation.setCustomerLocation(req.getCustomerLocation());
+        quotation.setCustomerAddress(req.getCustomerAddress());
         quotation.setCustomerState(req.getCustomerState());
         quotation.setCustomerEmail(req.getCustomerEmail());
         quotation.setCustomerPhone(req.getCustomerPhone());
@@ -62,9 +75,11 @@ public class QuotationService {
         quotation.setSupplierScope(req.getSupplierScope());
         quotation.setCustomerScope(req.getCustomerScope());
         quotation.setCommercialTerms(req.getCommercialTerms());
-        quotation.setStatus(req.getStatus() != null ? req.getStatus() : "DRAFT");
-        quotation.setCreatedBy(req.getCreatedBy());
+        if (!"SENT".equals(quotation.getStatus())) {
+            quotation.setStatus(req.getStatus() != null ? req.getStatus() : "DRAFT");
+        }
 
+        quotation.getItems().clear();
         double subtotal = 0.0;
         if (req.getItems() != null) {
             for (QuotationRequest.QuotationItemDto itemDto : req.getItems()) {
@@ -112,6 +127,12 @@ public class QuotationService {
         Quotation quotation = getQuotationById(id);
         quotation.setStatus(status);
         return quotationRepository.save(quotation);
+    }
+
+    @Transactional
+    public void deleteQuotation(Long id, Long companyId) {
+        quotationRepository.findByIdAndCompanyId(id, companyId)
+                .ifPresent(quotationRepository::delete);
     }
 
     private boolean isCompanyHomeState(String companyCity, String customerState) {

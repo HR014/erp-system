@@ -5,10 +5,12 @@ import java.util.List;
 
 public class QuotationRequest {
     private Long companyId;
+    private String quoteNumber;
     private String leadRef;
     private String customerName;
     private String contactPerson;
     private String customerLocation;
+    private String customerAddress;
     private String customerState;
     private String customerEmail;
     private String customerPhone;
@@ -47,6 +49,8 @@ public class QuotationRequest {
 
     public Long getCompanyId() { return companyId; }
     public void setCompanyId(Long companyId) { this.companyId = companyId; }
+    public String getQuoteNumber() { return quoteNumber; }
+    public void setQuoteNumber(String quoteNumber) { this.quoteNumber = quoteNumber; }
     public String getLeadRef() { return leadRef; }
     public void setLeadRef(String leadRef) { this.leadRef = leadRef; }
     public String getCustomerName() { return customerName; }
@@ -55,6 +59,8 @@ public class QuotationRequest {
     public void setContactPerson(String contactPerson) { this.contactPerson = contactPerson; }
     public String getCustomerLocation() { return customerLocation; }
     public void setCustomerLocation(String customerLocation) { this.customerLocation = customerLocation; }
+    public String getCustomerAddress() { return customerAddress; }
+    public void setCustomerAddress(String customerAddress) { this.customerAddress = customerAddress; }
     public String getCustomerState() { return customerState; }
     public void setCustomerState(String customerState) { this.customerState = customerState; }
     public String getCustomerEmail() { return customerEmail; }
