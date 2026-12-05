@@ -36,3 +36,7 @@ The browser currently calls the ERP API on local port 8080 and BI Hub on the fro
 - [BI Hub setup guide](https://github.com/HR014/BI-Hub/blob/main/SETUP_GUIDE.md)
 
 Run `npm run build` from `frontend/` and `mvn test` from `backend/` to check changes. Use a development database and sample RFQs for testing.
+
+## Windows sign-in startup
+
+From the ERP checkout, run `Start_Malgudi_AutoBoot.bat --install "C:\path\to\malgudi-hub"` once to register both applications and start them. The launcher starts BI Hub, the ERP frontend, and the Spring Boot API in the background after Windows sign-in. It uses the existing MySQL and ERP backend configuration. If a service fails to start, check `%LOCALAPPDATA%\Malgudi\Startup` for logs. `Start_Malgudi_ERP.bat` starts both applications manually and opens them in the browser.
