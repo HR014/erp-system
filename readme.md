@@ -1,78 +1,38 @@
-# 🏗️ Malgudi ERP System
+# Malgudi ERP System
 
-Enterprise Resource Planning (ERP) web application built with **Java 17**, **Spring Boot 3.5**, **React 19 + Vite**, and **MySQL**, integrated with **Malgudi BI Hub** for lead-to-quotation workflows.
+ERP prepares and saves techno-commercial crane quotations from a [Malgudi BI Hub](https://github.com/HR014/BI-Hub) enquiry or a manual entry.
 
----
+## Technology stack
 
-## ✨ Implemented Modules
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React 19, JavaScript/JSX, CSS, Vite 7 |
+| Excel | SheetJS (xlsx) for hoist specifications and commercial schedules |
+| PDF | A4 browser print styles and html2pdf.js |
+| Backend | Java 17, Spring Boot 3.5.5, Spring Web, Maven |
+| Data | MySQL, Connector/J, Spring Data JPA and Hibernate |
+| Integrations | BI Hub REST API, PowerShell and classic Outlook on Windows |
 
-1. **Multi-Company Login & Tenant Isolation**
-   - Supports multiple legal entities (`MCE-CRANES`, `MCE-SPARES`, `MCE-AUTO`).
-   - Company-scoped authentication (`findByEmailAndCompanyId`) with one-click demo accounts.
-2. **Techno-Commercial Crane Quotation Generator**
-   - **Live Lead Import** from Malgudi BI Hub (`GET http://localhost:3000/api/leads`) or direct launch via **"📄 Quote"** button in BI Hub.
-   - **Dynamic Engineering Templates** for **EOT Crane**, **Jib Crane**, **Gantry Crane**, **Hoist**, and **LCS Crane**.
-   - **Auto GST Logic** (`CGST+SGST` for intra-state vs `IGST` for inter-state), Packing & Forwarding, and line-item totals.
-   - **Save to MySQL** (`POST /api/quotations`), **Saved Quotations History**, and **A4 Print / Save as PDF** letterhead view.
+## Run locally
 
----
+Install Java 17 or later, Maven, MySQL and a Node.js version supported by Vite 7, such as Node 22.12+. Create a development database named `erp_db`. Supply `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` through the backend process environment. For development, `SPRING_JPA_HIBERNATE_DDL_AUTO=update` lets Hibernate initialize and update its schema.
 
-## 📁 Project Structure
+Run `mvn spring-boot:run` from `backend/` and `npm ci` followed by `npm run dev` from `frontend/`. Open [ERP on port 5173](http://localhost:5173/) and check the [backend on port 8080](http://localhost:8080/api/hello). Start BI Hub separately on port 3000 for live leads. Use these terminal commands if the Windows launchers expect a different checkout layout.
 
-```text
-erp-system/
-├── backend/                          # Spring Boot 3.5 (Port 8080)
-│   ├── pom.xml
-│   └── src/main/java/com/erp/
-│       ├── config/                   # CorsConfig, DataInitializer
-│       ├── controller/               # AuthController, CompanyController, QuotationController
-│       ├── dto/                      # LoginRequest/Response, CompanyDto, QuotationRequest
-│       ├── entity/                   # Company, User, Quotation, QuotationItem
-│       ├── repository/               # JpaRepository interfaces
-│       └── service/                  # AuthService, CompanyService, QuotationService
-├── frontend/                         # React 19 + Vite 7 (Port 5173)
-│   └── src/
-│       ├── components/               # LoginPage, DashboardView, QuotationBuilder
-│       ├── data/                     # craneTemplates.js
-│       ├── App.jsx
-│       └── styles.css
-├── database/                         # SQL schema notes
-└── docs/
-    ├── DAY_WISE_LEARNING_GUIDE.md    # Beginner-to-Deployment Step-by-Step Guide
-    └── Interview Prep                # Git & interview concepts
-```
+The browser currently calls the ERP API on local port 8080 and BI Hub on the frontend host at port 3000. A shared deployment needs browser-reachable API URLs, allowed origins and server-enforced authentication and company access. Keep demo login and automatic schema updates in development.
 
----
+## Quotation workflow
 
-## 🚀 Quick Start
+1. Select a Hub enquiry or enter the customer manually. The product controls which technical fields appear. Unspecified values stay blank. Enter zero to display N/A.
+2. Add crane and hoist technical sheets. Choose Jib rotation and hoist cross travel separately. KBK and LCS share a template. Goods Lift has its own. Search the catalog with equivalent capacities such as 1T and 1000 kg, or import a hoist workbook. Upload, paste or drop an image onto a technical sheet.
+3. Enter or import the commercial schedule. Review each bay, GST, scope, delivery and terms. The default is 100% against Proforma Invoice prior to dispatch.
+4. Save the offer. Saving an existing reference updates that quotation within the company. **Revise Quotation** creates a separate revision. **Saved Quotations** opens offers for editing or printing and supports deletion. New offline saves can go into the current browser profile.
+5. Export the A4 quotation with its technical annexures, grouped bays and STC. The Outlook action prepares a draft. Use **Mark as Shared** after sending. BI Hub uses **QUOTATION REQ.** for draft saves and **QUOTATION SHARED** for confirmed sharing.
 
-1. **Create MySQL Database:**
-   ```sql
-   CREATE DATABASE IF NOT EXISTS erp_db;
-   ```
-2. **Start Backend (Port 8080):**
-   ```powershell
-   cd backend
-   mvn spring-boot:run
-   ```
-3. **Start Frontend (Port 5173):**
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
-4. *(Optional)* **Start Malgudi BI Hub (Port 3000)** to pull live leads:
-   ```powershell
-   cd "../../Dashboard/malgudi-hub/backend"
-   node server.js
-   ```
+## Developer references
 
----
+- [Day-wise developer guide](docs/DAY_WISE_LEARNING_GUIDE.md)
+- [Database configuration and schema](database/README.md)
+- [BI Hub setup guide](https://github.com/HR014/BI-Hub/blob/main/SETUP_GUIDE.md)
 
-## 📖 Learning & Interview Guide
-
-New to Full-Stack Development? Read the step-by-step guide in [`docs/DAY_WISE_LEARNING_GUIDE.md`](docs/DAY_WISE_LEARNING_GUIDE.md) covering:
-- Frontend (React) → Backend (Spring Boot) → Database (MySQL & MongoDB)
-- Multi-company architecture & CORS
-- Linking BI Hub + ERP
-- Production Deployment
+Run `npm run build` from `frontend/` and `mvn test` from `backend/` to check changes. Use a development database and sample RFQs for testing.
