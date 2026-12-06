@@ -718,62 +718,6 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     syncProductSpecsAndItems({ [key]: value });
   };
 
-  const applyKbkCosting = (inputs, estimate) => {
-    const { totals } = estimate;
-    const technicalInputs = {
-      ...rfqInputs, cap: Number(inputs.capacity) / 1000, span: Number(inputs.span),
-      bay: Number(inputs.runway), hol: Number(inputs.lift), qty: Number(inputs.cranesPerBay)
-    };
-    const craneName = 'Supply of KBK / LCS Crane';
-    const structureName = 'Supply of KBK Support Structure';
-    const installationName = 'KBK Installation and Commissioning';
-    const freightName = 'KBK Freight';
-    const kbkLineNames = [craneName, structureName, installationName, freightName];
-    const offerRows = [
-      { itemName: craneName, description: [
-        inputs.capacity + ' kg SWL', inputs.travel === 'manual' ? 'Manual travel' : 'Motorised travel',
-        'Span ' + inputs.span + ' m', 'Lift ' + inputs.lift + ' m', 'Bay ' + inputs.runway + ' m'
-      ].join(' | '), quantity: 1, unit: 'SET', unitPrice: totals.lcsNet }
-    ];
-    if (inputs.scope === 'with-steel') {
-      offerRows.push({ itemName: structureName, description: 'Support steel for the specified bay',
-        quantity: 1, unit: 'SET', unitPrice: totals.steelNet });
-    }
-    if (totals.installation > 0) {
-      offerRows.push({ itemName: installationName,
-        description: inputs.scope === 'with-steel' ? 'Crane and support structure' : 'Crane only',
-        quantity: 1, unit: 'JOB', unitPrice: totals.installation });
-    }
-    if (totals.freight > 0) {
-      offerRows.push({ itemName: freightName, description: '', quantity: 1, unit: 'JOB', unitPrice: totals.freight });
-    }
-    setRfqInputs(technicalInputs);
-    syncProductSpecsAndItems(technicalInputs);
-    setSpecs((prev) =>
-      prev.map((s) => {
-        const k = s.key.toLowerCase();
-        if (k === 'number of ct') return { ...s, value: `${inputs.bridges || 1} No.` };
-        if (k === 'number of hoists') return { ...s, value: `${inputs.cranesPerBay || 1} No.` };
-        if (k === 'hoist make') return { ...s, value: technicalInputs.hoistMake || 'Malgudi' };
-        if (k === 'long travel' || k === 'cross travel') {
-          return { ...s, value: inputs.travel === 'motorised' ? 'Motorised (VFD Controlled)' : 'Manual Push-Pull' };
-        }
-        if (s.group && s.group.includes('LCS Crane Structure')) {
-          return { ...s, value: inputs.scope === 'with-steel' ? 'Our Scope' : 'Customer Scope' };
-        }
-        return s;
-      })
-    );
-    setItems((current) => [...offerRows, ...current.filter((item) => !kbkLineNames.includes(item.itemName))]);
-    setPriceMode('single');
-    const kbkSubject = CRANE_TEMPLATES[productType].defaultSubject;
-    const equipmentSubject = 'Supply of KBK System';
-    if (subject === kbkSubject || subject === equipmentSubject) {
-      setSubject(inputs.scope === 'with-steel' ? kbkSubject : equipmentSubject);
-    }
-    setKbkCosting({ inputs, estimate });
-  };
-
   const handleRunCostingCalculator = () => {
     const isDG = productType.includes('DGEOT');
     const result = syncProductSpecsAndItems({
