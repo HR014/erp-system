@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import CompanyBrandingFields from './CompanyBrandingFields';
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE = '/api';
 
 function getUrlPrefill() {
   const params = new URLSearchParams(window.location.search);
@@ -14,10 +15,13 @@ function getUrlPrefill() {
 export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleTheme }) {
   const prefill = getUrlPrefill();
   const [mode, setMode] = useState(
-    prefill.mode === 'signup' ? 'signup' : prefill.mode === 'register-company' ? 'register-company' : 'login'
-  ); // 'login' | 'signup' | 'forgot' | 'register-company'
+    ['signup', 'register-company'].includes(prefill.mode) ? prefill.mode : 'login'
+  );
   const [companies, setCompanies] = useState([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [companyLinkNotice, setCompanyLinkNotice] = useState('');
+  const selectedCompany = companies.find((company) => String(company.id) === selectedCompanyId);
+  const heading = mode !== 'register-company' && selectedCompany ? selectedCompany.name : 'ERP System';
   const [loginId, setLoginId] = useState(prefill.loginId);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -35,6 +39,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
   const [newCompCode, setNewCompCode] = useState('');
   const [newCompName, setNewCompName] = useState('');
   const [newCompCity, setNewCompCity] = useState('');
+  const [newCompanyProfile, setNewCompanyProfile] = useState({});
   const [compAdminName, setCompAdminName] = useState('');
   const [compAdminLoginId, setCompAdminLoginId] = useState('');
   const [compAdminEmail, setCompAdminEmail] = useState('');
@@ -54,12 +59,15 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
       const response = await fetch(`${API_BASE}/companies/active`);
       if (response.ok) {
         const data = await response.json();
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setCompanies(data);
           const matched = preferredCode
             ? data.find((c) => c.code.toUpperCase() === preferredCode.toUpperCase())
             : null;
-          setSelectedCompanyId(String(matched ? matched.id : data[0].id));
+          setSelectedCompanyId(matched ? String(matched.id) : '');
+          setCompanyLinkNotice(preferredCode && !matched
+            ? 'The linked company is unavailable. Select an enabled company or contact HR Groups.'
+            : '');
           setApiConnected(true);
           return;
         }
@@ -74,6 +82,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
+    setPassword('');
     setErrorMessage('');
     setSuccessMessage('');
   };
@@ -83,10 +92,6 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
     setErrorMessage('');
     setSuccessMessage('');
 
-    if (!selectedCompanyId) {
-      setErrorMessage('Please select a company organization.');
-      return;
-    }
     if (!loginId.trim() || !password) {
       setErrorMessage('Please enter both Login ID and password.');
       return;
@@ -98,7 +103,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: Number(selectedCompanyId),
+          companyId: selectedCompanyId ? Number(selectedCompanyId) : null,
           loginId: loginId.trim(),
           password
         })
@@ -110,7 +115,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         setErrorMessage(data.message || 'Invalid credentials or account awaiting Admin approval.');
       }
     } catch {
-      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+      setErrorMessage('Cannot connect to the ERP backend.');
     } finally {
       setIsLoading(false);
     }
@@ -154,7 +159,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         setErrorMessage(data.message || 'Could not submit sign up request.');
       }
     } catch {
-      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+      setErrorMessage('Cannot connect to the ERP backend.');
     } finally {
       setIsLoading(false);
     }
@@ -191,7 +196,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         setErrorMessage(data.message || 'Could not submit password reset request.');
       }
     } catch {
-      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+      setErrorMessage('Cannot connect to the ERP backend.');
     } finally {
       setIsLoading(false);
     }
@@ -213,6 +218,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...newCompanyProfile,
           code: newCompCode.trim().toUpperCase(),
           name: newCompName.trim(),
           city: newCompCity.trim(),
@@ -224,15 +230,17 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
       });
       const data = await response.json();
       if (response.ok && data.success) {
-        await fetchCompanies(data.company?.code || newCompCode.trim().toUpperCase());
-        setLoginId(compAdminLoginId.trim());
-        setSuccessMessage(`${data.message} You can now Sign In with Admin Login ID '${compAdminLoginId.trim()}'.`);
+        await fetchCompanies(data.active ? data.company?.code : '');
+        setLoginId(data.created ? compAdminLoginId.trim() : '');
+        setNewCompanyProfile({});
+        setCompAdminPassword('');
+        setSuccessMessage(data.message);
         setMode('login');
       } else {
         setErrorMessage(data.message || 'Could not register company.');
       }
     } catch {
-      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+      setErrorMessage('Cannot connect to the ERP backend.');
     } finally {
       setIsLoading(false);
     }
@@ -251,10 +259,10 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         </div>
 
         <div className="brand-header">
-          <div className="brand-badge">Enterprise ERP Portal</div>
-          <h1 className="brand-title">Malgudi ERP</h1>
+          <div className="brand-badge">HR GROUPS</div>
+          <h1 className="brand-title">{heading}</h1>
           <p className="brand-subtitle">
-            {mode === 'login' && 'Sign in with your Company & Login ID'}
+            {mode === 'login' && 'Sign in with your Login ID and password'}
             {mode === 'signup' && 'Create a new ERP Login ID (requires Admin approval)'}
             {mode === 'forgot' && 'Request a Password Reset (requires Admin approval)'}
             {mode === 'register-company' && 'Register a new Company for ERP & Quotations'}
@@ -268,14 +276,14 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
             className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
             onClick={() => switchMode('login')}
           >
-            🔐 Sign In / Login
+            Sign In
           </button>
           <button
             type="button"
             className={`tab-btn ${mode === 'signup' ? 'active' : ''}`}
             onClick={() => switchMode('signup')}
           >
-            ✍️ Sign Up (New ID)
+            Sign Up
           </button>
         </div>
 
@@ -304,7 +312,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         {mode !== 'register-company' && (
           <div className="form-group">
             <div className="form-label">
-              <span>Company / Organization</span>
+              <label htmlFor="erp-company">Company / Organization</label>
               <button
                 type="button"
                 onClick={() => switchMode('register-company')}
@@ -321,17 +329,25 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
               </button>
             </div>
             <select
+              id="erp-company"
+              aria-describedby={companyLinkNotice ? 'erp-company-notice' : undefined}
               className="select-field"
               value={selectedCompanyId}
-              onChange={(e) => setSelectedCompanyId(e.target.value)}
+              onChange={(event) => {
+                setSelectedCompanyId(event.target.value);
+                setCompanyLinkNotice('');
+                setPassword('');
+                setErrorMessage('');
+              }}
             >
-              {companies.length === 0 && <option value="">No active companies loaded</option>}
+              <option value="">{mode === 'login' ? 'Select a company (optional)' : 'Select a company'}</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
-                  [{c.code}] {c.name} ({c.city})
+                  {c.name}{c.city ? ' — ' + c.city : ''} ({c.code})
                 </option>
               ))}
             </select>
+            {companyLinkNotice && <p className="form-label" id="erp-company-notice" role="status">{companyLinkNotice}</p>}
           </div>
         )}
 
@@ -557,6 +573,12 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
                 onChange={(e) => setNewCompCity(e.target.value)}
               />
             </div>
+
+            <CompanyBrandingFields
+              profile={newCompanyProfile}
+              onChange={(changes) => setNewCompanyProfile((current) => ({ ...current, ...changes }))}
+              includeContact
+            />
 
             <div className="form-group">
               <label className="form-label">Company Admin Name</label>

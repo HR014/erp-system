@@ -2,6 +2,7 @@ package com.erp.controller;
 
 import com.erp.dto.QuotationRequest;
 import com.erp.entity.Quotation;
+import com.erp.service.AuthService;
 import com.erp.service.QuotationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -11,7 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -26,44 +27,53 @@ import java.util.Map;
 public class QuotationController {
 
     private final QuotationService quotationService;
+    private final AuthService authService;
 
-    public QuotationController(QuotationService quotationService) {
+    public QuotationController(QuotationService quotationService, AuthService authService) {
         this.quotationService = quotationService;
+        this.authService = authService;
+    }
+
+    private Long companyId(String authorization) {
+        return authService.requireTenantSession(authorization).getCompany().getId();
     }
 
     @GetMapping
-    public List<Quotation> listByCompany(@RequestParam(required = false) Long companyId) {
-        if (companyId == null) {
-            return quotationService.getAllQuotations();
-        }
-        return quotationService.getQuotationsByCompany(companyId);
+    public List<Quotation> listByCompany(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        return quotationService.getQuotationsByCompany(companyId(authorization));
     }
 
     @GetMapping("/{id}")
-    public Quotation getOne(@PathVariable Long id) {
-        return quotationService.getQuotationById(id);
+    public Quotation getOne(@PathVariable Long id,
+                            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return quotationService.getQuotationById(id, companyId(authorization));
     }
 
     @PostMapping
-    public ResponseEntity<Quotation> create(@RequestBody QuotationRequest request) {
-        Quotation saved = quotationService.createQuotation(request);
-        return ResponseEntity.ok(saved);
+    public ResponseEntity<Quotation> create(@RequestBody QuotationRequest request,
+                                            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        request.setCompanyId(companyId(authorization));
+        return ResponseEntity.ok(quotationService.createQuotation(request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id, @RequestParam Long companyId) {
-        quotationService.deleteQuotation(id, companyId);
+    public ResponseEntity<Void> delete(@PathVariable Long id,
+                                       @RequestHeader(value = "Authorization", required = false) String authorization) {
+        quotationService.deleteQuotation(id, companyId(authorization));
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<Quotation> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+    public ResponseEntity<Quotation> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body,
+                                                  @RequestHeader(value = "Authorization", required = false) String authorization) {
         String status = body.getOrDefault("status", "SENT");
-        return ResponseEntity.ok(quotationService.updateStatus(id, status));
+        return ResponseEntity.ok(quotationService.updateStatus(id, companyId(authorization), status));
     }
 
     @PostMapping("/open-outlook-draft")
-    public ResponseEntity<Map<String, String>> openOutlookDraft(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<Map<String, String>> openOutlookDraft(@RequestBody Map<String, String> payload,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        companyId(authorization);
         try {
             String to = payload.getOrDefault("to", "");
             String cc = payload.getOrDefault("cc", "");

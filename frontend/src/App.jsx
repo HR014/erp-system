@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import LoginPage from './components/LoginPage';
 import DashboardView from './components/DashboardView';
+import OwnerDashboard from './components/OwnerDashboard';
 import './styles.css';
 
 function getLeadFromUrl() {
@@ -18,6 +19,14 @@ function getLeadFromUrl() {
     expectedValue: params.get('value') || 0
   };
 }
+
+const normalizeCompanyName = (name, companyCode) => {
+  const raw = String(name || '').trim();
+  if (companyCode === 'MCE-CRANES' || /\bmag(?:l?udi|udi)\b/i.test(raw)) {
+    return raw ? raw.replace(/\bmag(?:l?udi|udi)\b/gi, 'Malgudi') : 'Malgudi Cranes and Equipments Pvt. Ltd.';
+  }
+  return raw;
+};
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -37,22 +46,81 @@ export default function App() {
     const saved = sessionStorage.getItem('erp_session');
     if (saved) {
       try {
-        setSession(JSON.parse(saved));
+        const storedSession = JSON.parse(saved);
+        const linkedCompany = new URLSearchParams(window.location.search).get('companyCode');
+        if (!linkedCompany || storedSession?.companyCode?.toUpperCase() === linkedCompany.trim().toUpperCase()) {
+          setSession(storedSession);
+        }
       } catch {
         sessionStorage.removeItem('erp_session');
       }
     }
   }, []);
 
+  const sessionToken = session?.token;
+  useEffect(() => {
+    if (!sessionToken) return;
+    const request = new AbortController();
+
+    async function refreshCompanyProfile() {
+      try {
+        const response = await fetch('/api/companies/quotation-profile', {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+          signal: request.signal
+        });
+        if (response.status === 401 || response.status === 403) {
+          if (!request.signal.aborted) {
+            sessionStorage.removeItem('erp_session');
+            setSession(null);
+          }
+          return;
+        }
+        if (!response.ok) return;
+        const profile = await response.json();
+        if (request.signal.aborted) return;
+        setSession((current) => {
+          if (current?.token !== sessionToken) return current;
+          const normalizedName = normalizeCompanyName(profile.name, current?.companyCode);
+          return { ...current, companyName: normalizedName, companyProfile: { ...profile, name: normalizedName } };
+        });
+      } catch {
+        // The signed-in session retains its last known profile when the API is unavailable.
+      }
+    }
+
+    refreshCompanyProfile();
+    return () => request.abort();
+  }, [sessionToken]);
+
   const handleLoginSuccess = (userData) => {
-    setSession(userData);
-    sessionStorage.setItem('erp_session', JSON.stringify(userData));
+    const url = new URL(window.location.href);
+    const linkedCompany = url.searchParams.get('companyCode');
+    if (linkedCompany) {
+      if (linkedCompany.trim().toUpperCase() !== userData.companyCode?.toUpperCase()) {
+        setInitialLead(null);
+      }
+      url.searchParams.delete('companyCode');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    const normalizedUser = {
+      ...userData,
+      companyName: normalizeCompanyName(userData.companyName, userData.companyCode),
+      ...(userData.companyProfile
+        ? { companyProfile: { ...userData.companyProfile, name: normalizeCompanyName(userData.companyProfile.name, userData.companyCode) } }
+        : {})
+    };
+    setSession(normalizedUser);
+    sessionStorage.setItem('erp_session', JSON.stringify(normalizedUser));
   };
 
   const handleLogout = () => {
     setSession(null);
     sessionStorage.removeItem('erp_session');
   };
+
+  if (session?.role === 'ROLE_PLATFORM_OWNER') {
+    return <OwnerDashboard userSession={session} onLogout={handleLogout} />;
+  }
 
   return session ? (
     <DashboardView
@@ -62,6 +130,7 @@ export default function App() {
       onToggleTheme={toggleTheme}
       onClearInitialLead={() => setInitialLead(null)}
       onLogout={handleLogout}
+      onCompanyProfileChange={(profile) => handleLoginSuccess({ ...session, companyName: profile.name, companyProfile: profile })}
     />
   ) : (
     <LoginPage onLoginSuccess={handleLoginSuccess} theme={theme} onToggleTheme={toggleTheme} />

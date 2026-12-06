@@ -12,6 +12,7 @@ public class LoginResponse {
     private Long companyId;
     private String companyCode;
     private String companyName;
+    private CompanyProfile companyProfile;
 
     public LoginResponse() {
     }
@@ -127,5 +128,12 @@ public class LoginResponse {
 
     public void setCompanyName(String companyName) {
         this.companyName = companyName;
+    }
+    public CompanyProfile getCompanyProfile() {
+        return companyProfile;
+    }
+
+    public void setCompanyProfile(CompanyProfile companyProfile) {
+        this.companyProfile = companyProfile;
     }
 }

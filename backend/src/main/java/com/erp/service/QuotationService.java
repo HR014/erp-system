@@ -6,7 +6,9 @@ import com.erp.entity.Quotation;
 import com.erp.entity.QuotationItem;
 import com.erp.repository.CompanyRepository;
 import com.erp.repository.QuotationRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -27,19 +29,19 @@ public class QuotationService {
         return quotationRepository.findByCompanyIdOrderByIdDesc(companyId);
     }
 
-    public List<Quotation> getAllQuotations() {
-        return quotationRepository.findAll();
-    }
-
-    public Quotation getQuotationById(Long id) {
-        return quotationRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Quotation not found with id: " + id));
+    public Quotation getQuotationById(Long id, Long companyId) {
+        return quotationRepository.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found."));
     }
 
     @Transactional
     public Quotation createQuotation(QuotationRequest req) {
-        Company company = companyRepository.findByIdForQuotationSave(req.getCompanyId())
+        Company company = companyRepository.findByIdForUpdate(req.getCompanyId())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid company ID: " + req.getCompanyId()));
+
+        if (!company.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "HR Groups has disabled ERP access for this company.");
+        }
 
         long count = quotationRepository.countByCompanyId(company.getId()) + 1;
         long seqNo = 609 + count;
@@ -123,8 +125,8 @@ public class QuotationService {
     }
 
     @Transactional
-    public Quotation updateStatus(Long id, String status) {
-        Quotation quotation = getQuotationById(id);
+    public Quotation updateStatus(Long id, Long companyId, String status) {
+        Quotation quotation = getQuotationById(id, companyId);
         quotation.setStatus(status);
         return quotationRepository.save(quotation);
     }

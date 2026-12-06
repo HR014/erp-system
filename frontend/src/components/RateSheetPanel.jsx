@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { KbkStandardRates } from './KbkCostingPanel';
 import {
   RATE_SHEET_MODULES,
   DEFAULT_RATE_SHEETS,
@@ -10,7 +11,9 @@ export default function RateSheetPanel({
   activeProductType,
   rateSheets,
   onUpdateRateSheet,
-  onApplyNonEotSheet
+  onApplyNonEotSheet,
+  rfqInputs,
+  kbkCosting
 }) {
   const [selectedModule, setSelectedModule] = useState(() =>
     getModuleKeyForProduct(activeProductType)
@@ -70,7 +73,7 @@ export default function RateSheetPanel({
     localStorage.setItem('erp_rate_sheets', JSON.stringify(nextAll));
 
     try {
-      const res = await fetch(`http://localhost:8080/api/rates/${selectedModule}`, {
+      const res = await fetch(`/api/rates/${selectedModule}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -95,7 +98,7 @@ export default function RateSheetPanel({
       <div className="card-head-row" style={{ marginBottom: '10px' }}>
         <h3 style={{ fontSize: '15px' }}>📊 Costing Data Sheet</h3>
         <span className="badge-pill">
-          {isAdmin ? '🔓 Admin Editable' : '🔒 Read-Only'}
+          {isAdmin && selectedModule !== 'KBK_LCS' ? '🔓 Admin Editable' : '🔒 Read-Only'}
         </span>
       </div>
 
@@ -115,6 +118,7 @@ export default function RateSheetPanel({
         </select>
       </div>
 
+      {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} /> : <>
       {/* Inflation Adjustment Bar */}
       <div className="inflation-box">
         <div style={{ fontSize: '11px', fontWeight: 700, color: '#93c5fd', marginBottom: '6px' }}>
@@ -211,6 +215,7 @@ export default function RateSheetPanel({
           </div>
         )}
       </div>
+      </>}
     </aside>
   );
 }

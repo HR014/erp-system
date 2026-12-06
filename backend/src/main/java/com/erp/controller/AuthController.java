@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,7 +30,10 @@ public class AuthController {
 
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
-        LoginResponse response = authService.authenticate(request);
+        return loginResponse(authService.authenticate(request));
+    }
+
+    private ResponseEntity<LoginResponse> loginResponse(LoginResponse response) {
         if (!response.isSuccess()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
         }
@@ -56,8 +60,8 @@ public class AuthController {
 
     @GetMapping("/admin/overview")
     public ResponseEntity<Map<String, Object>> adminOverview(@RequestParam Long companyId,
-                                                             @RequestParam Long adminUserId) {
-        Map<String, Object> result = authService.getAdminOverview(companyId, adminUserId);
+                                                             @RequestHeader(value = "Authorization", required = false) String authorization) {
+        Map<String, Object> result = authService.getAdminOverview(companyId, authService.requireAdmin(authorization).getId());
         if (!Boolean.TRUE.equals(result.get("success"))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(result);
         }
@@ -66,8 +70,9 @@ public class AuthController {
 
     @PostMapping("/admin/users/{userId}/approve")
     public ResponseEntity<Map<String, Object>> approveUser(@PathVariable Long userId,
-                                                           @RequestBody Map<String, Object> body) {
-        Long adminUserId = body.get("adminUserId") != null ? Long.valueOf(String.valueOf(body.get("adminUserId"))) : null;
+                                                           @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> body) {
+        Long adminUserId = authService.requireAdmin(authorization).getId();
         String role = body.get("role") != null ? String.valueOf(body.get("role")) : null;
         Map<String, Object> result = authService.resolveUserApproval(userId, adminUserId, true, role);
         if (!Boolean.TRUE.equals(result.get("success"))) {
@@ -78,8 +83,9 @@ public class AuthController {
 
     @PostMapping("/admin/users/{userId}/reject")
     public ResponseEntity<Map<String, Object>> rejectUser(@PathVariable Long userId,
-                                                          @RequestBody Map<String, Object> body) {
-        Long adminUserId = body.get("adminUserId") != null ? Long.valueOf(String.valueOf(body.get("adminUserId"))) : null;
+                                                          @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> body) {
+        Long adminUserId = authService.requireAdmin(authorization).getId();
         Map<String, Object> result = authService.resolveUserApproval(userId, adminUserId, false, null);
         if (!Boolean.TRUE.equals(result.get("success"))) {
             return ResponseEntity.badRequest().body(result);
@@ -89,8 +95,9 @@ public class AuthController {
 
     @PostMapping("/admin/password-resets/{requestId}/approve")
     public ResponseEntity<Map<String, Object>> approvePasswordReset(@PathVariable Long requestId,
-                                                                    @RequestBody Map<String, Object> body) {
-        Long adminUserId = body.get("adminUserId") != null ? Long.valueOf(String.valueOf(body.get("adminUserId"))) : null;
+                                                                    @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> body) {
+        Long adminUserId = authService.requireAdmin(authorization).getId();
         String overridePassword = body.get("newPassword") != null ? String.valueOf(body.get("newPassword")) : null;
         Map<String, Object> result = authService.resolvePasswordReset(requestId, adminUserId, true, overridePassword);
         if (!Boolean.TRUE.equals(result.get("success"))) {
@@ -101,8 +108,9 @@ public class AuthController {
 
     @PostMapping("/admin/password-resets/{requestId}/reject")
     public ResponseEntity<Map<String, Object>> rejectPasswordReset(@PathVariable Long requestId,
-                                                                   @RequestBody Map<String, Object> body) {
-        Long adminUserId = body.get("adminUserId") != null ? Long.valueOf(String.valueOf(body.get("adminUserId"))) : null;
+                                                                   @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> body) {
+        Long adminUserId = authService.requireAdmin(authorization).getId();
         Map<String, Object> result = authService.resolvePasswordReset(requestId, adminUserId, false, null);
         if (!Boolean.TRUE.equals(result.get("success"))) {
             return ResponseEntity.badRequest().body(result);

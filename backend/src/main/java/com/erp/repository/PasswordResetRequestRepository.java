@@ -8,6 +8,7 @@ import java.util.List;
 
 @Repository
 public interface PasswordResetRequestRepository extends JpaRepository<PasswordResetRequest, Long> {
+    void deleteByUserId(Long userId);
     List<PasswordResetRequest> findByCompanyIdAndStatusOrderByRequestedAtDesc(Long companyId, String status);
     List<PasswordResetRequest> findByCompanyIdOrderByRequestedAtDesc(Long companyId);
 }

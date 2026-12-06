@@ -5,7 +5,7 @@ export const PRODUCT_TYPES = [
   'Gantry / Goliath Crane',
   'Underslung Crane',
   'Electric Wire Rope Hoist',
-  'Electric Chain Hoist (D / E / TEJ)',
+  'Electric Chain Hoist',
   'KBK / LCS Crane',
   'Goods Lift'
 ];
@@ -66,6 +66,33 @@ export const HOIST_CATALOG = {
     10: { 6: 809034, 9: 817959, 12: 835809 },
     15: { 6: 1278767, 9: 1305542, 12: 1305542 }
   }
+};
+
+export const MALGUDI_SG_HOIST_SPECS = {
+  1: { model: 'UMH-H-ND-01 / ICB-01', hoistKw: '1.1 kW - 1 No.', hoistSpeed: '3.6 / 4 Mtr/Min', ctKw: '0.18 / 0.37 kW - 1 No.', ctSpeed: '15 Mtr/Min', rope: '6 mm, 6x19 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 80 mm Single Flange (4 Nos.)' },
+  2: { model: 'UMH-H-ND-02 / ICB-02', hoistKw: '2.2 kW - 1 No.', hoistSpeed: '4 Mtr/Min', ctKw: '0.37 kW - 1 No.', ctSpeed: '15 Mtr/Min', rope: '8 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 100 mm Single Flange (4 Nos.)' },
+  3: { model: 'UMH-H-ND-03 / ICB-03', hoistKw: '3.0 kW - 1 No.', hoistSpeed: '4 Mtr/Min', ctKw: '0.37 kW - 1 No.', ctSpeed: '15 Mtr/Min', rope: '8 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 100 mm Single Flange (4 Nos.)' },
+  5: { model: 'UMH-H-ND-05 / ICB-05', hoistKw: '4.0 kW - 1 No.', hoistSpeed: '3.75 Mtr/Min', ctKw: '0.55 kW - 1 No.', ctSpeed: '15 Mtr/Min', rope: '10 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 125 mm Single Flange (4 Nos.)' },
+  7.5: { model: 'UMH-H-ND-08 / ICB-08', hoistKw: '5.5 kW - 1 No.', hoistSpeed: '3.5 Mtr/Min', ctKw: '0.55 kW - 1 No.', ctSpeed: '15 Mtr/Min', rope: '12 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 160 mm Single Flange (4 Nos.)' },
+  10: { model: 'UMH-H-ND-10 / ICB-10', hoistKw: '7.5 kW - 1 No.', hoistSpeed: '3.5 Mtr/Min', ctKw: '0.37 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '14 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 160 mm Single Flange (4 Nos.)' },
+  12.5: { model: 'UMH-H-ND-12.5 / ICB-12.5', hoistKw: '9.2 kW - 1 No.', hoistSpeed: '3.5 Mtr/Min', ctKw: '0.55 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '16 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 160 mm Single Flange (4 Nos.)' },
+  15: { model: 'UMH-H-ND-15 / ICB-15', hoistKw: '11.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '0.75 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '18 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 160 mm Single Flange (4 Nos.)' },
+  20: { model: 'UMH-H-ND-20 / ICB-20', hoistKw: '15.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '0.75 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '18 mm, 6x36 Steel Core', falls: '6 Falls (1/6)', ctWheel: 'Dia. 200 mm Single Flange (4 Nos.)' }
+};
+
+export const MALGUDI_DG_HOIST_SPECS = {
+  2: { model: 'UMH-T-ND-02 / ICB-02', hoistKw: '2.2 kW - 1 No.', hoistSpeed: '4 Mtr/Min', ctKw: '0.18 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '8 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 100 mm Double Flange (4 Nos.)' },
+  3: { model: 'UMH-T-ND-03 / ICB-03', hoistKw: '3.0 kW - 1 No.', hoistSpeed: '4 Mtr/Min', ctKw: '0.18 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '8 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 100 mm Double Flange (4 Nos.)' },
+  5: { model: 'UMH-T-ND-05 / ICB-05', hoistKw: '4.0 kW - 1 No.', hoistSpeed: '3.75 / 4 Mtr/Min', ctKw: '0.37 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '10 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 130 mm Double Flange (4 Nos.)' },
+  7.5: { model: 'UMH-T-ND-08 / ICB-08', hoistKw: '5.5 kW - 1 No.', hoistSpeed: '3.5 Mtr/Min', ctKw: '0.37 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '12 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 130 mm Double Flange (4 Nos.)' },
+  10: { model: 'UMH-T-ND-10 / ICB-10', hoistKw: '7.5 kW - 1 No.', hoistSpeed: '3.5 Mtr/Min', ctKw: '0.37 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '14 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 130 mm Double Flange (4 Nos.)' },
+  12.5: { model: 'UMH-T-ND-12.5', hoistKw: '9.2 kW - 1 No.', hoistSpeed: '3.5 Mtr/Min', ctKw: '0.55 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '16 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 160 mm Double Flange (4 Nos.)' },
+  15: { model: 'UMH-T-ND-15', hoistKw: '11.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '0.75 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '18 mm, 6x36 Steel Core', falls: '4 Falls (1/4)', ctWheel: 'Dia. 160 mm Double Flange (4 Nos.)' },
+  20: { model: 'UMH-T-ND-20', hoistKw: '15.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '0.75 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '18 mm, 6x36 Steel Core', falls: '6 Falls (1/6)', ctWheel: 'Dia. 200 mm Double Flange (4 Nos.)' },
+  25: { model: 'UMH-T-ND-25', hoistKw: '18.5 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '1.1 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '20 mm, 6x36 Steel Core', falls: '7 Falls (1/6)', ctWheel: 'Dia. 250 mm Double Flange L Type (4 Nos.)' },
+  30: { model: 'UMH-T-ND-30', hoistKw: '22.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '1.1 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '18 mm, 6x36 Steel Core', falls: '8 Falls (1/8)', ctWheel: 'Dia. 250 mm Double Flange L Type (4 Nos.)' },
+  40: { model: 'UMH-T-ND-40', hoistKw: '30.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '1.5 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '20 mm, 6x36 Steel Core', falls: '8 Falls (1/8)', ctWheel: 'Dia. 320 mm Double Flange L Type (4 Nos.)' },
+  50: { model: 'UMH-T-ND-50', hoistKw: '37.0 kW - 1 No.', hoistSpeed: '3.25 Mtr/Min', ctKw: '1.5 kW - 2 Nos.', ctSpeed: '15 Mtr/Min', rope: '22 mm, 6x36 Steel Core', falls: '8 Falls (1/8)', ctWheel: 'Dia. 400 mm Double Flange L Type (4 Nos.)' }
 };
 
 export const MOTOR_RATINGS = {
@@ -229,19 +256,41 @@ export function calculateEotCosting({
     unitPrice: getRate('transportSite', 30000)
   });
 
-  const specs = [
-    { key: 'Crane Type', value: `${isDoubleGirder ? 'DG EOT' : 'SG EOT'} CRANE OF ${cap} MT` },
-    { key: 'Design Standard', value: 'IS:3177-1999 & IS:807-2006 (Class 2m / M5)' },
-    { key: 'Span / Height of Lift', value: `${sp} Mtr Span | ${lift} Mtr HOL` },
-    { key: 'Bay Length / Location', value: `${bay > 0 ? `${bay} Mtr` : 'Existing'} | Indoor` },
-    { key: 'Hoist Make', value: hoistMake === 'Carlstahl' ? 'Carl Stahl Craftsman (German Make)' : 'Malgudi Make (UMH-H-ICB)' },
-    { key: 'Hoist Speed & Motor', value: `${motorSpec.hoistSpeed} | ${motorSpec.hoistKw}` },
-    { key: 'Rope Dia & Falls', value: `${motorSpec.rope} | 4/1 Reeving` },
-    { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw} | Fuji VFD | Festoon Cable` },
-    { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | Fuji VFD` },
-    { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
-    { key: 'Safety Features', value: `Limit Switches, EM Disc Brakes, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
-  ];
+  const malgudiTable = isDoubleGirder ? MALGUDI_DG_HOIST_SPECS : MALGUDI_SG_HOIST_SPECS;
+  const malgudiCaps = Object.keys(malgudiTable).map(Number).sort((a, b) => a - b);
+  const nearestMalgudiCap = malgudiCaps.find((c) => c >= cap) || malgudiCaps[malgudiCaps.length - 1];
+  const malgudiSpec = malgudiTable[nearestMalgudiCap];
+  const isMalgudi = hoistMake !== 'Carlstahl';
+
+  const specs = isMalgudi && malgudiSpec
+    ? [
+        { key: 'Crane Type', value: `${isDoubleGirder ? 'DG EOT' : 'SG EOT'} CRANE OF ${cap} MT` },
+        { key: 'Design Standard', value: 'IS:3177, IS:3938 & IS:807 (Class II / M5)' },
+        { key: 'Span / Height of Lift', value: `${sp} Mtr Span | ${lift} Mtr HOL` },
+        { key: 'Bay Length / Location', value: `${bay > 0 ? `${bay} Mtr` : 'Existing'} | Indoor (Ambient Temp. 50°C)` },
+        { key: 'Hoist Make & Model', value: `Malgudi Make (${malgudiSpec.model})` },
+        { key: 'Main Hoist Speed & Motor', value: `${malgudiSpec.hoistSpeed} | ${malgudiSpec.hoistKw} (NORD / IC Bauer Make)` },
+        { key: 'Wire Rope & Falls', value: `${malgudiSpec.rope} (Usha Martin Make, IWRC 1960 N/Sq.mm) | ${malgudiSpec.falls}` },
+        { key: 'Cross Travel (CT)', value: `${malgudiSpec.ctSpeed} | ${malgudiSpec.ctKw} | ${malgudiSpec.ctWheel} | VFD Control` },
+        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | VFD Control` },
+        { key: 'Power & Control Supply', value: '415 V ± 10%, 3 Phase AC, 50 Hz | Control Voltage: 110V AC' },
+        { key: 'Brake, Hook & Bearings', value: 'DC Electromagnetic Disc Brake | Single Shank Swiveling Hook (Moozumder & Moozumder) | FAG / ARB / NBC Bearings' },
+        { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
+        { key: 'Safety Features', value: `Rotary & Gravity Hoist Limit Switch, Lever Type CT Limit Switch, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+      ]
+    : [
+        { key: 'Crane Type', value: `${isDoubleGirder ? 'DG EOT' : 'SG EOT'} CRANE OF ${cap} MT` },
+        { key: 'Design Standard', value: 'IS:3177-1999 & IS:807-2006 (Class 2m / M5)' },
+        { key: 'Span / Height of Lift', value: `${sp} Mtr Span | ${lift} Mtr HOL` },
+        { key: 'Bay Length / Location', value: `${bay > 0 ? `${bay} Mtr` : 'Existing'} | Indoor` },
+        { key: 'Hoist Make', value: 'Carl Stahl Craftsman (German Make)' },
+        { key: 'Hoist Speed & Motor', value: `${motorSpec.hoistSpeed} | ${motorSpec.hoistKw}` },
+        { key: 'Rope Dia & Falls', value: `${motorSpec.rope} | 4/1 Reeving` },
+        { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw} | Fuji VFD | Festoon Cable` },
+        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | Fuji VFD` },
+        { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
+        { key: 'Safety Features', value: `Limit Switches, EM Disc Brakes, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+      ];
 
   return {
     lineItems,
@@ -257,19 +306,22 @@ export const isModularCrane = (type) => type === 'KBK / LCS Crane';
 const modularCraneSpecs = (craneType) => [
   { key: 'Type of Crane', value: craneType },
   { key: 'Crane Capacity (SWL)', value: '' },
+  { key: 'Hoist Make', value: 'Malgudi' },
   { key: 'Span / Width', value: '' },
   { key: 'Height', value: '' },
   { key: 'Bay Length', value: '' },
-  { key: 'Operation', value: '' },
-  { key: 'Location', value: '' },
-  { key: 'Number of CT', value: '' },
-  { key: 'Number of Hoists', value: '' },
-  { key: 'Long Travel', value: '' },
-  { key: 'Cross Travel', value: '' },
-  { key: 'Cross Travel & Long Travel Brake Type', value: '' },
-  { key: 'Painting', value: '' },
-  { key: 'MPCB Box', value: '' },
-  { key: 'Qty', value: '' },
+  { key: 'Operation', value: 'From Floor Through Pendant Push Button Control' },
+  { key: 'Location', value: 'Indoor' },
+  { key: 'Number of CT', value: '1 No.' },
+  { key: 'Number of Hoists', value: '1 No.' },
+  { key: 'Long Travel', value: 'Manual Push-Pull / Motorised' },
+  { key: 'Cross Travel', value: 'Manual Push-Pull / Motorised' },
+  { key: 'Cross Travel & Long Travel Brake Type', value: 'Buffer / Electromagnetic Disc Brake' },
+  { key: 'Painting', value: 'RAL 1028 Epoxy Paint' },
+  { key: 'MPCB Box', value: '1 No.' },
+  { key: 'Power Supply', value: '415 V, 3 Phase, 50 Hz AC' },
+  { key: 'Control Voltage', value: '24 V / 110 V AC' },
+  { key: 'Qty', value: '1' },
   ...['Column', 'Cross Support Beam', 'Runway Support Beam', 'Hardware', 'Surface Treatment']
     .map((key) => ({ key, value: 'Our Scope', group: 'LCS Crane Structure - Malgudi Scope' }))
 ];
@@ -374,8 +426,8 @@ export const CRANE_TEMPLATES = {
       { itemName: 'Supply of Electric Wire Rope Hoist with Motorized Trolley', description: 'Complete with wire rope, hook block, VFD panel & pendant', quantity: 1, unit: 'NOS', unitPrice: 344088 }
     ]
   },
-  'Electric Chain Hoist (D / E / TEJ)': {
-    defaultSubject: 'Offer for supply of Electric Chain Hoist (D-Series / E-Series / TEJ)',
+  'Electric Chain Hoist': {
+    defaultSubject: 'Offer for supply of Electric Chain Hoist',
     specs: [
       { key: 'Hoist Type', value: 'Electric Chain Hoist — D Series / E Series / TEJ Make' },
       { key: 'Safe Working Load (SWL)', value: '1000 kg (1 Ton) / 250 kg / 500 kg / 2000 kg' },
@@ -771,7 +823,7 @@ export const PRODUCT_SHORT_CODES = {
   'Gantry / Goliath Crane': 'GANTRY',
   'Underslung Crane': 'UC',
   'Electric Wire Rope Hoist': 'WRH',
-  'Electric Chain Hoist (D / E / TEJ)': 'CH',
+  'Electric Chain Hoist': 'CH',
   'KBK / LCS Crane': 'KBK',
   'Goods Lift': 'GL'
 };
@@ -814,7 +866,7 @@ export function parseCapacityTon(text, fallback = 5) {
   const kgMatch = str.match(/([\d.]+)\s*kg/i);
   if (kgMatch) {
     const kg = Number(kgMatch[1]);
-    if (kg > 0) return Number((kg / 1000).toFixed(2));
+    if (kg > 0) return Number((kg / 1000).toFixed(3));
   }
   // Check Ton / MT / T (e.g. "3T", "3 T", "5 MT", "10 Ton", "SWL: 3")
   const tonMatch = str.match(/(?:SWL[:\s]*)?([\d.]+)\s*(?:MT|TONS?|T)\b/i) || str.match(/SWL[:\s]*([\d.]+)/i);

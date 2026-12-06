@@ -21,10 +21,10 @@ Trace `QuotationController`, `QuotationRequest`, `QuotationService` and the repo
 | API | Purpose |
 | --- | --- |
 | `GET /api/companies/active`, `POST /api/auth/login` | Company selection and sign-in |
-| `GET /api/quotations?companyId=...`, `GET /api/quotations/{id}` | Saved offers |
+| `GET /api/quotations`, `GET /api/quotations/{id}` | Saved offers |
 | `POST /api/quotations` | Save or update an offer |
 | `PATCH /api/quotations/{id}/status` | Update the quotation status |
-| `DELETE /api/quotations/{id}?companyId=...` | Delete a saved offer |
+| `DELETE /api/quotations/{id}` | Delete a saved offer |
 | `GET /api/rates`, `PUT /api/rates/{moduleKey}` | Load or update costing rates |
 
 ## Day 5 — Sync with BI Hub
@@ -38,3 +38,9 @@ Export a sample with a tall technical sheet, photo and two bays. Verify that the
 ## Day 7 — Prepare a deployment
 
 Run `npm run build` and `mvn package`. Configure API URLs and HTTPS on the target host. Implement server-side authentication and company authorization before hosting live data. Store credentials privately, use reviewed schema migrations and test database restore, quotation revision, lead status sync and PDF export in staging.
+
+## Day 8 — Costing Engine, Excel Paste & Office LAN Mode
+
+1. Inspect `CostingEngine.jsx` and `eotCostingMaster.js` to trace SGEOT/DGEOT working sheets, Malgudi Make (`UMH-H-ND / ICB` & `UMH-T-ND / ICB`) hoist parameters in `craneTemplates.js`, and KBK / Support Structure working (`Total CT = Span + 1m`, floored column count, and `%` / `Fixed ₹` markup + discount).
+2. In `QuotationBuilder.jsx`, follow how **Upload Technical Excel**, **Paste Excel** (`navigator.clipboard` + LAN fallback), **Paste Scope Excel**, and **Simple vs. Full** commercial column modes feed live `previewData` and A4 PDF output, and how **Save Draft** persists `wizardStep` for resuming in-between quotes.
+3. Verify office-LAN-only CORS and Vite server bindings (`localhost` + private LAN IPs, no public tunnel routing).

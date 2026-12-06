@@ -1,4 +1,4 @@
-# Malgudi ERP System
+# HR Groups ERP System
 
 ERP prepares and saves techno-commercial crane quotations from a [Malgudi BI Hub](https://github.com/HR014/BI-Hub) enquiry or a manual entry.
 
@@ -19,15 +19,29 @@ Install Java 17 or later, Maven, MySQL and a Node.js version supported by Vite 7
 
 Run `mvn spring-boot:run` from `backend/` and `npm ci` followed by `npm run dev` from `frontend/`. Open [ERP on port 5173](http://localhost:5173/) and check the [backend on port 8080](http://localhost:8080/api/hello). Start BI Hub separately on port 3000 for live leads. Use these terminal commands if the Windows launchers expect a different checkout layout.
 
-The browser currently calls the ERP API on local port 8080 and BI Hub on the frontend host at port 3000. A shared deployment needs browser-reachable API URLs, allowed origins and server-enforced authentication and company access. Keep demo login and automatic schema updates in development.
+Vite proxies ERP requests from /api to the backend on port 8080. The browser connects to BI Hub on the ERP host at port 3000. If serving the built frontend separately, route /api to the ERP backend and configure the allowed origins for BI Hub. Keep demo login and automatic schema updates in development.
 
-## Quotation workflow
+## ERP sign-in and company setup
 
-1. Select a Hub enquiry or enter the customer manually. The product controls which technical fields appear. Unspecified values stay blank. Enter zero to display N/A.
-2. Add crane and hoist technical sheets. Choose Jib rotation and hoist cross travel separately. KBK and LCS share a template. Goods Lift has its own. Search the catalog with equivalent capacities such as 1T and 1000 kg, or import a hoist workbook. Upload, paste or drop an image onto a technical sheet.
-3. Enter or import the commercial schedule. Review each bay, GST, scope, delivery and terms. The default is 100% against Proforma Invoice prior to dispatch.
-4. Save the offer. Saving an existing reference updates that quotation within the company. **Revise Quotation** creates a separate revision. **Saved Quotations** opens offers for editing or printing and supports deletion. New offline saves can go into the current browser profile.
-5. Export the A4 quotation with its technical annexures, grouped bays and STC. The Outlook action prepares a draft. Use **Mark as Shared** after sending. BI Hub uses **QUOTATION REQ.** for draft saves and **QUOTATION SHARED** for confirmed sharing.
+Use the standard **HR GROUPS** sign-in with your Login ID and password. Choose your company on the sign-in page, or leave it blank for a unique Login ID. Opening ERP from BI Hub preselects the company configured in BI Hub. ERP applies the role assigned to your account after sign-in.
+
+Use **Register Company** to create a company and its initial admin account. New registrations wait for HR Groups to enable access. Existing registrations keep their current access. The admin can add or replace the company's letterhead (PNG or JPEG), introduction, address, contact details, website and registration number under **Company Settings**. These details populate that company's quotation preview, PDF and draft email where relevant. A new company can start with a text letterhead and a sample introduction.
+
+## HR Groups owner console
+
+An HR Groups owner signs in through the standard ERP login and opens **Registered Companies** to see all registered organizations and enable or suspend access. Select **Add Company** to enter a new profile and set up its initial administrator. **Use Demo Details** fills a sample profile for review. Open **View / Edit** to inspect the profile and see administrator names, Login IDs, emails and status. Mark the saved profile as verified after review. Editing company details returns it to **Awaiting review**. Company administrators manage their own company users and quotation branding. Suspension revokes the company's server sessions and preserves its records. After access is restored, company users sign in again.
+
+To provision an owner on a fresh installation, provide `ERP_OWNER_LOGIN` and `ERP_OWNER_PASSWORD` to the backend for one startup. Use a unique login and a password of at least 16 characters. Remove the two environment variables after provisioning. The password is hashed in the database, and a later startup with the same owner login leaves the password intact.
+
+## Quotation & Costing workflow
+
+1. **Costing & Working Engine** (`Costing & Working` tab): Calculate SGEOT, DGEOT, or KBK / LCS working sheets from an RFQ or manual inputs, configure KBK and support-structure markup (`%` or `Fixed ₹`) and discount (`%`), review the green KBK Final Costing Sheet & Structure Working (`Total CT = Span + 1m`, floored column count), and push directly into the Quotation Builder.
+2. **Step 1 — RFQ & Customer Sheet**: Select a BI Hub enquiry (or fetch by SR No.), choose the equipment type (including Electric Chain Hoist, Electric Wire Rope Hoist, Goods Lift, SGEOT, DGEOT, KBK / LCS), and keep capacity synced between `Capacity / SWL (Tons)` and `Quotation Subject Line`. Click **💾 Save Draft** at any point to save in-between progress.
+3. **Step 2 — Technical Specifications**: Edit technical parameters (with updated Malgudi Make `UMH-H-ND / ICB` & `UMH-T-ND / ICB` specs for SGEOT/DGEOT, single consolidated hoist sheet, and KBK mandatory fields), upload a technical Excel (`.xlsx`/`.csv`), or click **📋 Paste Excel** to extract copied Excel rows directly.
+4. **Step 3 — Commercial Schedule, Scope & STC**: Import or **📋 Paste Commercial Excel** (auto-detecting Single Offer vs. Multi-Area/Bay-wise, supporting `Quotation | Qty | Unit | Rate each | Rate Total` and `Sr. No. | Description | Amount (₹)` column modes), paste **Scope of Supply** directly from Excel (`Our Scope | Customer Scope`), and review GST & terms.
+5. **Step 4 — Final Quotation & PDF**: Preview/print the A4 quotation with highlighted technical headers, footer emails (`mallesh@malgudicranes.com`, `ravikumar@malgudicranes.com`, `sales@malgudicranes.com`), and Outlook draft / **Mark as Shared** BI Hub sync.
+
+> **Network Access:** Configured for **Office WiFi / Local LAN** (`localhost` and private RFC-1918 LAN IPs) without public internet/tunnel exposure.
 
 ## Developer references
 

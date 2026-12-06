@@ -251,9 +251,11 @@ body {
 /* Dashboard view after login */
 .dashboard-container {
   min-height: 100vh;
-  padding: 20px 28px;
-  max-width: 1520px;
-  margin: 0 auto;
+  padding: 14px 20px;
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
+  box-sizing: border-box;
 }
 
 .dash-header {
@@ -262,10 +264,10 @@ body {
   align-items: center;
   background: #111827;
   border: 1px solid #1f2937;
-  padding: 14px 22px;
+  padding: 12px 18px;
   border-radius: 12px;
-  margin-bottom: 18px;
-  gap: 16px;
+  margin-bottom: 14px;
+  gap: 14px;
 }
 
 .dash-title {
@@ -348,11 +350,186 @@ body {
   gap: 16px;
 }
 
-.dash-nav-links {
+.erp-dashboard {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+}
+
+.erp-dashboard.erp-sidebar-collapsed {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.erp-main {
+  min-width: 0;
+  width: 100%;
+}
+
+.erp-sidebar {
+  position: sticky;
+  top: 20px;
+  padding: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  color: var(--text-primary);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  z-index: 5;
+}
+
+.erp-sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 2px 8px 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.erp-sidebar-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font: inherit;
+  font-size: 23px;
+  line-height: 1;
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.erp-module-nav {
+  display: grid;
+  gap: 4px;
+}
+
+.erp-module-link {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.erp-module-link:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.erp-module-link[aria-current="page"] {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--brand-primary) 15%, var(--bg-surface));
+  box-shadow: inset 3px 0 var(--brand-primary);
+}
+
+.erp-sidebar-toggle:focus-visible,
+.erp-module-link:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.erp-module-icon {
+  flex: 0 0 24px;
+  text-align: center;
+  font-size: 16px;
+}
+
+.erp-module-label {
+  flex: 1;
+}
+
+.erp-module-count {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--brand-primary);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.erp-module-external {
+  margin-top: 4px;
+}
+
+.erp-sidebar-collapsed .erp-sidebar {
+  padding-inline: 5px;
+}
+
+.erp-sidebar-collapsed .erp-sidebar-header,
+.erp-sidebar-collapsed .erp-module-link {
+  justify-content: center;
+}
+
+.erp-sidebar-collapsed .erp-sidebar-header {
+  padding-inline: 0;
+}
+
+.erp-sidebar-collapsed .erp-module-count {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+}
+
+.erp-dashboard-content {
+  min-width: 0;
+}
+
+@media screen and (max-width: 680px) {
+  .dashboard-container.erp-dashboard {
+    grid-template-columns: 52px minmax(0, 1fr);
+    padding: 10px 8px;
+    gap: 8px;
+  }
+
+  .erp-sidebar {
+    top: 10px;
+  }
+
+  .erp-dashboard:not(.erp-sidebar-collapsed) .erp-sidebar {
+    width: min(218px, calc(100vw - 16px));
+    box-shadow: 0 8px 20px rgb(0 0 0 / 18%);
+  }
+
+  .erp-dashboard .dash-header {
+    padding-inline: 12px;
+  }
+
+  .erp-dashboard .dash-user-info {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .erp-dashboard .card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .erp-dashboard {
+    display: block;
+  }
 }
 
 .sub-nav {
@@ -1907,3 +2084,72 @@ body {
   text-align: left;
   margin-top: 18px;
 }
+
+.kbk-costing { margin-block: 14px; min-width: 0; }
+.kbk-costing h4 { margin: 0 0 10px; }
+.kbk-costing details { margin-block: 12px; }
+.kbk-costing summary { cursor: pointer; font-weight: 650; margin-bottom: 8px; }
+.kbk-costing .rate-table-wrap { overflow-x: auto; }
+.kbk-fields, .kbk-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 10px;
+}
+.kbk-costing .form-group { margin: 0; }
+.kbk-costing .kbk-rate-input { min-width: 90px; width: 100%; }
+.kbk-structure { padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; margin-block: 12px; }
+.kbk-note { color: var(--text-secondary); font-size: 12px; }
+.kbk-totals div { background: var(--bg-card-hover); border: 1px solid var(--border-color); padding: 8px; border-radius: 6px; }
+.kbk-totals dt { font-size: 12px; }
+.kbk-totals dd { margin: 0; font-weight: 700; }
+
+
+/* Costing / Working Engine Layout */
+.costing-engine-grid {
+  display: grid;
+  grid-template-columns: 390px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .costing-engine-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.costing-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.costing-kpi {
+  background: var(--bg-soft, #f8fafc);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.costing-kpi span {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+  font-weight: 600;
+}
+
+.costing-kpi strong {
+  font-size: 16px;
+  color: var(--text-primary, #0f172a);
+}
+
+.costing-kpi small {
+  font-size: 10.5px;
+  color: var(--text-muted, #64748b);
+}
+
+.kbk-reference-thumbnail { display: block; width: min(100%, 440px); height: auto; margin-top: 10px; }
+.print-kbk-reference-page figure { margin: 10px 0; }
+.print-kbk-reference-page figcaption { margin-top: 6px; font-size: 11px; }

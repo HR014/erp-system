@@ -40,6 +40,11 @@ const rfqValue = (value, unit) => value === '' ? '' : technicalValue(unit ? `${v
 
 const hubApi = `http://${window.location.hostname}:3000/api`;
 
+const normalizeQuoteNumber = (value) => String(value ?? '').trim().toLowerCase();
+
+// Older browser-only records used timestamps for IDs.
+const isLocalQuote = (quote) => quote?.savedLocally === true || Number(quote?.id) >= 1_000_000_000_000;
+
 const formatINR = (num) => {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -55,7 +60,27 @@ const WIZARD_STEPS = [
   { num: 4, title: 'Final Quotation', subtitle: 'Full Offer & PDF' }
 ];
 
-export default function QuotationBuilder({ userSession, initialLead }) {
+export default function QuotationBuilder({ userSession, initialLead, initialWorking }) {
+  const profile = userSession.companyProfile || {};
+  const isMalgudi = userSession.companyCode === 'MCE-CRANES';
+  const rawCompanyName = profile.name || userSession.companyName || (isMalgudi ? 'Malgudi Cranes and Equipments Pvt. Ltd.' : 'Company');
+  const companyName = isMalgudi
+    ? rawCompanyName.replace(/\bmag(?:l?udi|udi)\b/gi, 'Malgudi')
+    : rawCompanyName;
+  const letterhead = profile.letterhead || (isMalgudi ? '/malgudi-letterhead.png' : '');
+  const companyAddress = profile.address || (isMalgudi
+    ? 'Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026' : profile.city);
+  const companyEmail = profile.email || (isMalgudi ? 'sales@malgudicranes.com' : '');
+  const companyPhone = profile.phone || (isMalgudi ? '+91 89569 47817' : '');
+  const companyWebsite = profile.website || (isMalgudi ? 'www.malgudicranes.com' : '');
+  const registration = profile.taxRegistration || (isMalgudi ? 'UDYAM-MH-26-0869153' : '');
+  const companyContact = [companyPhone, companyEmail].filter(Boolean).join(' | ');
+  const compactCompanyContact = [companyAddress, companyEmail].filter(Boolean).join(' | ');
+  const useDefaultMalgudiRecipients = isMalgudi;
+  const companyEmails = isMalgudi
+    ? Array.from(new Set(['mallesh@malgudicranes.com', 'ravikumar@malgudicranes.com', companyEmail].filter(Boolean)))
+    : [companyEmail].filter(Boolean);
+  const defaultGallery = isMalgudi ? '/malgudi-products-collage.jpg' : '';
   const [subTab, setSubTab] = useState('builder'); // 'builder' | 'saved'
   const [step, setStep] = useState(1); // 1 | 2 | 3 | 4
   const [leads, setLeads] = useState([]);
@@ -96,6 +121,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   const [specs, setSpecs] = useState(() => CRANE_TEMPLATES['Single Girder EOT (SGEOT)'].specs.map((spec) => ({ ...spec, value: '' })));
   const [additionalTechnicalSheets, setAdditionalTechnicalSheets] = useState([]);
   const [primaryTechnicalImage, setPrimaryTechnicalImage] = useState('');
+  const [includeKbkReferencePhoto, setIncludeKbkReferencePhoto] = useState(false);
   const technicalSheetSequence = useRef(0);
   const addTechnicalSheets = (sheet) => {
     const editorId = ++technicalSheetSequence.current;
@@ -106,6 +132,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   const [hoistCapacitySearch, setHoistCapacitySearch] = useState('');
   const [includeHoistPrice, setIncludeHoistPrice] = useState(false);
   const [items, setItems] = useState([]);
+  const [kbkCosting, setKbkCosting] = useState(null);
 
   // Step 2: Engineering Costing Calculator State (SGEOT & DGEOT)
   const [calcCap, setCalcCap] = useState('');
@@ -132,9 +159,9 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   const [gstType, setGstType] = useState('CGST+SGST');
   const [paymentTerm, setPaymentTerm] = useState(DEFAULT_PAYMENT_TERM);
   const [deliveryTerm, setDeliveryTerm] = useState(DEFAULT_DELIVERY_TERM);
-  const [preparedBy, setPreparedBy] = useState(userSession?.name || 'Aditya Sharma');
-  const [techApprovedBy, setTechApprovedBy] = useState('MBK');
-  const [quoteApprovedBy, setQuoteApprovedBy] = useState('MALLESH B K');
+  const [preparedBy, setPreparedBy] = useState(userSession?.name || '');
+  const [techApprovedBy, setTechApprovedBy] = useState(isMalgudi ? 'MBK' : '');
+  const [quoteApprovedBy, setQuoteApprovedBy] = useState(isMalgudi ? 'MALLESH B K' : '');
   const [supplierScope, setSupplierScope] = useState(DEFAULT_SUPPLIER_SCOPE);
   const [customerScope, setCustomerScope] = useState(DEFAULT_CUSTOMER_SCOPE);
   const [commercialTerms, setCommercialTerms] = useState(DEFAULT_COMMERCIAL_TERMS);
@@ -144,13 +171,17 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   const [deletingQuote, setDeletingQuote] = useState(null);
   const [savedQuoteRecord, setSavedQuoteRecord] = useState(null);
   const [includeIntroPage, setIncludeIntroPage] = useState(true);
-  const [includeProductGalleryPage, setIncludeProductGalleryPage] = useState(true);
-  const [galleryImageUrl, setGalleryImageUrl] = useState('/malgudi-products-collage.jpg');
+  const [includeProductGalleryPage, setIncludeProductGalleryPage] = useState(Boolean(defaultGallery));
+  const [galleryImageUrl, setGalleryImageUrl] = useState(defaultGallery);
   const [galleryCaption, setGalleryCaption] = useState(
-    'Our Manufacturing Portfolio — EOT Cranes (Single & Double Girder), Goliath / Gantry Cranes, Jib Cranes, Electric Wire Rope & Chain Hoists, Monorail / KBK Systems & Manipulators'
+    isMalgudi ? 'Our Manufacturing Portfolio — EOT Cranes (Single & Double Girder), Goliath / Gantry Cranes, Jib Cranes, Electric Wire Rope & Chain Hoists, Monorail / KBK Systems & Manipulators' : ''
   );
   const [productImageUrl, setProductImageUrl] = useState('');
   const [commercialScreenshotUrl, setCommercialScreenshotUrl] = useState('');
+  const [commercialColumnsMode, setCommercialColumnsMode] = useState('full'); // 'full' | 'simple'
+  const [showTechPasteBox, setShowTechPasteBox] = useState(false);
+  const [showCommPasteBox, setShowCommPasteBox] = useState(false);
+  const [showScopePasteBox, setShowScopePasteBox] = useState(false);
   const [showDiagramInOffer, setShowDiagramInOffer] = useState(false);
   const [priceMode, setPriceMode] = useState('single'); // 'single' | 'multi'
   const [areaSections, setAreaSections] = useState([
@@ -178,8 +209,8 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   ]);
   const [showShareModal, setShowShareModal] = useState(false);
   const [mailTo, setMailTo] = useState('');
-  const [mailCc, setMailCc] = useState('ravikumar@malgudicranes.com, mallesh@malgudicranes.com');
-  const [mailBcc, setMailBcc] = useState('sales@malgudicranes.com');
+  const [mailCc, setMailCc] = useState('');
+  const [mailBcc, setMailBcc] = useState('');
   const [mailSubject, setMailSubject] = useState('');
   const [mailBody, setMailBody] = useState('');
   const [isPreparingEmail, setIsPreparingEmail] = useState(false);
@@ -209,6 +240,48 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     fetchSavedQuotes();
     fetchRateSheets();
   }, [userSession.companyId]);
+
+  useEffect(() => {
+    if (!initialWorking) return;
+    setSavedQuoteRecord(null);
+    setSubTab('builder');
+    setCustomerName(initialWorking.customerName || '');
+    if (initialWorking.leadMeta) {
+      setLeadRef(initialWorking.leadMeta.leadRef || '');
+      setContactPerson(initialWorking.leadMeta.contactPerson || '');
+      setCustomerLocation(initialWorking.leadMeta.location || '');
+      setCustomerState(initialWorking.leadMeta.state || 'Maharashtra');
+      setCustomerPhone(initialWorking.leadMeta.phone || '');
+      setCustomerEmail(initialWorking.leadMeta.email || '');
+      if (initialWorking.leadMeta.leadOwner) setLeadOwner(initialWorking.leadMeta.leadOwner);
+      if (initialWorking.leadMeta.rfqDate) setRfqDate(initialWorking.leadMeta.rfqDate);
+    } else {
+      setLeadRef(initialWorking.mode === 'direct' ? 'DIRECT' : '');
+    }
+    if (initialWorking.productType) setProductType(initialWorking.productType);
+    if (initialWorking.capacity !== undefined) setCalcCap(initialWorking.capacity);
+    if (initialWorking.span) setCalcSpan(initialWorking.span);
+    if (initialWorking.hol) setCalcHol(initialWorking.hol);
+    if (initialWorking.bayLength) setCalcBay(initialWorking.bayLength);
+    if (initialWorking.qty) setCalcQty(initialWorking.qty);
+    if (initialWorking.hoistMake) setCalcHoistMake(initialWorking.hoistMake);
+    if (initialWorking.workingRef && !initialWorking.leadMeta) setLeadRef(initialWorking.workingRef);
+    if (initialWorking.priceMode === 'multi' && Array.isArray(initialWorking.areaSections)) {
+      setPriceMode('multi');
+      setAreaSections(initialWorking.areaSections);
+    } else {
+      setPriceMode('single');
+    }
+    if (Array.isArray(initialWorking.specs) && initialWorking.specs.length > 0) setSpecs(initialWorking.specs);
+    if (Array.isArray(initialWorking.items) && initialWorking.items.length > 0) setItems(initialWorking.items);
+    if (initialWorking.subject) setSubject(initialWorking.subject);
+    setIsQuoteNoEdited(false);
+    setStep(1);
+    setStatusMessage({
+      type: 'info',
+      text: `✅ Loaded ${initialWorking.productType} (${initialWorking.capacity}T x ${initialWorking.span}m) working from Costing Engine.`
+    });
+  }, [initialWorking]);
 
   const sharedLeadQuotes = useMemo(() => {
     const out = [];
@@ -340,7 +413,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
   const fetchRateSheets = async () => {
     try {
-      const res = await fetch('http://localhost:8080/api/rates');
+      const res = await fetch('/api/rates');
       if (res.ok) {
         const list = await res.json();
         if (Array.isArray(list) && list.length > 0) {
@@ -442,17 +515,32 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     }
   };
 
+  const authorization = { Authorization: 'Bearer ' + userSession.token };
+
+  const readCachedQuotes = () => {
+    try {
+      const records = JSON.parse(localStorage.getItem('erp_quotes_' + userSession.companyId) || '[]');
+      return Array.isArray(records) ? records : [];
+    } catch {
+      return [];
+    }
+  };
+
   const fetchSavedQuotes = async () => {
     try {
-      const res = await fetch(`http://localhost:8080/api/quotations?companyId=${userSession.companyId}`);
+      const res = await fetch('/api/quotations', { headers: authorization });
       if (res.ok) {
-        const data = await res.json();
-        setSavedQuotes(data);
+        const serverQuotes = await res.json();
+        const serverReferences = new Set(serverQuotes.map((quote) => normalizeQuoteNumber(quote.quoteNumber)));
+        const localQuotes = readCachedQuotes().filter((quote) =>
+          isLocalQuote(quote) && !serverReferences.has(normalizeQuoteNumber(quote.quoteNumber))
+        );
+        setSavedQuotes([...serverQuotes, ...localQuotes]
+          .sort((first, second) => String(second.quoteDate || '').localeCompare(String(first.quoteDate || ''))));
         return;
       }
     } catch {
-      const local = JSON.parse(localStorage.getItem(`erp_quotes_${userSession.companyId}`) || '[]');
-      setSavedQuotes(local);
+      setSavedQuotes(readCachedQuotes());
     }
   };
 
@@ -463,12 +551,11 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
     setDeletingQuote(quote.id);
     const storageKey = `erp_quotes_${userSession.companyId}`;
-    // Older offline saves used a timestamp as their record ID.
-    const isLocal = quote.savedLocally === true || Number(quote.id) >= 1_000_000_000_000;
+    const isLocal = isLocalQuote(quote);
     try {
       if (!isLocal) {
-        const url = `http://localhost:8080/api/quotations/${encodeURIComponent(quote.id)}?companyId=${encodeURIComponent(userSession.companyId)}`;
-        const response = await fetch(url, { method: 'DELETE' });
+        const url = `/api/quotations/${encodeURIComponent(quote.id)}`;
+        const response = await fetch(url, { method: 'DELETE', headers: authorization });
         if (!response.ok) throw new Error('Quotation delete failed');
       }
 
@@ -509,7 +596,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     if (t.includes('jib')) return 'Jib Crane';
     if (t.includes('gantry') || t.includes('goliath')) return 'Gantry / Goliath Crane';
     if (t.includes('underslung') || t.includes('uc')) return 'Underslung Crane';
-    if (t.includes('chain')) return 'Electric Chain Hoist (D / E / TEJ)';
+    if (t.includes('chain')) return 'Electric Chain Hoist';
     if (t.includes('hoist')) return 'Electric Wire Rope Hoist';
     if (/\blift\b/.test(t)) return 'Goods Lift';
     return 'Single Girder EOT (SGEOT)';
@@ -587,6 +674,8 @@ export default function QuotationBuilder({ userSession, initialLead }) {
           .map(([key, value]) => ({ key, value: technicalValue(value) }))
       ]);
       setItems([]);
+      setKbkCosting(null);
+      setIncludeKbkReferencePhoto(false);
     } else {
       setSpecs((previous) => previous.map((spec) =>
         Object.hasOwn(updates, spec.key) ? { ...spec, value: updates[spec.key] } : spec));
@@ -608,6 +697,10 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
   const handleProductChange = (newType) => {
     if (newType === productType) return;
+    setKbkCosting(null);
+    setIncludeKbkReferencePhoto(false);
+    setPrimaryTechnicalImage('');
+    setAdditionalTechnicalSheets([]);
     setProductType(newType);
     setSubject(CRANE_TEMPLATES[newType].defaultSubject);
     setCalcAntiCollision(newType.includes('DGEOT'));
@@ -623,6 +716,62 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     const value = numeric && raw !== '' ? Number(raw) : raw;
     setRfqInputs({ ...rfqInputs, [key]: value });
     syncProductSpecsAndItems({ [key]: value });
+  };
+
+  const applyKbkCosting = (inputs, estimate) => {
+    const { totals } = estimate;
+    const technicalInputs = {
+      ...rfqInputs, cap: Number(inputs.capacity) / 1000, span: Number(inputs.span),
+      bay: Number(inputs.runway), hol: Number(inputs.lift), qty: Number(inputs.cranesPerBay)
+    };
+    const craneName = 'Supply of KBK / LCS Crane';
+    const structureName = 'Supply of KBK Support Structure';
+    const installationName = 'KBK Installation and Commissioning';
+    const freightName = 'KBK Freight';
+    const kbkLineNames = [craneName, structureName, installationName, freightName];
+    const offerRows = [
+      { itemName: craneName, description: [
+        inputs.capacity + ' kg SWL', inputs.travel === 'manual' ? 'Manual travel' : 'Motorised travel',
+        'Span ' + inputs.span + ' m', 'Lift ' + inputs.lift + ' m', 'Bay ' + inputs.runway + ' m'
+      ].join(' | '), quantity: 1, unit: 'SET', unitPrice: totals.lcsNet }
+    ];
+    if (inputs.scope === 'with-steel') {
+      offerRows.push({ itemName: structureName, description: 'Support steel for the specified bay',
+        quantity: 1, unit: 'SET', unitPrice: totals.steelNet });
+    }
+    if (totals.installation > 0) {
+      offerRows.push({ itemName: installationName,
+        description: inputs.scope === 'with-steel' ? 'Crane and support structure' : 'Crane only',
+        quantity: 1, unit: 'JOB', unitPrice: totals.installation });
+    }
+    if (totals.freight > 0) {
+      offerRows.push({ itemName: freightName, description: '', quantity: 1, unit: 'JOB', unitPrice: totals.freight });
+    }
+    setRfqInputs(technicalInputs);
+    syncProductSpecsAndItems(technicalInputs);
+    setSpecs((prev) =>
+      prev.map((s) => {
+        const k = s.key.toLowerCase();
+        if (k === 'number of ct') return { ...s, value: `${inputs.bridges || 1} No.` };
+        if (k === 'number of hoists') return { ...s, value: `${inputs.cranesPerBay || 1} No.` };
+        if (k === 'hoist make') return { ...s, value: technicalInputs.hoistMake || 'Malgudi' };
+        if (k === 'long travel' || k === 'cross travel') {
+          return { ...s, value: inputs.travel === 'motorised' ? 'Motorised (VFD Controlled)' : 'Manual Push-Pull' };
+        }
+        if (s.group && s.group.includes('LCS Crane Structure')) {
+          return { ...s, value: inputs.scope === 'with-steel' ? 'Our Scope' : 'Customer Scope' };
+        }
+        return s;
+      })
+    );
+    setItems((current) => [...offerRows, ...current.filter((item) => !kbkLineNames.includes(item.itemName))]);
+    setPriceMode('single');
+    const kbkSubject = CRANE_TEMPLATES[productType].defaultSubject;
+    const equipmentSubject = 'Supply of KBK System';
+    if (subject === kbkSubject || subject === equipmentSubject) {
+      setSubject(inputs.scope === 'with-steel' ? kbkSubject : equipmentSubject);
+    }
+    setKbkCosting({ inputs, estimate });
   };
 
   const handleRunCostingCalculator = () => {
@@ -727,6 +876,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     setRfqInputs(inputs);
     setAdditionalTechnicalSheets([]);
     setPrimaryTechnicalImage('');
+    setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
     setCalcAntiCollision(matchedProduct.includes('DGEOT'));
     setSubject(tpl.defaultSubject);
@@ -836,13 +986,153 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     setAreaSections(next);
   };
 
-  const handleCommercialExcelUpload = async (file) => {
+  const parseTableTextAndHtml = (html, text) => {
+    if (html && html.includes('<table')) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const trs = Array.from(doc.querySelectorAll('tr'));
+      const htmlRows = trs
+        .map((tr) => Array.from(tr.querySelectorAll('th,td')).map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim()))
+        .filter((r) => r.some(Boolean));
+      if (htmlRows.length > 0) return htmlRows;
+    }
+    if (!text || !text.trim()) return [];
+    return text
+      .split(/\r?\n/)
+      .map((line) => (line.includes('\t') ? line.split('\t') : line.split(/\s{2,}/)).map((c) => c.trim()))
+      .filter((r) => r.some(Boolean));
+  };
+
+  const parseClipboardTableRows = (clipboardData) =>
+    parseTableTextAndHtml(
+      clipboardData?.getData('text/html') || '',
+      clipboardData?.getData('text/plain') || ''
+    );
+
+  const readSystemClipboardRows = async () => {
+    if (navigator.clipboard?.read) {
+      try {
+        const items = await navigator.clipboard.read();
+        let html = '';
+        let text = '';
+        for (const item of items) {
+          if (item.types.includes('text/html')) {
+            html = await (await item.getType('text/html')).text();
+          }
+          if (item.types.includes('text/plain')) {
+            text = await (await item.getType('text/plain')).text();
+          }
+        }
+        const rows = parseTableTextAndHtml(html, text);
+        if (rows.length > 0) return { ok: true, rows };
+      } catch {
+        // Fall through to readText
+      }
+    }
+    if (navigator.clipboard?.readText) {
+      try {
+        const text = await navigator.clipboard.readText();
+        const rows = parseTableTextAndHtml('', text);
+        return { ok: true, rows };
+      } catch {
+        return { ok: false, rows: [] };
+      }
+    }
+    return { ok: false, rows: [] };
+  };
+
+  const applyParsedTechnicalRows = (rawRows, sourceLabel) => {
+    const parsedSpecs = [];
+    let currentGroup = '';
+
+    for (let i = 0; i < rawRows.length; i += 1) {
+      const row = rawRows[i].map((c) => String(c ?? '').trim());
+      const nonEmpty = row.filter(Boolean);
+      if (nonEmpty.length === 0) continue;
+
+      const firstLower = nonEmpty[0].toLowerCase();
+      const secondLower = (nonEmpty[1] || '').toLowerCase();
+      if (
+        /^(sr\.?\s*no\.?|sl\.?\s*no\.?|s\.?\s*no\.?)$/i.test(firstLower) &&
+        /parameter|particular|spec|description|item/i.test(secondLower)
+      ) {
+        continue;
+      }
+      if (/^(parameter|particulars|technical\s*specification|description)$/i.test(firstLower) && nonEmpty.length <= 2) {
+        continue;
+      }
+      if (/^annexure/i.test(firstLower) && nonEmpty.length === 1) {
+        continue;
+      }
+
+      if (nonEmpty.length === 1) {
+        currentGroup = nonEmpty[0];
+        continue;
+      }
+
+      const hasSrNo = /^\d+(\.\d+)?\.?$/.test(row[0]) && row[1];
+      const key = hasSrNo ? row[1] : nonEmpty[0];
+      const value = hasSrNo ? (row[2] || nonEmpty.slice(2).join(' ')) : nonEmpty.slice(1).join(' | ');
+      if (key) {
+        parsedSpecs.push({
+          key,
+          value: value || 'N/A',
+          ...(currentGroup ? { group: currentGroup } : {})
+        });
+      }
+    }
+
+    if (parsedSpecs.length === 0) {
+      setStatusMessage({
+        type: 'danger',
+        text: `Could not detect technical parameter rows from ${sourceLabel}. Expected columns: Parameter | Value (or Sr No | Parameter | Value).`
+      });
+      return;
+    }
+
+    setSpecs(parsedSpecs);
+    setStatusMessage({
+      type: 'info',
+      text: `✅ Imported ${parsedSpecs.length} technical specification row(s) from ${sourceLabel}.`
+    });
+  };
+
+  const handleTechnicalExcelUpload = async (file) => {
     if (!file) return;
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      applyParsedTechnicalRows(rawRows, `"${file.name}"`);
+    } catch (err) {
+      setStatusMessage({ type: 'danger', text: `Failed to read technical Excel file: ${err?.message || 'Unknown error'}` });
+    }
+  };
+
+  const handleTechnicalExcelPaste = (e) => {
+    const rawRows = parseClipboardTableRows(e.clipboardData);
+    if (rawRows.length === 0) return;
+    e.preventDefault();
+    setShowTechPasteBox(false);
+    applyParsedTechnicalRows(rawRows, 'pasted Excel cells');
+  };
+
+  const handleTechnicalPasteClick = async () => {
+    const { ok, rows } = await readSystemClipboardRows();
+    if (ok && rows.length > 0) {
+      setShowTechPasteBox(false);
+      applyParsedTechnicalRows(rows, 'clipboard Excel cells');
+      return;
+    }
+    if (ok && rows.length === 0) {
+      setStatusMessage({ type: 'danger', text: 'Clipboard is empty or has no table rows. Copy rows from Excel first, then click Paste Excel.' });
+      return;
+    }
+    setShowTechPasteBox(true);
+  };
+
+  const applyParsedCommercialRows = (rawRows, sourceLabel) => {
+    try {
 
       const cleanNum = (v) => {
         if (typeof v === 'number') return v;
@@ -864,18 +1154,19 @@ export default function QuotationBuilder({ userSession, initialLead }) {
         const joined = nonEmpty.join(' ').toLowerCase();
 
         // Detect table header row
-        const hasDescCol = row.some((c) => /option|description|item|particular/i.test(c));
-        const hasPriceCol = row.some((c) => /unit\s*price|rate|total\s*price|amount/i.test(c));
+        const hasDescCol = row.some((c) => /option|description|item|particular|quotation/i.test(c));
+        const hasPriceCol = row.some((c) => /unit\s*price|rate|total\s*price|amount|price/i.test(c));
         if (hasDescCol && hasPriceCol) {
           colMap = {
             sl: row.findIndex((c) => /^sl|sr/i.test(c)),
-            desc: row.findIndex((c) => /option|description|item|particular/i.test(c)),
+            desc: row.findIndex((c) => /option|description|item|particular|quotation/i.test(c)),
             qty: row.findIndex((c) => /qty|quantity/i.test(c)),
+            unit: row.findIndex((c) => /^unit$|^uom$/i.test(c)),
             span: row.findIndex((c) => /span/i.test(c)),
             lift: row.findIndex((c) => /lift|hol|height/i.test(c)),
             bay: row.findIndex((c) => /bay/i.test(c)),
-            rate: row.findIndex((c) => /unit\s*price|rate/i.test(c)),
-            total: row.findIndex((c) => /total/i.test(c))
+            rate: row.findIndex((c) => /rate\s*each|unit\s*price|rate(?!\s*total)|price/i.test(c)),
+            total: row.findIndex((c) => /rate\s*total|total|amount/i.test(c))
           };
           const areaTitle = lastTitleCandidate || `Bay / Area ${parsedSections.length + 1}`;
           currentSection = { areaName: areaTitle, rows: [] };
@@ -884,6 +1175,10 @@ export default function QuotationBuilder({ userSession, initialLead }) {
           continue;
         }
 
+        // Skip section subtotal / project cost rows without ending the active table
+        if (/\btotal\s*\([a-z0-9]+\)/i.test(joined) || /^(total|sub\s*total|grand\s*total|project\s*cost)\b/i.test(nonEmpty[0])) {
+          continue;
+        }
         if (/project\s*cost|grand\s*total|sub\s*total/i.test(joined)) {
           currentSection = null;
           lastTitleCandidate = '';
@@ -898,7 +1193,11 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
         if (currentSection && colMap) {
           const desc = colMap.desc >= 0 ? row[colMap.desc] : '';
+          if (/^(total|sub\s*total|grand\s*total|project\s*cost)/i.test(desc)) {
+            continue;
+          }
           const qty = colMap.qty >= 0 ? (cleanNum(row[colMap.qty]) || 1) : 1;
+          const uom = colMap.unit >= 0 && row[colMap.unit] ? row[colMap.unit] : 'NOS';
           const unitPrice = colMap.rate >= 0 ? cleanNum(row[colMap.rate]) : 0;
           const totalVal = colMap.total >= 0 ? cleanNum(row[colMap.total]) : 0;
           if (desc && (unitPrice > 0 || totalVal > 0 || qty > 0)) {
@@ -906,6 +1205,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
             currentSection.rows.push({
               description: desc,
               qty,
+              uom,
               span: colMap.span >= 0 ? row[colMap.span] : '',
               liftHeight: colMap.lift >= 0 ? row[colMap.lift] : '',
               bayLength: colMap.bay >= 0 ? row[colMap.bay] : '',
@@ -917,22 +1217,157 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
       const validSections = parsedSections.filter((s) => s.rows.length > 0);
       if (validSections.length > 0) {
-        setPriceMode('multi');
-        setAreaSections(validSections);
+        const hasCraneMatrixCols = validSections.some((sec) =>
+          sec.rows.some((r) => r.span || r.liftHeight || r.bayLength)
+        );
+        const useMultiMode = validSections.length > 1 || (hasCraneMatrixCols && productType !== 'Goods Lift');
         const totalRows = validSections.reduce((s, sec) => s + sec.rows.length, 0);
-        setStatusMessage({
-          type: 'info',
-          text: `✅ Imported ${validSections.length} Area/Bay section(s) with ${totalRows} line items from "${file.name}".`
-        });
+        if (useMultiMode) {
+          setPriceMode('multi');
+          setAreaSections(validSections);
+          setStatusMessage({
+            type: 'info',
+            text: `✅ Imported ${validSections.length} Area/Bay section(s) with ${totalRows} line items from ${sourceLabel}.`
+          });
+        } else {
+          setPriceMode('single');
+          setItems(validSections[0].rows.map((r) => ({
+            itemName: r.description,
+            description: '',
+            quantity: r.qty || 1,
+            unit: r.uom || 'NOS',
+            unitPrice: r.unitPrice || 0
+          })));
+          if (!colMap || colMap.qty < 0) {
+            setCommercialColumnsMode('simple');
+          }
+          setStatusMessage({
+            type: 'info',
+            text: `✅ Imported ${totalRows} line item(s) into Single Offer from ${sourceLabel}.`
+          });
+        }
       } else {
         setStatusMessage({
           type: 'danger',
-          text: `Could not detect a commercial table in "${file.name}". Ensure columns include Description/Option and Unit Price/Rate.`
+          text: `Could not detect a commercial table in ${sourceLabel}. Ensure columns include Description/Option and Unit Price/Rate.`
         });
       }
     } catch (err) {
       setStatusMessage({ type: 'danger', text: `Excel import error: ${err.message}` });
     }
+  };
+
+  const handleCommercialExcelUpload = async (file) => {
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      applyParsedCommercialRows(rawRows, `"${file.name}"`);
+    } catch (err) {
+      setStatusMessage({ type: 'danger', text: `Excel import error: ${err.message}` });
+    }
+  };
+
+  const handleCommercialExcelPaste = (e) => {
+    const rawRows = parseClipboardTableRows(e.clipboardData);
+    if (rawRows.length === 0) return;
+    e.preventDefault();
+    setShowCommPasteBox(false);
+    applyParsedCommercialRows(rawRows, 'pasted Excel cells');
+  };
+
+  const handleCommercialPasteClick = async () => {
+    const { ok, rows } = await readSystemClipboardRows();
+    if (ok && rows.length > 0) {
+      setShowCommPasteBox(false);
+      applyParsedCommercialRows(rows, 'clipboard Excel cells');
+      return;
+    }
+    if (ok && rows.length === 0) {
+      setStatusMessage({ type: 'danger', text: 'Clipboard is empty or has no commercial rows. Copy rows from Excel first, then click Paste Commercial Excel.' });
+      return;
+    }
+    setShowCommPasteBox(true);
+  };
+
+  const applyParsedScopeRows = (rawRows, target = 'both', sourceLabel = 'Excel') => {
+    const cleaned = rawRows
+      .map((r) => r.map((c) => String(c ?? '').trim()))
+      .filter((r) => r.some(Boolean));
+    if (cleaned.length === 0) {
+      setStatusMessage({ type: 'danger', text: `No scope rows found in ${sourceLabel}.` });
+      return;
+    }
+
+    // Skip obvious header row like "Our Scope | Customer Scope"
+    const firstJoined = cleaned[0].join(' ').toLowerCase();
+    const startIdx =
+      /our\s*scope|supplier\s*scope|malgudi\s*scope|customer\s*scope|client\s*scope|scope\s*of\s*supply/i.test(firstJoined)
+        ? 1
+        : 0;
+    const dataRows = cleaned.slice(startIdx);
+    if (dataRows.length === 0) return;
+
+    const maxCols = Math.max(...dataRows.map((r) => r.filter(Boolean).length));
+    if (target === 'both' && maxCols >= 2) {
+      const ours = [];
+      const cust = [];
+      dataRows.forEach((row) => {
+        const hasSrNo = /^\d+(\.\d+)?\.?$/.test(row[0]) && row.length >= 3;
+        const left = (hasSrNo ? row[1] : row[0]) || '';
+        const right = (hasSrNo ? row[2] : row[1]) || '';
+        if (left) ours.push(left);
+        if (right) cust.push(right);
+      });
+      if (ours.length > 0) setSupplierScope(ours.join('\n'));
+      if (cust.length > 0) setCustomerScope(cust.join('\n'));
+      setStatusMessage({
+        type: 'info',
+        text: `✅ Imported Scope of Supply from ${sourceLabel} (${ours.length} Our Scope, ${cust.length} Customer Scope).`
+      });
+      return;
+    }
+
+    const singleLines = dataRows
+      .map((row) => {
+        const hasSrNo = /^\d+(\.\d+)?\.?$/.test(row[0]) && row[1];
+        return (hasSrNo ? row.slice(1) : row).filter(Boolean).join(' — ');
+      })
+      .filter(Boolean);
+    if (target === 'customer') {
+      setCustomerScope(singleLines.join('\n'));
+      setStatusMessage({ type: 'info', text: `✅ Imported ${singleLines.length} Customer Scope line(s) from ${sourceLabel}.` });
+    } else {
+      setSupplierScope(singleLines.join('\n'));
+      setStatusMessage({ type: 'info', text: `✅ Imported ${singleLines.length} Our Scope line(s) from ${sourceLabel}.` });
+    }
+  };
+
+  const handleScopePasteEvent = (e, target = 'both') => {
+    const rawRows = parseClipboardTableRows(e.clipboardData);
+    if (rawRows.length === 0) return;
+    const hasMultiCols = rawRows.some((r) => r.filter(Boolean).length >= 2);
+    if (target === 'both' || hasMultiCols || rawRows.length > 1) {
+      e.preventDefault();
+      setShowScopePasteBox(false);
+      applyParsedScopeRows(rawRows, target, 'pasted Excel cells');
+    }
+  };
+
+  const handleScopePasteClick = async (target = 'both') => {
+    const { ok, rows } = await readSystemClipboardRows();
+    if (ok && rows.length > 0) {
+      setShowScopePasteBox(false);
+      applyParsedScopeRows(rows, target, 'clipboard Excel cells');
+      return;
+    }
+    if (ok && rows.length === 0) {
+      setStatusMessage({ type: 'danger', text: 'Clipboard is empty. Copy Scope rows from Excel first, then click Paste Scope Excel.' });
+      return;
+    }
+    setShowScopePasteBox(true);
   };
 
   const effectiveItems =
@@ -948,7 +1383,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               .filter(Boolean)
               .join(' | '),
             quantity: r.qty || 1,
-            unit: 'NOS',
+            unit: r.uom || 'NOS',
             unitPrice: r.unitPrice || 0
           }))
         )
@@ -1083,7 +1518,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
   const handlePrintWithQuoteTitle = () => {
     const prevTitle = document.title;
-    document.title = previewData.quoteNumber || 'Malgudi-Quotation';
+    document.title = previewData.quoteNumber || 'Quotation';
     window.print();
     setTimeout(() => {
       document.title = prevTitle;
@@ -1093,56 +1528,29 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   const openShareModal = () => {
     const subjLine = `Offer for supply of ${previewData.productType}-- ${previewData.quoteNumber}`;
     setMailTo(previewData.customerEmail || '');
-    setMailCc('ravikumar@malgudicranes.com, mallesh@malgudicranes.com');
-
-    const bccList = ['sales@malgudicranes.com'];
-    const ownerNorm = String(leadOwner || '').toUpperCase();
-    if (/SALES[_\s-]*1/.test(ownerNorm)) {
-      bccList.push('sales1@malgudicranes.com');
-    }
-    if (/SALES[_\s-]*2/.test(ownerNorm)) {
-      bccList.push('sales2@malgudicranes.com');
-    }
+    setMailCc(useDefaultMalgudiRecipients ? 'ravikumar@malgudicranes.com, mallesh@malgudicranes.com' : '');
+    const bccList = useDefaultMalgudiRecipients ? [companyEmail] : [];
+    const owner = String(leadOwner || '').toUpperCase();
+    if (useDefaultMalgudiRecipients && /SALES[_\s-]*1/.test(owner)) bccList.push('sales1@malgudicranes.com');
+    if (useDefaultMalgudiRecipients && /SALES[_\s-]*2/.test(owner)) bccList.push('sales2@malgudicranes.com');
     setMailBcc(bccList.join(', '));
     setMailSubject(subjLine);
-    setMailBody(
-      `Dear Sir,\n` +
-      `Greetings from Malgudi Cranes and Equipment’s…!!\n\n` +
-      `Please find attached ${subjLine} as per your requirement .\n` +
-      `We hope above offer is in line with your requirement. If you have any query, please let us know.\n\n` +
-      `Looking forward to your positive response and valuable inquiries.\n` +
-      `Thank you!!\n\n` +
-      `Best Regards,\n` +
-      `SALES DEPARTMENT\n` +
-      `📞 +918956947817\n` +
-      `🌐 www.malgudicranes.com | sales@malgudicranes.com\n` +
-      `📍 Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune – 411026\n` +
-      `MALGUDI CRANES AND EQUIPMENTS PVT LTD.\n` +
-      `#Build to Lift, Design to Last | CRANE MANUFACTURER AND MATERIAL HANDLING SOLUTIONS`
-    );
+    setMailBody([
+      'Dear Sir,',
+      'Please find the attached quotation for your enquiry.',
+      'Please contact us if you have any questions.',
+      '',
+      'Best regards,',
+      'Sales Department',
+      companyName,
+      ...[companyContact, companyAddress, companyWebsite].filter(Boolean)
+    ].join('\n'));
     setShowShareModal(true);
   };
 
-  const buildHtmlEmailBody = (subj) => {
-    const escapedSubj = String(subj || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return `
-      <div style="font-family: Calibri, Arial, sans-serif; font-size: 14px; color: #111827; line-height: 1.55;">
-        <p style="margin:0 0 8px 0;">Dear Sir,<br/>Greetings from Malgudi Cranes and Equipment’s…!!</p>
-        <p style="margin:0 0 8px 0;">
-          Please find attached <strong><em><u>${escapedSubj}</u></em></strong> as per your requirement .<br/>
-          We hope above offer is in line with your requirement. If you have any query, please let us know.
-        </p>
-        <p style="margin:0 0 12px 0;">Looking forward to your positive response and valuable inquiries.<br/>Thank you!!</p>
-        <div style="margin-top:12px; font-size:12.5px;">
-          <strong>Best Regards,<br/>SALES DEPARTMENT</strong><br/>
-          📞 +918956947817<br/>
-          🌐 <a href="http://www.malgudicranes.com/">www.malgudicranes.com</a> | <a href="mailto:sales@malgudicranes.com">sales@malgudicranes.com</a><br/>
-          📍 <a href="https://maps.app.goo.gl/YmgMWGVcCCAo13AY7">Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune – 411026</a><br/>
-          <strong style="font-size:14px;">MALGUDI CRANES AND EQUIPMENTS PVT LTD.</strong><br/>
-          <span style="color:#6d28d9; font-style:italic;">#Build to Lift, Design to Last</span> | <span style="color:#6d28d9;">CRANE MANUFACTURER AND MATERIAL HANDLING SOLUTIONS</span>
-        </div>
-      </div>
-    `;
+  const buildHtmlEmailBody = () => {
+    const body = mailBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<div style="font-family: Calibri, Arial, sans-serif; font-size: 14px; line-height: 1.55;">${body.replace(/\n/g, '<br/>')}</div>`;
   };
 
   const buildQuotationPdf = (element, filename) => {
@@ -1170,7 +1578,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
       const quote = savedQuoteRecord || await handleSaveQuotation();
       if (!quote) return;
 
-      const fileName = `${quote.quoteNumber || 'Malgudi-Quotation'}.pdf`;
+      const fileName = `${quote.quoteNumber || 'Quotation'}.pdf`;
       let pdfBase64 = '';
       if (printSheetRef.current) {
         pdfBase64 = await buildQuotationPdf(printSheetRef.current, fileName)
@@ -1179,15 +1587,15 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
       if (pdfBase64) {
         try {
-          const res = await fetch('http://localhost:8080/api/quotations/open-outlook-draft', {
+          const res = await fetch('/api/quotations/open-outlook-draft', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { ...authorization, 'Content-Type': 'application/json' },
             body: JSON.stringify({
               to: mailTo.trim(),
               cc: mailCc.trim(),
               bcc: mailBcc.trim(),
               subject: mailSubject,
-              htmlBody: buildHtmlEmailBody(mailSubject),
+              htmlBody: buildHtmlEmailBody(),
               fileName,
               pdfBase64
             })
@@ -1325,18 +1733,17 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     setIsSaving(true);
     setStatusMessage({ type: '', text: '' });
 
-    const normalize = (value) => String(value ?? '').trim().toLowerCase();
-    const reference = customQuoteNumber.trim() || String(nextSeqNo);
-    const suffix = normalize(reference).replace(/^\d+-/, '');
-    const existing = savedQuotes.find((quote) => normalize(quote.quoteNumber) === normalize(reference))
+      const reference = customQuoteNumber.trim() || String(nextSeqNo);
+    const suffix = normalizeQuoteNumber(reference).replace(/^\d+-/, '');
+    const existing = savedQuotes.find((quote) => normalizeQuoteNumber(quote.quoteNumber) === normalizeQuoteNumber(reference))
       || (quoteMode === 'new' && !isQuoteNoEdited && savedQuotes.find((quote) =>
         quote.status === 'DRAFT'
-        && normalize(quote.customerName) === normalize(customerName)
+        && normalizeQuoteNumber(quote.customerName) === normalizeQuoteNumber(customerName)
         && resolveSavedProduct(quote) === productType
-        && normalize(quote.leadRef) === normalize(leadRef)
-        && normalize(quote.quoteNumber).replace(/^\d+-/, '') === suffix
+        && normalizeQuoteNumber(quote.leadRef) === normalizeQuoteNumber(leadRef)
+        && normalizeQuoteNumber(quote.quoteNumber).replace(/^\d+-/, '') === suffix
       ));
-    const existingIsLocal = existing && (existing.savedLocally === true || Number(existing.id) >= 1_000_000_000_000);
+    const existingIsLocal = isLocalQuote(existing);
     const storageKey = `erp_quotes_${userSession.companyId}`;
 
     const replaceSaved = (records, quote) => {
@@ -1382,9 +1789,9 @@ export default function QuotationBuilder({ userSession, initialLead }) {
       if (!existingIsLocal) {
         let response;
         try {
-          response = await fetch('http://localhost:8080/api/quotations', {
+          response = await fetch('/api/quotations', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { ...authorization, 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
         } catch {
@@ -1399,7 +1806,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
       if (!saved) {
         const cached = JSON.parse(localStorage.getItem(storageKey) || '[]');
-        const local = existing || cached.find((quote) => normalize(quote.quoteNumber) === normalize(payload.quoteNumber));
+        const local = existing || cached.find((quote) => normalizeQuoteNumber(quote.quoteNumber) === normalizeQuoteNumber(payload.quoteNumber));
         saved = {
           ...payload,
           id: local?.id ?? (window.crypto.randomUUID?.() || Date.now()),
@@ -1447,15 +1854,15 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
       let updated = quote;
       if (quote.status !== 'SENT') {
-        if (quote.savedLocally || Number(quote.id) >= 1_000_000_000_000) {
+        if (isLocalQuote(quote)) {
           const key = `erp_quotes_${userSession.companyId}`;
           const cached = JSON.parse(localStorage.getItem(key) || '[]');
           updated = { ...quote, status: 'SENT' };
           localStorage.setItem(key, JSON.stringify(cached.map((entry) => entry.id === quote.id ? updated : entry)));
         } else {
-          const response = await fetch(`http://localhost:8080/api/quotations/${encodeURIComponent(quote.id)}/status`, {
+          const response = await fetch(`/api/quotations/${encodeURIComponent(quote.id)}/status`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { ...authorization, 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: 'SENT' })
           });
           if (!response.ok) throw new Error('The BI Hub was updated, but the ERP record could not be marked sent.');
@@ -1514,10 +1921,12 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     else setItems([]);
     setSavedQuoteRecord(quote);
     setSubTab('builder');
-    setStep(4);
+    const savedStep = Number(parseTechnicalSheets(quote.technicalSpecsJson).wizardStep);
+    setStep(quote.status === 'DRAFT' && savedStep >= 1 && savedStep <= 4 ? savedStep : 4);
   };
 
   const startNewQuotation = () => {
+    setKbkCosting(null);
     setRfqDate('');
     setValidityDays(30);
     restoreCommercialTerms(DEFAULT_COMMERCIAL_TERMS);
@@ -1531,6 +1940,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     syncProductSpecsAndItems({ ...inputs, reset: true });
     setAdditionalTechnicalSheets([]);
     setPrimaryTechnicalImage('');
+    setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
     setSelectedLeadIdx('');
     setCustomerName('');
@@ -1565,6 +1975,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
 
   const loadTechnicalSheets = (quote) => {
     const technical = parseTechnicalSheets(quote.technicalSpecsJson);
+    setKbkCosting(technical.kbkCosting ?? null);
     const template = CRANE_TEMPLATES[resolveSavedProduct(quote)] || CRANE_TEMPLATES['Single Girder EOT (SGEOT)'];
     setSpecs(technical.specs ?? template.specs.map((spec) => ({ ...spec, value: '' })));
     setRfqInputs({ ...emptyRfqInputs(), ...technical.rfqInputs });
@@ -1572,17 +1983,23 @@ export default function QuotationBuilder({ userSession, initialLead }) {
       ...sheet, editorId: ++technicalSheetSequence.current
     })));
     setPrimaryTechnicalImage(technical.primaryTechnicalImage || '');
+    setIncludeKbkReferencePhoto(technical.includeKbkReferencePhoto === true);
     setRfqDate(technical.rfqDate || '');
     setShowDiagramInOffer(technical.showDiagramInOffer === true);
+    setCommercialColumnsMode(technical.commercialColumnsMode === 'simple' ? 'simple' : 'full');
   };
 
   const serializeTechnicalSheets = () => JSON.stringify({
     specs,
     additionalSheets: additionalTechnicalSheets,
     primaryTechnicalImage,
+    ...(isModularCrane(productType) && includeKbkReferencePhoto ? { includeKbkReferencePhoto: true } : {}),
     rfqDate,
     showDiagramInOffer,
-    rfqInputs
+    rfqInputs,
+    wizardStep: step,
+    commercialColumnsMode,
+    ...(isModularCrane(productType) && kbkCosting ? { kbkCosting } : {})
   });
 
   const jibRotation = specs.find((spec) => spec.key === 'Rotation Drive')?.value || '';
@@ -1661,13 +2078,14 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     setAdditionalTechnicalSheets((sheets) => sheets.map((sheet, i) => i === index ? update(sheet) : sheet));
   };
 
-  // Live preview object for Step 4 (either saved DB record or live draft from Steps 1-3)
-  const previewData = savedQuoteRecord || {
-    quoteNumber: customQuoteNumber || `${nextSeqNo}`,
-    quoteDate: new Date().toISOString().slice(0, 10),
+  // Live preview object for Step 4 (always reflects latest edits in Steps 1-3, even after saving a draft)
+  const previewData = {
+    ...(savedQuoteRecord || {}),
+    quoteNumber: customQuoteNumber || savedQuoteRecord?.quoteNumber || `${nextSeqNo}`,
+    quoteDate: savedQuoteRecord?.quoteDate || new Date().toISOString().slice(0, 10),
     validityDays,
     leadRef,
-    customerName: customerName || 'Customer Name',
+    customerName: customerName || savedQuoteRecord?.customerName || 'Customer Name',
     contactPerson,
     customerLocation,
     customerState,
@@ -1717,10 +2135,14 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     { title: previewData.productType, specs: previewTechnical.specs ?? [], image: previewTechnical.primaryTechnicalImage },
     ...previewTechnical.additionalSheets
   ];
-  const modularRequirements = isModularCrane(resolveSavedProduct(previewData))
+  const resolvedPreviewProduct = resolveSavedProduct(previewData);
+  const isHoistPrint = resolvedPreviewProduct.includes('Wire Rope Hoist') || resolvedPreviewProduct.includes('Chain Hoist');
+  const modularRequirements = !isHoistPrint && isModularCrane(resolvedPreviewProduct)
     ? [previewTechnicalSheets[0], ...previewTechnicalSheets.slice(1).filter((sheet) => sheet.kind === 'modular')]
     : [];
-  const printTechnicalSheets = modularRequirements.length > 1
+  const printTechnicalSheets = isHoistPrint
+    ? [previewTechnicalSheets[0]]
+    : modularRequirements.length > 1
     ? [
         { title: previewData.productType, requirements: modularRequirements },
         ...previewTechnicalSheets.slice(1).filter((sheet) => sheet.kind !== 'modular')
@@ -1742,23 +2164,25 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     const rows = Array.from(parameters).sort(([, a], [, b]) => Number(Boolean(a.group)) - Number(Boolean(b.group)));
     return (
       <table className="print-table print-table-compact">
-        {sheet.requirements && (
-          <thead>
-            <tr>
-              <th scope="col">Technical Specifications</th>
-              {requirements.map((requirement, index) => (
+        <thead>
+          <tr className="print-commercial-heading">
+            <th scope="col" style={{ width: '38%' }}>Parameter</th>
+            {sheet.requirements ? (
+              requirements.map((requirement, index) => (
                 <th scope="col" key={index}>
                   {index > 0 && requirement.title.trim() ? requirement.title : `Requirement ${index + 1}`}
                 </th>
-              ))}
-            </tr>
-          </thead>
-        )}
+              ))
+            ) : (
+              <th scope="col">Technical Specification</th>
+            )}
+          </tr>
+        </thead>
         <tbody>
           {rows.map(([key, spec], index) => (
             <React.Fragment key={key}>
               {spec.group && spec.group !== rows[index - 1]?.[1].group && (
-                <tr className="technical-scope-row">
+                <tr className="technical-scope-row" style={{ background: '#e2e8f0', color: '#0f172a', fontWeight: 700 }}>
                   <th colSpan={requirements.length + 1} scope="rowgroup">{spec.group}</th>
                 </tr>
               )}
@@ -1773,20 +2197,25 @@ export default function QuotationBuilder({ userSession, initialLead }) {
     );
   };
 
+  const renderCompanyLetterhead = () => letterhead
+    ? <img className="print-malgudi-letterhead" src={letterhead} alt={companyName} />
+    : <strong>{companyName}</strong>;
+
   const renderCommercialLetterhead = () => (
     <div className="print-letterhead print-letterhead-compact">
       <div className="print-letterhead-brand">
-        <img className="print-malgudi-letterhead" src="/malgudi-letterhead.png" alt="Malgudi Cranes and Equipments Pvt. Ltd." />
+        {renderCompanyLetterhead()}
       </div>
       <div className="print-letterhead-addr" style={{ fontSize: '9.5px' }}>
-        <div>Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026 | sales@malgudicranes.com</div>
+        {compactCompanyContact && <div>{compactCompanyContact}</div>}
         <div>REF: <strong>{previewData.quoteNumber}</strong> | Date: {previewData.quoteDate}</div>
       </div>
     </div>
   );
 
   const isKbkOffer = isModularCrane(resolveSavedProduct(previewData));
-  const kbkSubject = CRANE_TEMPLATES['KBK / LCS Crane'].defaultSubject;
+  const kbkOnly = previewTechnical.kbkCosting?.inputs?.scope === 'kbk';
+  const kbkSubject = kbkOnly ? 'Supply of KBK System' : CRANE_TEMPLATES['KBK / LCS Crane'].defaultSubject;
   const currentSubject = String(previewData.subject || '').trim();
   const defaultKbkSubject = !currentSubject || /^Offer for supply of KBK \/ LCS Crane(?:\s*\([\s\S]*\))?$/i.test(currentSubject);
   const printedSubject = isKbkOffer
@@ -1796,14 +2225,14 @@ export default function QuotationBuilder({ userSession, initialLead }) {
   const renderQuotationFooter = () => (
     <footer className="quotation-page-footer">
       <div className="quotation-footer-address">
-        <span>Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026</span>
-        <span>www.malgudicranes.com</span>
+        <span>{companyAddress}</span>
+        <span>{companyWebsite}</span>
       </div>
-      <div className="quotation-footer-emails">
-        <a href="mailto:mallesh@malgudicranes.com">mallesh@malgudicranes.com</a>
-        <a href="mailto:ravikumar@malgudicranes.com">ravikumar@malgudicranes.com</a>
-        <a href="mailto:sales@malgudicranes.com">sales@malgudicranes.com</a>
-      </div>
+      {companyEmails.length > 0 && (
+        <div className="quotation-footer-emails">
+          {companyEmails.map((email) => <a key={email} href={'mailto:' + email}>{email}</a>)}
+        </div>
+      )}
     </footer>
   );
 
@@ -1844,6 +2273,11 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               onClick={() => setShowRatePanel(!showRatePanel)}
             >
               {showRatePanel ? 'Hide Costing Data Sheet ▸' : '◂ Show Costing Data Sheet'}
+            </button>
+          )}
+          {subTab === 'builder' && (
+            <button type="button" className="btn-secondary" style={{ fontSize: '12px', padding: '6px 12px' }} disabled={isSaving} onClick={handleSaveQuotation}>
+              {isSaving ? 'Saving...' : '💾 Save Draft'}
             </button>
           )}
           <span className="badge-pill">
@@ -2207,7 +2641,9 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               </div>
               <div className="form-row-3" style={{ marginBottom: '8px' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Capacity / SWL (Ton / MT)</label>
+                  <label className="form-label">
+                    Capacity / SWL (Tons){Number(calcCap) > 0 ? ` — ${Math.round(Number(calcCap) * 1000)} Kg` : ''}
+                  </label>
                   <input
                     type="number"
                     step="0.25"
@@ -2217,6 +2653,13 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                     onChange={(e) => {
                       const val = e.target.value === '' ? '' : Number(e.target.value);
                       setCalcCap(val);
+                      if (Number(val) > 0) {
+                        if (productType.includes('EOT')) {
+                          setSubject(`Offer for supply of ${productType.includes('DGEOT') ? 'DG' : 'SG'} EOT Crane of ${val}T Capacity`);
+                        } else if (!isModularCrane(productType)) {
+                          setSubject(`Offer for supply of ${productType} of ${val}T Capacity`);
+                        }
+                      }
                       syncProductSpecsAndItems({
                         type: productType,
                         cap: val,
@@ -2402,12 +2845,35 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               <input
                 className="input-field"
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) => {
+                  const nextSubj = e.target.value;
+                  setSubject(nextSubj);
+                  const capMatch = nextSubj.match(/(\d+(?:\.\d+)?)\s*(T|MT|TONS?|KG)\b/i);
+                  if (capMatch) {
+                    const num = Number(capMatch[1]);
+                    const unit = capMatch[2].toUpperCase();
+                    const tons = unit === 'KG' ? num / 1000 : num;
+                    if (tons > 0 && tons !== Number(calcCap)) {
+                      setCalcCap(tons);
+                      syncProductSpecsAndItems({
+                        type: productType,
+                        cap: tons,
+                        span: calcSpan,
+                        hol: calcHol,
+                        bay: calcBay,
+                        qty: calcQty,
+                        hoistMake: calcHoistMake
+                      });
+                    }
+                  }
+                }}
               />
             </div>
 
             <div className="wizard-nav-footer">
-              <div />
+              <button type="button" className="btn-secondary" disabled={isSaving} onClick={handleSaveQuotation}>
+                {isSaving ? 'Saving...' : '💾 Save Draft'}
+              </button>
               <button type="button" className="submit-btn" style={{ width: 'auto', padding: '11px 24px' }} onClick={goNextStep}>
                 Next: Technical Specs &amp; Costing →
               </button>
@@ -2549,12 +3015,47 @@ export default function QuotationBuilder({ userSession, initialLead }) {
             )}
 
             <div className="info-card">
-              <div className="card-head-row">
+              <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
                 <h3>Step 2B: ANNEXURE-1 Technical Specifications ({productType})</h3>
-                <button type="button" className="btn-secondary" onClick={addSpecRow}>
-                  + Add Parameter
-                </button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    📊 Upload Technical Excel
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        handleTechnicalExcelUpload(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleTechnicalPasteClick}
+                    onPaste={handleTechnicalExcelPaste}
+                    className="btn-secondary"
+                    style={{ fontSize: '12px' }}
+                    title="Copy rows from Excel and click here to extract into the technical table"
+                  >
+                    📋 Paste Excel
+                  </button>
+                  <button type="button" className="btn-secondary" onClick={addSpecRow}>
+                    + Add Parameter
+                  </button>
+                </div>
               </div>
+              {showTechPasteBox && (
+                <textarea
+                  autoFocus
+                  rows={3}
+                  className="input-field"
+                  style={{ marginBottom: '10px', fontSize: '12px' }}
+                  placeholder="Browser blocked direct clipboard read. Press Ctrl+V here to paste your copied Excel table..."
+                  onPaste={handleTechnicalExcelPaste}
+                  onBlur={() => setShowTechPasteBox(false)}
+                />
+              )}
               <label className="form-label">
                 <input type="checkbox" checked={showDiagramInOffer} onChange={(event) => setShowDiagramInOffer(event.target.checked)} />
                 {' '}Include engineering schematic in quotation
@@ -2724,8 +3225,25 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                 </section>
               ))}
 
+              {isModularCrane(productType) && (
+                <section className="info-card">
+                  <label>
+                    <input type="checkbox" checked={includeKbkReferencePhoto}
+                      onChange={(event) => setIncludeKbkReferencePhoto(event.target.checked)} />
+                    {' '}Include KBK reference photo after the technical sheets
+                  </label>
+                  {includeKbkReferencePhoto && (
+                    <img className="kbk-reference-thumbnail" src="/kbk-installation-reference.png"
+                      alt="Installed KBK crane system" />
+                  )}
+                </section>
+              )}
+
               <div className="wizard-nav-footer">
                 <button type="button" className="btn-secondary" onClick={addTechnicalSheet}>+ Add Technical Sheet</button>
+                <button type="button" className="btn-secondary" disabled={isSaving} onClick={handleSaveQuotation}>
+                  {isSaving ? 'Saving...' : '💾 Save Draft'}
+                </button>
                 <button type="button" className="btn-secondary" onClick={goPrevStep}>
                   ← Back: RFQ Sheet
                 </button>
@@ -2743,6 +3261,8 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               rateSheets={rateSheets}
               onUpdateRateSheet={handleUpdateRateSheet}
               onApplyNonEotSheet={handleApplyNonEotSheet}
+              rfqInputs={rfqInputs}
+              kbkCosting={kbkCosting}
             />
           )}
         </div>
@@ -2771,6 +3291,17 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                     🏭 Multi-Area / Bay-wise
                   </button>
                 </div>
+                {priceMode === 'single' && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ fontSize: '11.5px', padding: '6px 10px' }}
+                    onClick={() => setCommercialColumnsMode((m) => (m === 'simple' ? 'full' : 'simple'))}
+                    title="Switch between Full columns (Qty/UOM/Rate/Total) and Simple (Sr. No. | Description | Amount)"
+                  >
+                    {commercialColumnsMode === 'simple' ? '📋 Columns: Sr. No. | Description | Amount' : '📋 Columns: Full (Qty/UOM/Rate/Total)'}
+                  </button>
+                )}
                 {priceMode === 'single' ? (
                   <button type="button" className="btn-secondary" onClick={addItemRow}>
                     + Add Line Item
@@ -2782,10 +3313,9 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                 )}
               </div>
             </div>
-
-            {/* Excel Commercial Import + Screenshot Drop/Paste */}
+            {/* Excel Commercial Import + Paste */}
             <div className="image-drop-bar" style={{ marginTop: '10px', marginBottom: '12px' }}>
-              <div className="image-drop-zone">
+              <div className="image-drop-zone" style={{ flex: 1 }}>
                 <div>
                   <strong>📊 Import Commercial Excel (.xlsx / .csv)</strong>
                   <div style={{ fontSize: '11px', color: '#64748b' }}>
@@ -2807,37 +3337,30 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               </div>
               <div
                 className="image-drop-zone"
+                role="button"
                 tabIndex={0}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  readImageFile(e.dataTransfer.files?.[0], setCommercialScreenshotUrl);
-                }}
-                onPaste={(e) => handleImagePaste(e, setCommercialScreenshotUrl)}
+                onClick={handleCommercialPasteClick}
+                onPaste={handleCommercialExcelPaste}
+                style={{ cursor: 'pointer' }}
               >
                 <div>
-                  <strong>🖼️ Commercial Table Screenshot (Optional)</strong>
+                  <strong>📋 Paste Commercial Excel</strong>
                   <div style={{ fontSize: '11px', color: '#64748b' }}>
-                    Drag &amp; drop or click &amp; press <strong>Ctrl+V</strong> to attach formatted table image in PDF
+                    Copy rows from Excel &amp; click here (or press <strong>Ctrl+V</strong>) to extract line items
                   </div>
-                </div>
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                  <label className="btn-secondary" style={{ fontSize: '11.5px', padding: '5px 10px', cursor: 'pointer' }}>
-                    Upload
-                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => readImageFile(e.target.files?.[0], setCommercialScreenshotUrl)} />
-                  </label>
-                  {commercialScreenshotUrl && (
-                    <button type="button" className="btn-secondary" style={{ fontSize: '11.5px', padding: '5px 8px' }} onClick={() => setCommercialScreenshotUrl('')}>
-                      ✕
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
-            {commercialScreenshotUrl && (
-              <div style={{ marginBottom: '12px', textAlign: 'center', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '8px' }}>
-                <img src={commercialScreenshotUrl} alt="Commercial Table Preview" style={{ maxHeight: '180px', maxWidth: '100%', objectFit: 'contain' }} />
-              </div>
+            {showCommPasteBox && (
+              <textarea
+                autoFocus
+                rows={3}
+                className="input-field"
+                style={{ marginBottom: '10px', fontSize: '12px' }}
+                placeholder="Browser blocked direct clipboard read. Press Ctrl+V here to paste your copied Commercial Excel rows..."
+                onPaste={handleCommercialExcelPaste}
+                onBlur={() => setShowCommPasteBox(false)}
+              />
             )}
 
             {priceMode === 'single' ? (
@@ -3127,14 +3650,58 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               </div>
             </div>
 
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#334155' }}>Scope of Supply (Our Scope &amp; Customer Scope)</span>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ fontSize: '11.5px', padding: '5px 10px' }}
+                onClick={() => handleScopePasteClick('both')}
+                onPaste={(e) => handleScopePasteEvent(e, 'both')}
+                title="Copy 1-col or 2-col (Our Scope | Customer Scope) rows from Excel and click here"
+              >
+                📋 Paste Scope Excel
+              </button>
+            </div>
+            {showScopePasteBox && (
+              <textarea
+                autoFocus
+                rows={3}
+                className="input-field"
+                style={{ marginBottom: '10px', fontSize: '12px' }}
+                placeholder="Browser blocked direct clipboard read. Press Ctrl+V here to paste your copied Scope Excel table..."
+                onPaste={(e) => handleScopePasteEvent(e, 'both')}
+                onBlur={() => setShowScopePasteBox(false)}
+              />
+            )}
             <div className="form-row-2">
               <div className="form-group">
-                <label className="form-label">Malgudi Scope</label>
-                <textarea className="input-field textarea-field" rows={4} value={supplierScope} onChange={(e) => setSupplierScope(e.target.value)} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Our Scope</label>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ fontSize: '11px', padding: '2px 8px' }}
+                    onClick={() => handleScopePasteClick('supplier')}
+                  >
+                    📋 Paste
+                  </button>
+                </div>
+                <textarea className="input-field textarea-field" rows={4} value={supplierScope} onChange={(e) => setSupplierScope(e.target.value)} onPaste={(e) => handleScopePasteEvent(e, 'supplier')} />
               </div>
               <div className="form-group">
-                <label className="form-label">Customer Scope (Note)</label>
-                <textarea className="input-field textarea-field" rows={4} value={customerScope} onChange={(e) => setCustomerScope(e.target.value)} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Customer Scope (Note)</label>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ fontSize: '11px', padding: '2px 8px' }}
+                    onClick={() => handleScopePasteClick('customer')}
+                  >
+                    📋 Paste
+                  </button>
+                </div>
+                <textarea className="input-field textarea-field" rows={4} value={customerScope} onChange={(e) => setCustomerScope(e.target.value)} onPaste={(e) => handleScopePasteEvent(e, 'customer')} />
               </div>
             </div>
             <div className="form-group">
@@ -3228,7 +3795,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                 </div>
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label className="form-label">CC (Default: Ravi Sir &amp; Mallesh Sir)</label>
+                    <label className="form-label">CC</label>
                     <input
                       className="input-field"
                       value={mailCc}
@@ -3361,8 +3928,8 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                     type="button"
                     className="btn-secondary"
                     style={{ fontSize: '11.5px', padding: '5px 8px' }}
-                    onClick={() => setGalleryImageUrl('/malgudi-products-collage.jpg')}
-                    title="Reset to default product collage"
+                    onClick={() => setGalleryImageUrl(defaultGallery)}
+                    title="Reset showcase image"
                   >
                     ↺
                   </button>
@@ -3376,68 +3943,79 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               <div className="print-intro-page print-page-bordered">
                 <div className="intro-top-bar">
                   <div className="intro-logo-wrap">
-                    <img className="print-malgudi-letterhead" src="/malgudi-letterhead.png" alt="Malgudi Cranes and Equipments Pvt. Ltd." />
+                    {renderCompanyLetterhead()}
                   </div>
                   <div className="intro-address">
-                    <div>📍 Plot No. 238, Sector No. 7, PCNTDA, Bhosari, PUNE - 411026</div>
+                    <div>{companyAddress}</div>
                     <div style={{ marginTop: '4px', fontWeight: 600 }}>{previewData.quoteDate}</div>
                   </div>
                 </div>
 
                 <div className="intro-company-banner">
-                  MALGUDI CRANES AND EQUIPMENTS PRIVATE LTD
+                  {companyName}
                 </div>
                 <div style={{ fontSize: '11px', color: '#4b5563', marginBottom: '14px' }}>
-                  📍 Plot No. 238, Sector No. 7, PCNTDA, Bhosari, PUNE - 411026 | Ph: +91 8956947817 | sales@malgudicranes.com
+                  {[companyAddress, companyContact].filter(Boolean).join(' | ')}
                 </div>
 
-                <h3 className="intro-heading">INTRODUCTION</h3>
-                <p className="intro-para">
-                  <strong>Malgudi Cranes and Equipments Pvt. Ltd.</strong>, established in 2003 (formerly known as Malgudi Associates), is a trusted name in the field of lifting and material handling solutions. With over two decades of expertise, we have evolved into a precision-driven manufacturer and supplier, committed to delivering safe, reliable, and efficient crane systems tailored to industrial needs.
-                </p>
+                {isMalgudi && !profile.introduction ? (
+                  <>
+                    <h3 className="intro-heading">INTRODUCTION</h3>
+                    <p className="intro-para">
+                      <strong>Malgudi Cranes and Equipments Pvt. Ltd.</strong>, established in 2003 (formerly known as Malgudi Associates), is a trusted name in the field of lifting and material handling solutions. With over two decades of expertise, we have evolved into a precision-driven manufacturer and supplier, committed to delivering safe, reliable, and efficient crane systems tailored to industrial needs.
+                    </p>
 
-                <div className="intro-two-col">
-                  <div>
-                    <h4 className="intro-subheading">Our Product Portfolio Includes:</h4>
+                    <div className="intro-two-col">
+                      <div>
+                        <h4 className="intro-subheading">Our Product Portfolio Includes:</h4>
+                        <ul className="intro-list">
+                          <li>EOT Cranes (Single / Double Girder)</li>
+                          <li>Jib Cranes (Pillar / Wall Mounted)</li>
+                          <li>Goliath &amp; Gantry Cranes</li>
+                          <li>Underslung Cranes, KBK/LCS Modular Systems, Manipulators</li>
+                          <li>Customized Material Handling Solutions</li>
+                        </ul>
+                      </div>
+                      <div>
+                        <h4 className="intro-subheading">Each of Our Solutions is Backed By:</h4>
+                        <ul className="intro-list">
+                          <li>✔ Precision engineering and adherence to IS/ISO standards.</li>
+                          <li>✔ In-house design &amp; fabrication capabilities.</li>
+                          <li>✔ Comprehensive installation, testing, and commissioning support.</li>
+                          <li>✔ Commitment to after-sales service and AMC support.</li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <p className="intro-para">
+                      We assure you of our dedication to quality, safety, and timely delivery, while ensuring value-driven solutions aligned with your operational requirements.
+                    </p>
+
+                    <h3 className="intro-heading" style={{ marginTop: '16px' }}>Our Success Story</h3>
+                    <p className="intro-para">
+                      Founded in 2003 as M/s Malgudi Associates, we began our journey with a vision to serve industries with innovative lifting and material handling systems. In 2023, we transformed into <strong>Malgudi Cranes &amp; Equipment Pvt. Ltd.</strong>, strengthening our presence as a registered MSME (Udyam Reg. No.: <strong>UDYAM-MH-26-0869153</strong>) and expanding our offerings with advanced technologies.
+                    </p>
+
+                    <h4 className="intro-subheading">Over the Years, We Have:</h4>
                     <ul className="intro-list">
-                      <li>EOT Cranes (Single / Double Girder)</li>
-                      <li>Jib Cranes (Pillar / Wall Mounted)</li>
-                      <li>Goliath &amp; Gantry Cranes</li>
-                      <li>Underslung Cranes, KBK/LCS Modular Systems, Manipulators</li>
-                      <li>Customized Material Handling Solutions</li>
+                      <li>Successfully delivered cranes and hoists across multiple industries.</li>
+                      <li>Built long-standing relationships with clients through service reliability.</li>
+                      <li>Established a skilled engineering and service team to ensure end-to-end execution.</li>
+                      <li>Achieved compliance with statutory registrations (Udyam, GST, PAN, ESIC).</li>
                     </ul>
-                  </div>
-                  <div>
-                    <h4 className="intro-subheading">Each of Our Solutions is Backed By:</h4>
-                    <ul className="intro-list">
-                      <li>✔ Precision engineering and adherence to IS/ISO standards.</li>
-                      <li>✔ In-house design &amp; fabrication capabilities.</li>
-                      <li>✔ Comprehensive installation, testing, and commissioning support.</li>
-                      <li>✔ Commitment to after-sales service and AMC support.</li>
-                    </ul>
-                  </div>
-                </div>
 
-                <p className="intro-para">
-                  We assure you of our dedication to quality, safety, and timely delivery, while ensuring value-driven solutions aligned with your operational requirements.
-                </p>
-
-                <h3 className="intro-heading" style={{ marginTop: '16px' }}>Our Success Story</h3>
-                <p className="intro-para">
-                  Founded in 2003 as M/s Malgudi Associates, we began our journey with a vision to serve industries with innovative lifting and material handling systems. In 2023, we transformed into <strong>Malgudi Cranes &amp; Equipment Pvt. Ltd.</strong>, strengthening our presence as a registered MSME (Udyam Reg. No.: <strong>UDYAM-MH-26-0869153</strong>) and expanding our offerings with advanced technologies.
-                </p>
-
-                <h4 className="intro-subheading">Over the Years, We Have:</h4>
-                <ul className="intro-list">
-                  <li>Successfully delivered cranes and hoists across multiple industries.</li>
-                  <li>Built long-standing relationships with clients through service reliability.</li>
-                  <li>Established a skilled engineering and service team to ensure end-to-end execution.</li>
-                  <li>Achieved compliance with statutory registrations (Udyam, GST, PAN, ESIC).</li>
-                </ul>
-
-                <p className="intro-quote">
-                  Our growth story reflects our dedication to engineering excellence, safety, and customer satisfaction.
-                </p>
+                    <p className="intro-quote">
+                      Our growth story reflects our dedication to engineering excellence, safety, and customer satisfaction.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="intro-heading">Introduction</h3>
+                    <p className="intro-para" style={{ whiteSpace: 'pre-wrap' }}>
+                      {profile.introduction || 'Sample introduction. Add your company background and capabilities in Company Settings.'}
+                    </p>
+                  </>
+                )}
 
                 {renderQuotationFooter()}
               </div>
@@ -3447,10 +4025,10 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               <div className="print-gallery-page print-page-bordered">
                 <div className="print-letterhead print-letterhead-compact">
                   <div className="print-letterhead-brand">
-                    <img className="print-malgudi-letterhead" src="/malgudi-letterhead.png" alt="Malgudi Cranes and Equipments Pvt. Ltd." />
+                    {renderCompanyLetterhead()}
                   </div>
                   <div className="print-letterhead-addr" style={{ fontSize: '9.5px' }}>
-                    <div>Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026 | sales@malgudicranes.com</div>
+                    {compactCompanyContact && <div>{compactCompanyContact}</div>}
                     <div>Offer Ref: <strong>{previewData.quoteNumber}</strong></div>
                   </div>
                 </div>
@@ -3471,7 +4049,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                   }}
                 >
                   {galleryImageUrl && (
-                    <img src={galleryImageUrl} alt="Malgudi Products Showcase" className="print-gallery-img" />
+                    <img src={galleryImageUrl} alt="Company products showcase" className="print-gallery-img" />
                   )}
                 </div>
 
@@ -3482,12 +4060,12 @@ export default function QuotationBuilder({ userSession, initialLead }) {
             <div className="print-main-offer-page print-page-bordered">
               <div className="print-letterhead">
                 <div className="print-letterhead-brand">
-                  <img className="print-malgudi-letterhead" src="/malgudi-letterhead.png" alt="Malgudi Cranes and Equipments Pvt. Ltd." />
+                  {renderCompanyLetterhead()}
                 </div>
                 <div className="print-letterhead-addr">
-                  <div style={{ fontWeight: 700, color: '#1e3a8a', fontSize: '12px' }}>MALGUDI CRANES AND EQUIPMENTS PVT. LTD.</div>
-                  <div>Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026 | UDYAM-MH-26-0869153</div>
-                  <div>Sales Dept: +91 8956947817 | sales@malgudicranes.com</div>
+                  <div style={{ fontWeight: 700, color: '#1e3a8a', fontSize: '12px' }}>{companyName}</div>
+                  <div>{[companyAddress, registration].filter(Boolean).join(' | ')}</div>
+                  {companyContact && <div>{companyContact}</div>}
                 </div>
               </div>
 
@@ -3540,7 +4118,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               <p style={{ fontSize: '12px', marginBottom: '10px', lineHeight: 1.55 }}>
                 Dear Sir,<br />
                 {isKbkOffer
-                  ? <>We thank you for your enquiry for supply of KBK System and Support Structure.</>
+                  ? <>We thank you for your enquiry for supply of KBK System{kbkOnly ? '' : ' and Support Structure'}.</>
                   : <>We thank you for your enquiry for <strong>{previewData.productType}</strong>.</>} Based on the details of your enquiry, we have considered your specific requirements and are pleased to submit our detailed techno-commercial offer as per the enclosed <strong>ANNEXURE-1 (TD)</strong> &amp; <strong>ANNEXURE-STC</strong>.
               </p>
 
@@ -3590,10 +4168,9 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               <div className="print-sales-signoff">
                 <div>Thank you,</div>
                 <div>Yours truly,</div>
-                <div className="print-sales-company">Malgudi Cranes and Equipments Private Limited</div>
+                <div className="print-sales-company">{companyName}</div>
                 <div className="print-sales-dept">SALES DEPARTMENT</div>
-                <div>Contact no: <a href="tel:+918956947817" style={{ color: '#0f172a', textDecoration: 'none' }}>+91 8956947817</a></div>
-                <div><a href="mailto:sales@malgudicranes.com" style={{ color: '#1d4ed8', textDecoration: 'underline' }}>sales@malgudicranes.com</a></div>
+                {companyContact && <div>{companyContact}</div>}
               </div>
               {renderQuotationFooter()}
             </div>
@@ -3602,14 +4179,27 @@ export default function QuotationBuilder({ userSession, initialLead }) {
             <div key={index} className="print-tech-page print-page-bordered">
               <div className="print-letterhead print-letterhead-compact">
                 <div className="print-letterhead-brand">
-                  <img className="print-malgudi-letterhead" src="/malgudi-letterhead.png" alt="Malgudi Cranes and Equipments Pvt. Ltd." />
+                  {renderCompanyLetterhead()}
                 </div>
                 <div className="print-letterhead-addr" style={{ fontSize: '9.5px' }}>
-                  <div>Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026 | sales@malgudicranes.com</div>
+                  {compactCompanyContact && <div>{compactCompanyContact}</div>}
                   <div>REF: <strong>{previewData.quoteNumber}</strong> | Date: {previewData.quoteDate}</div>
                 </div>
               </div>
-              <h4 style={{ marginTop: '6px' }}>ANNEXURE – 1{printTechnicalSheets.length > 1 ? `.${index + 1}` : ''} : TECHNICAL SPECIFICATIONS ({sheet.title.trim() || `Technical Sheet ${index + 1}`})</h4>
+              <h4
+                style={{
+                  marginTop: '6px',
+                  marginBottom: '6px',
+                  padding: '6px 10px',
+                  background: '#eff6ff',
+                  borderLeft: '4px solid #1e3a8a',
+                  color: '#1e3a8a',
+                  borderRadius: '4px',
+                  fontWeight: 800
+                }}
+              >
+                ANNEXURE – 1{printTechnicalSheets.length > 1 ? `.${index + 1}` : ''} : TECHNICAL SPECIFICATIONS ({sheet.title.trim() || `Technical Sheet ${index + 1}`})
+              </h4>
               {renderTechnicalTable(sheet)}
               <div className="print-annexure-images" style={{
                 '--annexure-image-height': (sheet.requirements ?? [sheet]).some((entry) => entry.specs.length > 17) ? '57mm' : '93mm'
@@ -3624,6 +4214,19 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               {renderQuotationFooter()}
             </div>
             ))}
+
+            {!isHoistPrint && isKbkOffer && previewTechnical.includeKbkReferencePhoto === true && (
+              <div className="print-kbk-reference-page print-page-bordered">
+                {renderCommercialLetterhead()}
+                <h4>KBK INSTALLATION REFERENCE</h4>
+                <figure className="print-product-image-box">
+                  <img className="print-product-image" src="/kbk-installation-reference.png"
+                    alt="Installed KBK crane system" />
+                  <figcaption>Reference installation</figcaption>
+                </figure>
+                {renderQuotationFooter()}
+              </div>
+            )}
 
             <div className="print-commercial-page print-page-bordered">
               {renderCommercialLetterhead()}
@@ -3641,17 +4244,18 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                       <table key={aIdx} className="print-table print-multi-area-table" style={{ marginBottom: '10px' }}>
                         <thead>
                           <tr>
-                            <th colSpan="8" style={{ textAlign: 'center', background: '#ffffff', color: '#0f172a', fontWeight: 800, fontSize: '12px' }}>
+                            <th colSpan="9" style={{ textAlign: 'center', background: '#ffffff', color: '#0f172a', fontWeight: 800, fontSize: '12px' }}>
                               {sec.areaName}
                             </th>
                           </tr>
                           <tr className="print-commercial-heading">
                             <th style={{ width: '5%' }}>SL NO</th>
                             <th>EOT Crane Option</th>
-                            <th style={{ width: '7%', textAlign: 'center' }}>Qty (No&apos;s)</th>
-                            <th style={{ width: '9%', textAlign: 'center' }}>Span length (mtr)</th>
-                            <th style={{ width: '9%', textAlign: 'center' }}>Lift Height (mtr)</th>
-                            <th style={{ width: '8%', textAlign: 'center' }}>Bay Length</th>
+                            <th style={{ width: '7%', textAlign: 'center' }}>Qty</th>
+                            <th style={{ width: '6%', textAlign: 'center' }}>UOM</th>
+                            <th style={{ width: '8%', textAlign: 'center' }}>Span (mtr)</th>
+                            <th style={{ width: '8%', textAlign: 'center' }}>Lift Ht (mtr)</th>
+                            <th style={{ width: '8%', textAlign: 'center' }}>Bay Len</th>
                             <th style={{ width: '13%', textAlign: 'right' }}>Unit price (Rs.)</th>
                             <th style={{ width: '13%', textAlign: 'right' }}>Total Price (Rs.)</th>
                           </tr>
@@ -3662,6 +4266,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                               <td style={{ textAlign: 'center' }}>{rIdx + 1}</td>
                               <td>{r.description}</td>
                               <td style={{ textAlign: 'center', fontWeight: 600 }}>{r.qty}</td>
+                              <td style={{ textAlign: 'center', fontWeight: 600 }}>{r.uom || 'NOS'}</td>
                               <td style={{ textAlign: 'center' }}>{r.span || '-'}</td>
                               <td style={{ textAlign: 'center' }}>{r.liftHeight || '-'}</td>
                               <td style={{ textAlign: 'center' }}>{r.bayLength || '-'}</td>
@@ -3670,7 +4275,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                             </tr>
                           ))}
                           <tr className="print-project-cost" style={{ fontWeight: 700 }}>
-                            <td colSpan="7" style={{ textAlign: 'center' }}>PROJECT COST</td>
+                            <td colSpan="8" style={{ textAlign: 'center' }}>PROJECT COST</td>
                             <td style={{ textAlign: 'right' }}>{formatINR(secTotal)}</td>
                           </tr>
                         </tbody>
@@ -3704,12 +4309,18 @@ export default function QuotationBuilder({ userSession, initialLead }) {
             <table className="print-table">
               <thead>
                 <tr className="print-commercial-heading">
-                  <th>Sr</th>
+                  <th style={{ width: '8%' }}>Sr. No.</th>
                   <th>Description</th>
-                  <th>Qty</th>
-                  <th>UOM</th>
-                  <th style={{ textAlign: 'right' }}>Rate (₹)</th>
-                  <th style={{ textAlign: 'right' }}>Total (₹)</th>
+                  {commercialColumnsMode !== 'simple' && (
+                    <>
+                      <th>Qty</th>
+                      <th>UOM</th>
+                      <th style={{ textAlign: 'right' }}>Rate (₹)</th>
+                    </>
+                  )}
+                  <th style={{ textAlign: 'right', width: '18%' }}>
+                    {commercialColumnsMode === 'simple' ? 'Amount (₹)' : 'Total (₹)'}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -3717,7 +4328,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                   <React.Fragment key={idx}>
                     {it.area && it.area !== printCommercialItems[idx - 1]?.area && (
                       <tr className="technical-scope-row">
-                        <th colSpan="6">{it.area}</th>
+                        <th colSpan={commercialColumnsMode === 'simple' ? 3 : 6}>{it.area}</th>
                       </tr>
                     )}
                     <tr>
@@ -3726,31 +4337,35 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                         <strong>{it.printName}</strong>
                         {it.description && <div style={{ fontSize: '11px', color: '#4b5563' }}>{it.description}</div>}
                       </td>
-                      <td>{it.quantity}</td>
-                      <td>{it.unit}</td>
-                      <td style={{ textAlign: 'right' }}>{formatINR(it.unitPrice)}</td>
+                      {commercialColumnsMode !== 'simple' && (
+                        <>
+                          <td>{it.quantity}</td>
+                          <td>{it.unit}</td>
+                          <td style={{ textAlign: 'right' }}>{formatINR(it.unitPrice)}</td>
+                        </>
+                      )}
                       <td style={{ textAlign: 'right' }}>{formatINR(it.lineTotal ?? it.quantity * it.unitPrice)}</td>
                     </tr>
                   </React.Fragment>
                 ))}
                 <tr className="print-project-cost">
-                  <td colSpan="5" style={{ textAlign: 'right' }}><strong>PROJECT COST (Basic Ex-Works)</strong></td>
+                  <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}><strong>PROJECT COST (Basic Ex-Works)</strong></td>
                   <td style={{ textAlign: 'right' }}><strong>{formatINR(previewData.subtotal)}</strong></td>
                 </tr>
                 {Number(previewData.packingForwarding) > 0 && (
                   <tr>
-                    <td colSpan="5" style={{ textAlign: 'right' }}>Packing &amp; Forwarding</td>
+                    <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>Packing &amp; Forwarding</td>
                     <td style={{ textAlign: 'right' }}>{formatINR(previewData.packingForwarding)}</td>
                   </tr>
                 )}
                 <tr>
-                  <td colSpan="5" style={{ textAlign: 'right' }}>
+                  <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>
                     {previewData.gstType} @ {previewData.gstRate}%
                   </td>
                   <td style={{ textAlign: 'right' }}>{formatINR(previewData.gstAmount)}</td>
                 </tr>
                 <tr style={{ background: '#f3f4f6', fontWeight: 700 }}>
-                  <td colSpan="5" style={{ textAlign: 'right' }}>GRAND TOTAL (Incl. GST)</td>
+                  <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>GRAND TOTAL (Incl. GST)</td>
                   <td style={{ textAlign: 'right' }}>{formatINR(previewData.grandTotal)}</td>
                 </tr>
               </tbody>
@@ -3795,20 +4410,20 @@ export default function QuotationBuilder({ userSession, initialLead }) {
               <div className="print-mutual-agreement">
                 <div><strong>Payment terms to be discussed &amp; mutually agreed between:</strong></div>
                 <div style={{ color: '#b91c1c', fontWeight: 700, marginTop: '3px' }}>
-                  MALGUDI CRANES AND EQUIPMENTS PRIVATE LIMITED <span style={{ color: '#0f172a', fontWeight: 500 }}>AND</span> {String(previewData.customerName || 'CUSTOMER').toUpperCase()}
+                  {companyName.toUpperCase()} <span style={{ color: '#0f172a', fontWeight: 500 }}>AND</span> {String(previewData.customerName || 'CUSTOMER').toUpperCase()}
                 </div>
               </div>
 
               <div className="print-sales-signoff" style={{ marginTop: '10px' }}>
-                <div className="print-sales-company">Malgudi Cranes and Equipments Private Limited</div>
+                <div className="print-sales-company">{companyName}</div>
                 <div className="print-sales-dept">SALES DEPARTMENT</div>
-                <div>Contact no: +91 8956947817 | sales@malgudicranes.com</div>
+                {companyContact && <div>{companyContact}</div>}
               </div>
 
               <div className="print-footer">
                 <div><strong>PREPARED BY:</strong> {preparedBy || previewData.createdBy || userSession.name}</div>
-                <div><strong>TECHNICAL APPROVED BY:</strong> {techApprovedBy || 'MBK'}</div>
-                <div><strong>QUOTATION APPROVED BY:</strong> {quoteApprovedBy || 'MALLESH B K'}</div>
+                {techApprovedBy && <div><strong>TECHNICAL APPROVED BY:</strong> {techApprovedBy}</div>}
+                {quoteApprovedBy && <div><strong>QUOTATION APPROVED BY:</strong> {quoteApprovedBy}</div>}
               </div>
               </div>
               {renderQuotationFooter()}
@@ -3820,7 +4435,7 @@ export default function QuotationBuilder({ userSession, initialLead }) {
       {/* ── SAVED QUOTATIONS TAB ── */}
       {subTab === 'saved' && (
         <div className="info-card">
-          <h3>📂 Saved Quotations — {userSession.companyName}</h3>
+          <h3>📂 Saved Quotations — {companyName}</h3>
           {savedQuotes.length === 0 ? (
             <p style={{ color: '#9ca3af', fontSize: '14px' }}>
               No quotations saved yet for this company. Create one from the Quotation Wizard!
@@ -3852,7 +4467,10 @@ export default function QuotationBuilder({ userSession, initialLead }) {
                       <td>{q.productType}</td>
                       <td>{formatINR(q.subtotal)}</td>
                       <td><strong>{formatINR(q.grandTotal)}</strong></td>
-                      <td><span className="badge-pill">{q.status}</span></td>
+                      <td>
+                        <span className="badge-pill">{q.status}</span>
+                        {isLocalQuote(q) && <div style={{ fontSize: '11px' }}>Saved on this browser</div>}
+                      </td>
                       <td>
                         <button
                           type="button"

@@ -1,58 +1,59 @@
 package com.erp.controller;
 
+import com.erp.dto.SignupRequest;
 import com.erp.entity.User;
+import com.erp.service.AuthService;
 import com.erp.service.UserService;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
-
+    private final AuthService authService;
     private final UserService userService;
 
-    public UserController(UserService userService) {
+    public UserController(AuthService authService, UserService userService) {
+        this.authService = authService;
         this.userService = userService;
     }
 
     @PostMapping
-    public User createUser(@RequestBody User user) {
-        return userService.createUser(user);
+    @ResponseStatus(HttpStatus.CREATED)
+    public User create(@RequestHeader(value = "Authorization", required = false) String authorization,
+                       @RequestBody SignupRequest input) {
+        return userService.createUser(authService.requireAdmin(authorization), input);
     }
 
     @GetMapping
-    public List<User> getAllUsers() {
-        return userService.getAllUsers();
+    public List<User> list(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        return userService.getAllUsers(authService.requireAdmin(authorization));
     }
 
+    @GetMapping("/{id}")
+    public User get(@RequestHeader(value = "Authorization", required = false) String authorization, @PathVariable Long id) {
+        return userService.getUserById(authService.requireAdmin(authorization), id);
+    }
 
     @PutMapping("/{id}")
-public ResponseEntity<User> updateUser(
-        @PathVariable Long id,
-        @RequestBody User user) {
-
-    User updatedUser = userService.updateUser(id, user);
-
-    if (updatedUser == null) {
-        return ResponseEntity.notFound().build();
+    public User update(@RequestHeader(value = "Authorization", required = false) String authorization,
+                       @PathVariable Long id, @RequestBody SignupRequest input) {
+        return userService.updateUser(authService.requireAdmin(authorization), id, input);
     }
 
-    return ResponseEntity.ok(updatedUser);
-}
-   @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestHeader(value = "Authorization", required = false) String authorization, @PathVariable Long id) {
+        userService.deleteUser(authService.requireAdmin(authorization), id);
+    }
 
-        User user = userService.getUserById(id);
-
-
-        
-
-        if (user == null) {
-        return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(user);
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> error(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getReason()));
     }
 }

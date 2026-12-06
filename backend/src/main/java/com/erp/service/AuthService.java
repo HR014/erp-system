@@ -1,6 +1,7 @@
 package com.erp.service;
 
 import com.erp.dto.ForgotPasswordRequest;
+import com.erp.dto.CompanyProfile;
 import com.erp.dto.LoginRequest;
 import com.erp.dto.LoginResponse;
 import com.erp.dto.SignupRequest;
@@ -10,18 +11,28 @@ import com.erp.entity.User;
 import com.erp.repository.CompanyRepository;
 import com.erp.repository.PasswordResetRequestRepository;
 import com.erp.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
 public class AuthService {
+
+    public static final String OWNER_ROLE = "ROLE_PLATFORM_OWNER";
+
+    private record ErpSession(Long userId, Long companyId, Instant expiresAt) {}
+    private final Map<String, ErpSession> erpSessions = new ConcurrentHashMap<>();
 
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
@@ -45,10 +56,6 @@ public class AuthService {
     }
 
     public LoginResponse authenticate(LoginRequest request) {
-        if (request.getCompanyId() == null) {
-            return LoginResponse.failure("Please select a company to continue.");
-        }
-
         String identifier = (request.getLoginId() != null && !request.getLoginId().trim().isEmpty())
                 ? request.getLoginId().trim()
                 : (request.getEmail() != null ? request.getEmail().trim() : "");
@@ -61,7 +68,21 @@ public class AuthService {
             return LoginResponse.failure("Password is required.");
         }
 
-        Optional<User> userOpt = findUserInCompany(identifier, request.getCompanyId());
+        Optional<User> userOpt;
+        if (request.getCompanyId() == null) {
+            List<User> matches = userRepository.findByLoginIdIgnoreCaseOrEmailIgnoreCase(identifier, identifier)
+                    .stream().filter(user -> user.getCompany() != null && user.getCompany().isActive()).toList();
+            Optional<User> owner = matches.stream()
+                    .filter(user -> isPlatformOwner(user) && identifier.equalsIgnoreCase(user.getLoginId()))
+                    .findFirst();
+            if (owner.isEmpty() && matches.size() > 1) {
+                return LoginResponse.failure("This Login ID is used by more than one company. Select your company to continue.");
+            }
+            userOpt = owner.or(() -> matches.stream().findFirst());
+        } else {
+            userOpt = findUserInCompany(identifier, request.getCompanyId())
+                    .filter(user -> user.getCompany() != null && user.getCompany().isActive());
+        }
         if (userOpt.isEmpty()) {
             return LoginResponse.failure("User ID not found or does not belong to the selected company.");
         }
@@ -76,16 +97,19 @@ public class AuthService {
             return LoginResponse.failure("Your account request was declined by Admin.");
         }
 
-        if (!user.getPassword().equals(request.getPassword())) {
+        if (!AccountPasswords.matches(request.getPassword(), user.getPassword())) {
             return LoginResponse.failure("Invalid credentials. Please verify your password.");
         }
 
         String token = "ERP-TOKEN-" + UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        erpSessions.values().removeIf(session -> !session.expiresAt().isAfter(now));
+        erpSessions.put(token, new ErpSession(user.getId(), user.getCompany().getId(), now.plusSeconds(8 * 60 * 60)));
         String resolvedLoginId = (user.getLoginId() != null && !user.getLoginId().isEmpty())
                 ? user.getLoginId()
                 : user.getEmail();
 
-        return LoginResponse.success(
+        LoginResponse response = LoginResponse.success(
                 "Login successful",
                 token,
                 user.getId(),
@@ -97,8 +121,11 @@ public class AuthService {
                 user.getCompany().getCode(),
                 user.getCompany().getName()
         );
+        response.setCompanyProfile(CompanyProfile.from(user.getCompany()));
+        return response;
     }
 
+    @Transactional
     public Map<String, Object> signup(SignupRequest request) {
         Map<String, Object> res = new HashMap<>();
         if (request.getCompanyId() == null) {
@@ -122,8 +149,8 @@ public class AuthService {
             return res;
         }
 
-        Optional<Company> companyOpt = companyRepository.findById(request.getCompanyId());
-        if (companyOpt.isEmpty()) {
+        Optional<Company> companyOpt = companyRepository.findByIdForUpdate(request.getCompanyId());
+        if (companyOpt.filter(Company::isActive).filter(company -> !Company.OWNER_CODE.equals(company.getCode())).isEmpty()) {
             res.put("success", false);
             res.put("message", "Selected company not found.");
             return res;
@@ -149,12 +176,15 @@ public class AuthService {
         if ("ROLE_ADMIN".equalsIgnoreCase(requestedRole)) {
             requestedRole = "ROLE_OPERATIONS_MANAGER";
         }
+        if (!UserService.isSupportedRole(requestedRole)) {
+            return Map.of("success", false, "message", "Select a valid role.");
+        }
 
         User user = new User(
                 request.getName().trim(),
                 loginId,
                 email,
-                request.getPassword(),
+                AccountPasswords.hash(request.getPassword()),
                 requestedRole,
                 "PENDING",
                 companyOpt.get()
@@ -196,7 +226,7 @@ public class AuthService {
         PasswordResetRequest resetReq = new PasswordResetRequest();
         resetReq.setUser(user);
         resetReq.setCompany(user.getCompany());
-        resetReq.setRequestedPassword(request.getNewPassword());
+        resetReq.setRequestedPassword(AccountPasswords.hash(request.getNewPassword()));
         resetReq.setReason(request.getReason() != null ? request.getReason().trim() : "User requested password reset");
         resetReq.setStatus("PENDING");
         resetReq.setRequestedAt(LocalDateTime.now());
@@ -205,6 +235,55 @@ public class AuthService {
         res.put("success", true);
         res.put("message", "Password reset request sent to Admin. Once approved, you can sign in with your new password.");
         return res;
+    }
+
+    private boolean isPlatformOwner(User user) {
+        return OWNER_ROLE.equals(user.getRole()) && Company.OWNER_CODE.equals(user.getCompany().getCode());
+    }
+
+    public User requireOwner(String authorization) {
+        User user = requireSession(authorization);
+        if (!isPlatformOwner(user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "HR Groups owner access required.");
+        }
+        return user;
+    }
+
+    public User requireTenantSession(String authorization) {
+        User user = requireSession(authorization);
+        if (Company.OWNER_CODE.equals(user.getCompany().getCode())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A registered company account is required.");
+        }
+        return user;
+    }
+
+    public void revokeCompanySessions(Long companyId) {
+        erpSessions.values().removeIf(session -> companyId.equals(session.companyId()));
+    }
+
+    public User requireAdmin(String authorization) {
+        User user = requireTenantSession(authorization);
+        if (!"ROLE_ADMIN".equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin access required.");
+        }
+        return user;
+    }
+
+    public User requireSession(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in again to continue.");
+        }
+        String token = authorization.substring("Bearer ".length());
+        ErpSession session = erpSessions.get(token);
+        if (session == null || !session.expiresAt().isAfter(Instant.now())) {
+            if (session != null) erpSessions.remove(token, session);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in again to continue.");
+        }
+
+        return userRepository.findById(session.userId())
+                .filter(user -> "APPROVED".equals(user.getStatus())
+                        && user.getCompany() != null && user.getCompany().isActive())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "This ERP session no longer has access."));
     }
 
     private boolean isAdminUser(Long adminUserId, Long companyId) {
@@ -279,6 +358,9 @@ public class AuthService {
             return res;
         }
 
+        if (!"PENDING".equals(target.getStatus()) || (roleOverride != null && !UserService.isSupportedRole(roleOverride))) {
+            return Map.of("success", false, "message", "Only pending requests with a supported role can be processed.");
+        }
         target.setStatus(approve ? "APPROVED" : "REJECTED");
         if (approve && roleOverride != null && !roleOverride.trim().isEmpty()) {
             target.setRole(roleOverride.trim());
@@ -305,14 +387,18 @@ public class AuthService {
             return res;
         }
 
+        if (!"PENDING".equals(resetReq.getStatus())) {
+            return Map.of("success", false, "message", "This password reset has already been processed.");
+        }
         User admin = userRepository.findById(adminUserId).orElse(null);
         if (approve) {
             User target = resetReq.getUser();
             String finalPassword = (overridePassword != null && !overridePassword.trim().isEmpty())
-                    ? overridePassword.trim()
-                    : resetReq.getRequestedPassword();
+                    ? AccountPasswords.hash(overridePassword.trim())
+                    : AccountPasswords.fromResetRequest(resetReq.getRequestedPassword());
             target.setPassword(finalPassword);
             userRepository.save(target);
+            erpSessions.values().removeIf(session -> session.userId().equals(target.getId()));
             resetReq.setStatus("APPROVED");
         } else {
             resetReq.setStatus("REJECTED");

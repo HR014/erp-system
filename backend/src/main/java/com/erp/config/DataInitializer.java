@@ -4,7 +4,9 @@ import com.erp.entity.Company;
 import com.erp.entity.User;
 import com.erp.repository.CompanyRepository;
 import com.erp.repository.UserRepository;
+import com.erp.service.CompanyService;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -15,9 +17,15 @@ public class DataInitializer implements CommandLineRunner {
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
 
-    public DataInitializer(CompanyRepository companyRepository, UserRepository userRepository) {
+    private final CompanyService companyService;
+    private final Environment environment;
+
+    public DataInitializer(CompanyRepository companyRepository, UserRepository userRepository,
+                           CompanyService companyService, Environment environment) {
         this.companyRepository = companyRepository;
         this.userRepository = userRepository;
+        this.companyService = companyService;
+        this.environment = environment;
     }
 
     @Override
@@ -55,6 +63,12 @@ public class DataInitializer implements CommandLineRunner {
                         c1
                 ));
             }
+        }
+
+        String ownerLogin = environment.getProperty("erp.owner.login");
+        String ownerPassword = environment.getProperty("erp.owner.password");
+        if (ownerLogin != null || ownerPassword != null) {
+            companyService.initializeOwner(ownerLogin, ownerPassword);
         }
 
         // Backfill loginId and status for any existing users created before Login ID & approval workflow

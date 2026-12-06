@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE = '/api';
+
+const EMPTY_USER = { name: '', loginId: '', email: '', password: '', role: 'ROLE_SALES' };
 
 const ROLE_OPTIONS = [
   { value: 'ROLE_SALES', label: 'Sales Executive' },
@@ -12,6 +14,9 @@ const ROLE_OPTIONS = [
 
 export default function AdminApprovalsPanel({ userSession, onPendingCountChange }) {
   const [users, setUsers] = useState([]);
+  const [editor, setEditor] = useState(null);
+  const [savingUser, setSavingUser] = useState(false);
+  const authorization = `Bearer ${userSession.token || ''}`;
   const [passwordResets, setPasswordResets] = useState([]);
   const [roleOverrides, setRoleOverrides] = useState({});
   const [tempPasswords, setTempPasswords] = useState({});
@@ -22,7 +27,8 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
     setLoading(true);
     try {
       const res = await fetch(
-        `${API_BASE}/admin/overview?companyId=${encodeURIComponent(userSession.companyId)}&adminUserId=${encodeURIComponent(userSession.userId)}`
+        `${API_BASE}/admin/overview?companyId=${encodeURIComponent(userSession.companyId)}`,
+        { headers: { Authorization: authorization } }
       );
       const data = await res.json();
       if (res.ok && data.success) {
@@ -36,14 +42,14 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
           onPendingCountChange(pendingU + pendingR);
         }
       } else {
-        setFeedback({ type: 'error', text: data.message || 'Failed to load admin approvals.' });
+        setFeedback({ type: 'error', text: res.status === 401 ? 'Sign out and sign in again to manage users.' : data.message || 'Failed to load admin approvals.' });
       }
     } catch {
-      setFeedback({ type: 'error', text: 'Cannot reach ERP backend on http://localhost:8080.' });
+      setFeedback({ type: 'error', text: 'Cannot reach the ERP backend.' });
     } finally {
       setLoading(false);
     }
-  }, [userSession.companyId, userSession.userId, onPendingCountChange]);
+  }, [userSession.companyId, authorization, onPendingCountChange]);
 
   useEffect(() => {
     loadOverview();
@@ -54,9 +60,8 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
     try {
       const res = await fetch(`${API_BASE}/admin/users/${targetUserId}/${action}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: authorization },
         body: JSON.stringify({
-          adminUserId: userSession.userId,
           role: roleOverrides[targetUserId] || undefined
         })
       });
@@ -77,9 +82,8 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
     try {
       const res = await fetch(`${API_BASE}/admin/password-resets/${requestId}/${action}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: authorization },
         body: JSON.stringify({
-          adminUserId: userSession.userId,
           newPassword: tempPasswords[requestId] || undefined
         })
       });
@@ -92,6 +96,50 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
       }
     } catch {
       setFeedback({ type: 'error', text: 'Network error while updating password reset.' });
+    }
+  };
+
+  const saveCompanyUser = async (event) => {
+    event.preventDefault();
+    if (!editor || savingUser) return;
+    const { id, ...profile } = editor;
+    setSavingUser(true);
+    setFeedback({ type: '', text: '' });
+    try {
+      const response = await fetch(`${API_BASE}/users${id ? '/' + id : ''}`, {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: authorization },
+        body: JSON.stringify(profile)
+      });
+      if (!response.ok) throw new Error((await response.json()).message || 'Could not save user.');
+      setEditor(null);
+      setFeedback({ type: 'success', text: id ? 'User details updated.' : 'User added and approved.' });
+      await loadOverview();
+    } catch (error) {
+      setFeedback({ type: 'error', text: error.message || 'Could not save user.' });
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const deleteCompanyUser = async (user) => {
+    if (savingUser || user.id === userSession.userId) return;
+    if (!window.confirm(`Delete the ERP account for ${user.name} (${user.loginId})?`)) return;
+    setSavingUser(true);
+    setFeedback({ type: '', text: '' });
+    try {
+      const response = await fetch(`${API_BASE}/users/${user.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: authorization }
+      });
+      if (!response.ok) throw new Error((await response.json()).message || 'Could not delete user.');
+      if (editor?.id === user.id) setEditor(null);
+      setFeedback({ type: 'success', text: 'User deleted.' });
+      await loadOverview();
+    } catch (error) {
+      setFeedback({ type: 'error', text: error.message || 'Could not delete user.' });
+    } finally {
+      setSavingUser(false);
     }
   };
 
@@ -266,7 +314,49 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
 
       {/* Company Users Directory */}
       <div className="info-card" style={{ padding: '18px' }}>
-        <h3 style={{ marginTop: 0 }}>📋 Company ERP Users ({users.length})</h3>
+        <div className="card-head-row">
+          <h3>Company ERP Users ({users.length})</h3>
+          <button type="button" className="btn-secondary" disabled={loading || savingUser}
+            onClick={() => setEditor({ ...EMPTY_USER })}>Add User</button>
+        </div>
+        {editor && (
+          <form onSubmit={saveCompanyUser}>
+            <h4>{editor.id ? 'Edit User' : 'Add User'}</h4>
+            <div className="form-row-3">
+              <label className="form-group">Name
+                <input className="input-field" required maxLength={255} value={editor.name}
+                  onChange={(event) => setEditor({ ...editor, name: event.target.value })} />
+              </label>
+              <label className="form-group">Login ID
+                <input className="input-field" required maxLength={255} value={editor.loginId}
+                  onChange={(event) => setEditor({ ...editor, loginId: event.target.value })} />
+              </label>
+              <label className="form-group">Email (optional)
+                <input type="email" className="input-field" maxLength={255} value={editor.email}
+                  onChange={(event) => setEditor({ ...editor, email: event.target.value })} />
+              </label>
+            </div>
+            <div className="form-row-2">
+              <label className="form-group">User role
+                <select className="select-field" value={editor.role} disabled={editor.id === userSession.userId}
+                  onChange={(event) => setEditor({ ...editor, role: event.target.value })}>
+                  {ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+                </select>
+              </label>
+              {!editor.id && (
+                <label className="form-group">Initial password
+                  <input type="password" className="input-field" autoComplete="new-password"
+                    required minLength={8} maxLength={128} value={editor.password}
+                    onChange={(event) => setEditor({ ...editor, password: event.target.value })} />
+                </label>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+              <button type="submit" className="btn-secondary" disabled={savingUser}>Save User</button>
+              <button type="button" className="btn-secondary" disabled={savingUser} onClick={() => setEditor(null)}>Cancel</button>
+            </div>
+          </form>
+        )}
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
             <thead>
@@ -276,6 +366,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                 <th style={{ padding: '8px' }}>Email</th>
                 <th style={{ padding: '8px' }}>Role</th>
                 <th style={{ padding: '8px' }}>Status</th>
+                <th style={{ padding: '8px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -287,6 +378,17 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                   <td style={{ padding: '8px' }}>{u.role}</td>
                   <td style={{ padding: '8px' }}>
                     <span style={statusBadgeStyle(u.status)}>{u.status}</span>
+                  </td>
+                  <td style={{ padding: '8px' }}>
+                    <button type="button" className="btn-secondary" disabled={savingUser}
+                      onClick={() => setEditor({
+                        id: u.id, name: u.name || '', loginId: u.loginId || '', email: u.email || '',
+                        role: ROLE_OPTIONS.some((role) => role.value === u.role) ? u.role : 'ROLE_SALES'
+                      })}>Edit</button>{' '}
+                    {u.id !== userSession.userId && (
+                      <button type="button" className="btn-secondary" disabled={savingUser}
+                        onClick={() => deleteCompanyUser(u)}>Delete</button>
+                    )}
                   </td>
                 </tr>
               ))}

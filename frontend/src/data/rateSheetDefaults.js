@@ -3,7 +3,7 @@ export const RATE_SHEET_MODULES = [
   { key: 'JIB_CRANE', label: 'Jib Crane', matchProducts: ['Jib Crane'] },
   { key: 'GANTRY_CRANE', label: 'Gantry / Goliath Crane', matchProducts: ['Gantry / Goliath Crane'] },
   { key: 'UNDERSLUNG', label: 'Underslung Crane', matchProducts: ['Underslung Crane'] },
-  { key: 'HOIST', label: 'Electric Hoist (Wire Rope / Chain)', matchProducts: ['Electric Wire Rope Hoist', 'Electric Chain Hoist (D / E / TEJ)'] },
+  { key: 'HOIST', label: 'Electric Hoist (Wire Rope / Chain)', matchProducts: ['Electric Wire Rope Hoist', 'Electric Chain Hoist'] },
   { key: 'KBK_LCS', label: 'KBK / LCS Crane', matchProducts: ['KBK / LCS Crane'] },
   { key: 'LCS_CRANE', label: 'Goods Lift', matchProducts: ['Goods Lift'] }
 ];

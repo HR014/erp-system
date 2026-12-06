@@ -15,7 +15,7 @@ import java.util.Optional;
 public interface CompanyRepository extends JpaRepository<Company, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select company from Company company where company.id = :id")
-    Optional<Company> findByIdForQuotationSave(@Param("id") Long id);
+    Optional<Company> findByIdForUpdate(@Param("id") Long id);
 
     List<Company> findByActiveTrue();
     Optional<Company> findByCode(String code);
