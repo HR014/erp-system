@@ -6,6 +6,7 @@ public class LoginResponse {
     private String token;
     private Long userId;
     private String name;
+    private String loginId;
     private String email;
     private String role;
     private Long companyId;
@@ -23,7 +24,7 @@ public class LoginResponse {
     }
 
     public static LoginResponse success(String message, String token, Long userId, String name,
-                                        String email, String role, Long companyId,
+                                        String loginId, String email, String role, Long companyId,
                                         String companyCode, String companyName) {
         LoginResponse response = new LoginResponse();
         response.setSuccess(true);
@@ -31,6 +32,7 @@ public class LoginResponse {
         response.setToken(token);
         response.setUserId(userId);
         response.setName(name);
+        response.setLoginId(loginId);
         response.setEmail(email);
         response.setRole(role);
         response.setCompanyId(companyId);
@@ -77,6 +79,14 @@ public class LoginResponse {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getLoginId() {
+        return loginId;
+    }
+
+    public void setLoginId(String loginId) {
+        this.loginId = loginId;
     }
 
     public String getEmail() {

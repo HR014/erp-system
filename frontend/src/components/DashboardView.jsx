@@ -1,8 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import QuotationBuilder from './QuotationBuilder';
+import AdminApprovalsPanel from './AdminApprovalsPanel';
 
 export default function DashboardView({ userSession, initialLead, theme = 'dark', onToggleTheme, onLogout }) {
   const [activeModule, setActiveModule] = useState(initialLead ? 'quotations' : 'quotations');
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
+  const isAdmin = userSession?.role === 'ROLE_ADMIN';
+
+  useEffect(() => {
+    if (!isAdmin || !userSession?.companyId || !userSession?.userId) return;
+    fetch(
+      `http://localhost:8080/api/admin/overview?companyId=${encodeURIComponent(userSession.companyId)}&adminUserId=${encodeURIComponent(userSession.userId)}`
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.success) {
+          const pendingU = (data.users || []).filter((u) => u.status === 'PENDING').length;
+          const pendingR = (data.passwordResets || []).filter((p) => p.status === 'PENDING').length;
+          setPendingApprovalsCount(pendingU + pendingR);
+        }
+      })
+      .catch(() => {});
+  }, [isAdmin, userSession?.companyId, userSession?.userId]);
 
   return (
     <div className="dashboard-container">
@@ -31,6 +50,14 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
           >
             📊 Session & Architecture
           </button>
+          {isAdmin && (
+            <button
+              className={`tab-btn ${activeModule === 'admin' ? 'active' : ''}`}
+              onClick={() => setActiveModule('admin')}
+            >
+              🛡️ Admin Approvals{pendingApprovalsCount > 0 ? ` (${pendingApprovalsCount})` : ''}
+            </button>
+          )}
           <a
             href="http://localhost:3000/leads.html"
             target="_blank"
@@ -60,6 +87,11 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
 
       {activeModule === 'quotations' ? (
         <QuotationBuilder userSession={userSession} initialLead={initialLead} />
+      ) : activeModule === 'admin' && isAdmin ? (
+        <AdminApprovalsPanel
+          userSession={userSession}
+          onPendingCountChange={setPendingApprovalsCount}
+        />
       ) : (
         <div className="card-grid">
           <div className="info-card">

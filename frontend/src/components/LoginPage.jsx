@@ -1,110 +1,238 @@
 import React, { useState, useEffect } from 'react';
 
-const FALLBACK_COMPANIES = [
-  { id: 1, code: 'MCE-CRANES', name: 'Malgudi Heavy Cranes Pvt Ltd', city: 'Bengaluru' },
-  { id: 2, code: 'MCE-SPARES', name: 'Malgudi Industrial Spares Ltd', city: 'Chennai' },
-  { id: 3, code: 'MCE-AUTO', name: 'Malgudi Automation & Systems', city: 'Hyderabad' }
-];
+const API_BASE = 'http://localhost:8080/api';
+
+function getUrlPrefill() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    companyCode: params.get('companyCode') || '',
+    loginId: params.get('loginId') || '',
+    mode: params.get('mode') || ''
+  };
+}
 
 export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleTheme }) {
+  const prefill = getUrlPrefill();
+  const [mode, setMode] = useState(
+    prefill.mode === 'signup' ? 'signup' : prefill.mode === 'register-company' ? 'register-company' : 'login'
+  ); // 'login' | 'signup' | 'forgot' | 'register-company'
   const [companies, setCompanies] = useState([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
-  const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState(prefill.loginId);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // Sign-Up fields
+  const [fullName, setFullName] = useState('');
+  const [workEmail, setWorkEmail] = useState('');
+  const [requestedRole, setRequestedRole] = useState('ROLE_SALES');
+
+  // Forgot Password fields
+  const [newPassword, setNewPassword] = useState('');
+  const [resetReason, setResetReason] = useState('');
+
+  // Register Company fields
+  const [newCompCode, setNewCompCode] = useState('');
+  const [newCompName, setNewCompName] = useState('');
+  const [newCompCity, setNewCompCity] = useState('');
+  const [compAdminName, setCompAdminName] = useState('');
+  const [compAdminLoginId, setCompAdminLoginId] = useState('');
+  const [compAdminEmail, setCompAdminEmail] = useState('');
+  const [compAdminPassword, setCompAdminPassword] = useState('');
+
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [apiConnected, setApiConnected] = useState(false);
 
-  // Fetch active companies on mount
   useEffect(() => {
-    fetchCompanies();
+    fetchCompanies(prefill.companyCode);
   }, []);
 
-  const fetchCompanies = async () => {
+  const fetchCompanies = async (preferredCode = '') => {
     try {
-      const response = await fetch('http://localhost:8080/api/companies/active');
+      const response = await fetch(`${API_BASE}/companies/active`);
       if (response.ok) {
         const data = await response.json();
         if (Array.isArray(data) && data.length > 0) {
           setCompanies(data);
-          setSelectedCompanyId(String(data[0].id));
+          const matched = preferredCode
+            ? data.find((c) => c.code.toUpperCase() === preferredCode.toUpperCase())
+            : null;
+          setSelectedCompanyId(String(matched ? matched.id : data[0].id));
           setApiConnected(true);
           return;
         }
       }
       throw new Error('API returned empty or invalid data');
-    } catch (err) {
-      // Graceful fallback so live interview demos never get stuck
-      setCompanies(FALLBACK_COMPANIES);
-      setSelectedCompanyId(String(FALLBACK_COMPANIES[0].id));
+    } catch {
+      setCompanies([]);
+      setSelectedCompanyId('');
       setApiConnected(false);
     }
   };
 
-  const handleQuickFill = (compCode, userEmail, userPass) => {
-    const comp = companies.find((c) => c.code === compCode) || companies[0];
-    if (comp) {
-      setSelectedCompanyId(String(comp.id));
-    }
-    setEmail(userEmail);
-    setPassword(userPass);
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
     setErrorMessage('');
+    setSuccessMessage('');
   };
 
-  const handleSubmit = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
 
     if (!selectedCompanyId) {
       setErrorMessage('Please select a company organization.');
       return;
     }
-    if (!email.trim() || !password) {
-      setErrorMessage('Please enter both email and password.');
+    if (!loginId.trim() || !password) {
+      setErrorMessage('Please enter both Login ID and password.');
       return;
     }
 
     setIsLoading(true);
-
     try {
-      const response = await fetch('http://localhost:8080/api/auth/login', {
+      const response = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           companyId: Number(selectedCompanyId),
-          email: email.trim(),
-          password: password
+          loginId: loginId.trim(),
+          password
         })
       });
-
       const data = await response.json();
-
       if (response.ok && data.success) {
         onLoginSuccess(data);
       } else {
-        setErrorMessage(data.message || 'Invalid credentials for selected company.');
+        setErrorMessage(data.message || 'Invalid credentials or account awaiting Admin approval.');
       }
-    } catch (err) {
-      // If Spring Boot backend is offline during frontend-only review:
-      // Allow fallback simulation with valid test credentials
-      const selectedComp = companies.find((c) => String(c.id) === String(selectedCompanyId));
-      if (email === 'admin@malgudi.com' && password === 'admin123') {
-        onLoginSuccess({
-          success: true,
-          message: 'Login successful (Offline Simulation)',
-          token: 'ERP-TOKEN-DEMO-XYZ789',
-          userId: 1,
-          name: 'Aditya Sharma',
-          email: 'admin@malgudi.com',
-          role: 'ROLE_ADMIN',
-          companyId: selectedComp?.id || 1,
-          companyCode: selectedComp?.code || 'MCE-CRANES',
-          companyName: selectedComp?.name || 'Malgudi Heavy Cranes Pvt Ltd'
-        });
+    } catch {
+      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!selectedCompanyId) {
+      setErrorMessage('Please select a company organization.');
+      return;
+    }
+    if (!fullName.trim() || !loginId.trim() || !password) {
+      setErrorMessage('Full Name, Login ID, and Password are required.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: Number(selectedCompanyId),
+          name: fullName.trim(),
+          loginId: loginId.trim(),
+          email: workEmail.trim(),
+          password,
+          role: requestedRole
+        })
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setSuccessMessage(data.message);
+        setPassword('');
+        setFullName('');
+        setWorkEmail('');
       } else {
-        setErrorMessage('Cannot connect to backend server (http://localhost:8080). Make sure Spring Boot is running or use test credentials.');
+        setErrorMessage(data.message || 'Could not submit sign up request.');
       }
+    } catch {
+      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!selectedCompanyId || !loginId.trim() || !newPassword) {
+      setErrorMessage('Company, Login ID, and Desired New Password are required.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: Number(selectedCompanyId),
+          loginId: loginId.trim(),
+          newPassword,
+          reason: resetReason.trim()
+        })
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setSuccessMessage(data.message);
+        setNewPassword('');
+        setResetReason('');
+      } else {
+        setErrorMessage(data.message || 'Could not submit password reset request.');
+      }
+    } catch {
+      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRegisterCompany = async (e) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!newCompCode.trim() || !newCompName.trim() || !compAdminLoginId.trim() || !compAdminPassword) {
+      setErrorMessage('Company Code, Company Name, Admin Login ID, and Admin Password are required.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/companies/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: newCompCode.trim().toUpperCase(),
+          name: newCompName.trim(),
+          city: newCompCity.trim(),
+          adminName: compAdminName.trim() || `${newCompName.trim()} Admin`,
+          adminLoginId: compAdminLoginId.trim(),
+          adminEmail: compAdminEmail.trim(),
+          adminPassword: compAdminPassword
+        })
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        await fetchCompanies(data.company?.code || newCompCode.trim().toUpperCase());
+        setLoginId(compAdminLoginId.trim());
+        setSuccessMessage(`${data.message} You can now Sign In with Admin Login ID '${compAdminLoginId.trim()}'.`);
+        setMode('login');
+      } else {
+        setErrorMessage(data.message || 'Could not register company.');
+      }
+    } catch {
+      setErrorMessage('Cannot connect to ERP backend server (http://localhost:8080).');
     } finally {
       setIsLoading(false);
     }
@@ -113,15 +241,42 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
   return (
     <div className="login-container">
       <div className="login-card">
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <span className="badge-pill">
+            {apiConnected ? '🟢 Live ERP API' : '🔴 ERP API Offline'}
+          </span>
           <button type="button" className="theme-toggle-btn" onClick={onToggleTheme}>
             {theme === 'light' ? '🌙 Night Mode' : '☀️ Day Mode'}
           </button>
         </div>
+
         <div className="brand-header">
           <div className="brand-badge">Enterprise ERP Portal</div>
           <h1 className="brand-title">Malgudi ERP</h1>
-          <p className="brand-subtitle">Select organization & sign in to your workspace</p>
+          <p className="brand-subtitle">
+            {mode === 'login' && 'Sign in with your Company & Login ID'}
+            {mode === 'signup' && 'Create a new ERP Login ID (requires Admin approval)'}
+            {mode === 'forgot' && 'Request a Password Reset (requires Admin approval)'}
+            {mode === 'register-company' && 'Register a new Company for ERP & Quotations'}
+          </p>
+        </div>
+
+        {/* Sign In / Sign Up / Forgot / Register Company Switcher */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
+          <button
+            type="button"
+            className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
+            onClick={() => switchMode('login')}
+          >
+            🔐 Sign In / Login
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${mode === 'signup' ? 'active' : ''}`}
+            onClick={() => switchMode('signup')}
+          >
+            ✍️ Sign Up (New ID)
+          </button>
         </div>
 
         {errorMessage && (
@@ -131,20 +286,46 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
-          {/* Multi-Company Selection */}
+        {successMessage && (
+          <div
+            className="alert-box"
+            style={{
+              background: 'rgba(16,185,129,0.16)',
+              border: '1px solid #10b981',
+              color: '#34d399',
+              marginBottom: '14px'
+            }}
+          >
+            <span>✅</span>
+            <span>{successMessage}</span>
+          </div>
+        )}
+
+        {mode !== 'register-company' && (
           <div className="form-group">
             <div className="form-label">
               <span>Company / Organization</span>
-              <span className="badge-pill">
-                {apiConnected ? '🟢 Live API' : '🟡 Standby Mode'}
-              </span>
+              <button
+                type="button"
+                onClick={() => switchMode('register-company')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#60a5fa',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  padding: 0
+                }}
+              >
+                + Register Company
+              </button>
             </div>
             <select
               className="select-field"
               value={selectedCompanyId}
               onChange={(e) => setSelectedCompanyId(e.target.value)}
             >
+              {companies.length === 0 && <option value="">No active companies loaded</option>}
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   [{c.code}] {c.name} ({c.city})
@@ -152,77 +333,290 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
               ))}
             </select>
           </div>
+        )}
 
-          {/* Email Address */}
-          <div className="form-group">
-            <label className="form-label">Work Email</label>
-            <input
-              type="email"
-              className="input-field"
-              placeholder="e.g. admin@malgudi.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        {mode === 'login' && (
+          <form onSubmit={handleLogin}>
+            <div className="form-group">
+              <label className="form-label">Login ID / Work Email</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="Enter your Login ID (e.g. admin or EMP001)"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                required
+              />
+            </div>
 
-          {/* Password */}
-          <div className="form-group">
-            <label className="form-label">Password</label>
-            <div className="input-wrapper">
+            <div className="form-group">
+              <div className="form-label">
+                <span>Password</span>
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#fbbf24',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    padding: 0
+                  }}
+                >
+                  Forgot Password?
+                </button>
+              </div>
+              <div className="input-wrapper">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="input-field"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="toggle-password"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" className="submit-btn" disabled={isLoading}>
+              {isLoading ? 'Authenticating...' : 'Sign In to ERP'}
+            </button>
+          </form>
+        )}
+
+        {mode === 'signup' && (
+          <form onSubmit={handleSignup}>
+            <div className="form-group">
+              <label className="form-label">Full Name</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. Rahul Patil"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Create Login ID</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. rahul.patil or MCE-SALES-01"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Work Email (Optional)</label>
+              <input
+                type="email"
+                className="input-field"
+                placeholder="e.g. rahul@company.com"
+                value={workEmail}
+                onChange={(e) => setWorkEmail(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Department / Role</label>
+              <select
+                className="select-field"
+                value={requestedRole}
+                onChange={(e) => setRequestedRole(e.target.value)}
+              >
+                <option value="ROLE_SALES">Sales Executive</option>
+                <option value="ROLE_OPERATIONS_MANAGER">Operations Manager</option>
+                <option value="ROLE_DESIGN">Design / Engineering</option>
+                <option value="ROLE_ACCOUNTS">Accounts</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Create Password</label>
+              <div className="input-wrapper">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="input-field"
+                  placeholder="Minimum 4 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="toggle-password"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" className="submit-btn" disabled={isLoading}>
+              {isLoading ? 'Submitting Request...' : 'Request Account Approval'}
+            </button>
+          </form>
+        )}
+
+        {mode === 'forgot' && (
+          <form onSubmit={handleForgotPassword}>
+            <div className="form-group">
+              <label className="form-label">Your Login ID / Work Email</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="Enter your existing Login ID"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">New Password</label>
               <input
                 type={showPassword ? 'text' : 'password'}
                 className="input-field"
-                placeholder="Enter your security password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter desired new password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
                 required
               />
-              <button
-                type="button"
-                className="toggle-password"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
             </div>
-          </div>
 
-          <button type="submit" className="submit-btn" disabled={isLoading}>
-            {isLoading ? 'Authenticating...' : 'Sign In to ERP'}
-          </button>
-        </form>
+            <div className="form-group">
+              <label className="form-label">Reason / Note for Admin (Optional)</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. Forgot password, please approve reset"
+                value={resetReason}
+                onChange={(e) => setResetReason(e.target.value)}
+              />
+            </div>
 
-        {/* Quick Fill for Interviewers */}
-        <div className="demo-accounts">
-          <div className="demo-title">Interview Demo Accounts (Click to autofill)</div>
-          <div className="demo-chips">
-            <button
-              type="button"
-              className="demo-chip"
-              onClick={() => handleQuickFill('MCE-CRANES', 'admin@malgudi.com', 'admin123')}
-            >
-              <span className="chip-user">👤 Admin (Aditya Sharma)</span>
-              <span className="chip-company">Malgudi Heavy Cranes</span>
+            <button type="submit" className="submit-btn" disabled={isLoading}>
+              {isLoading ? 'Sending to Admin...' : 'Submit Reset for Admin Approval'}
             </button>
             <button
               type="button"
-              className="demo-chip"
-              onClick={() => handleQuickFill('MCE-CRANES', 'ops@malgudi.com', 'ops123')}
+              className="btn-secondary"
+              style={{ width: '100%', marginTop: '8px' }}
+              onClick={() => switchMode('login')}
             >
-              <span className="chip-user">👤 Ops Manager (Pooja Verma)</span>
-              <span className="chip-company">Malgudi Heavy Cranes</span>
+              ← Back to Sign In
+            </button>
+          </form>
+        )}
+
+        {mode === 'register-company' && (
+          <form onSubmit={handleRegisterCompany}>
+            <div className="form-group">
+              <label className="form-label">Company Code</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. ACME-CRANES"
+                value={newCompCode}
+                onChange={(e) => setNewCompCode(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Company Name</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. Acme Industrial Cranes Pvt Ltd"
+                value={newCompName}
+                onChange={(e) => setNewCompName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">City</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. Pune"
+                value={newCompCity}
+                onChange={(e) => setNewCompCity(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Company Admin Name</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. Suresh Kulkarni"
+                value={compAdminName}
+                onChange={(e) => setCompAdminName(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Admin Login ID</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. acme.admin"
+                value={compAdminLoginId}
+                onChange={(e) => setCompAdminLoginId(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Admin Email (Optional)</label>
+              <input
+                type="email"
+                className="input-field"
+                placeholder="e.g. admin@acme.com"
+                value={compAdminEmail}
+                onChange={(e) => setCompAdminEmail(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Admin Password</label>
+              <input
+                type="password"
+                className="input-field"
+                placeholder="Create Admin password"
+                value={compAdminPassword}
+                onChange={(e) => setCompAdminPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            <button type="submit" className="submit-btn" disabled={isLoading}>
+              {isLoading ? 'Registering Company...' : 'Register Company for ERP'}
             </button>
             <button
               type="button"
-              className="demo-chip"
-              onClick={() => handleQuickFill('MCE-SPARES', 'spares.admin@malgudi.com', 'spares123')}
+              className="btn-secondary"
+              style={{ width: '100%', marginTop: '8px' }}
+              onClick={() => switchMode('login')}
             >
-              <span className="chip-user">👤 Spares Admin (Karthik Raja)</span>
-              <span className="chip-company">Malgudi Spares Ltd</span>
+              ← Back to Sign In
             </button>
-          </div>
-        </div>
+          </form>
+        )}
       </div>
     </div>
   );

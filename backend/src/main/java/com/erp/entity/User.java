@@ -1,5 +1,6 @@
 package com.erp.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -7,6 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "users")
@@ -18,11 +21,19 @@ public class User {
 
     private String name;
 
+    @Column(name = "login_id")
+    private String loginId;
+
     private String email;
 
     private String password;
 
     private String role;
+
+    private String status = "APPROVED";
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     @ManyToOne
     @JoinColumn(name = "company_id")
@@ -37,6 +48,19 @@ public class User {
         this.password = password;
         this.role = role;
         this.company = company;
+        this.status = "APPROVED";
+        this.createdAt = LocalDateTime.now();
+    }
+
+    public User(String name, String loginId, String email, String password, String role, String status, Company company) {
+        this.name = name;
+        this.loginId = loginId;
+        this.email = email;
+        this.password = password;
+        this.role = role;
+        this.status = status != null ? status : "PENDING";
+        this.company = company;
+        this.createdAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -53,6 +77,30 @@ public class User {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getLoginId() {
+        return loginId;
+    }
+
+    public void setLoginId(String loginId) {
+        this.loginId = loginId;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 
     public String getEmail() {

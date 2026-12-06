@@ -7,6 +7,8 @@ import com.erp.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 public class DataInitializer implements CommandLineRunner {
 
@@ -45,27 +47,33 @@ public class DataInitializer implements CommandLineRunner {
             if (userRepository.count() == 0) {
                 userRepository.save(new User(
                         "Aditya Sharma",
+                        "admin",
                         "admin@malgudi.com",
                         "admin123",
                         "ROLE_ADMIN",
+                        "APPROVED",
                         c1
                 ));
+            }
+        }
 
-                userRepository.save(new User(
-                        "Pooja Verma",
-                        "ops@malgudi.com",
-                        "ops123",
-                        "ROLE_OPERATIONS_MANAGER",
-                        c1
-                ));
-
-                userRepository.save(new User(
-                        "Karthik Raja",
-                        "spares.admin@malgudi.com",
-                        "spares123",
-                        "ROLE_ADMIN",
-                        c2
-                ));
+        // Backfill loginId and status for any existing users created before Login ID & approval workflow
+        List<User> allUsers = userRepository.findAll();
+        for (User u : allUsers) {
+            boolean dirty = false;
+            if (u.getLoginId() == null || u.getLoginId().trim().isEmpty()) {
+                String base = (u.getEmail() != null && u.getEmail().contains("@"))
+                        ? u.getEmail().substring(0, u.getEmail().indexOf('@')).trim().toLowerCase()
+                        : ("user" + u.getId());
+                u.setLoginId(base);
+                dirty = true;
+            }
+            if (u.getStatus() == null || u.getStatus().trim().isEmpty()) {
+                u.setStatus("APPROVED");
+                dirty = true;
+            }
+            if (dirty) {
+                userRepository.save(u);
             }
         }
     }

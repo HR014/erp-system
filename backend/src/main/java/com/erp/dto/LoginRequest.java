@@ -2,14 +2,16 @@ package com.erp.dto;
 
 public class LoginRequest {
     private Long companyId;
+    private String loginId;
     private String email;
     private String password;
 
     public LoginRequest() {
     }
 
-    public LoginRequest(Long companyId, String email, String password) {
+    public LoginRequest(Long companyId, String loginId, String email, String password) {
         this.companyId = companyId;
+        this.loginId = loginId;
         this.email = email;
         this.password = password;
     }
@@ -20,6 +22,14 @@ public class LoginRequest {
 
     public void setCompanyId(Long companyId) {
         this.companyId = companyId;
+    }
+
+    public String getLoginId() {
+        return loginId;
+    }
+
+    public void setLoginId(String loginId) {
+        this.loginId = loginId;
     }
 
     public String getEmail() {
