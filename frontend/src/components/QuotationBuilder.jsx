@@ -1297,8 +1297,20 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         }],
         kbkRates
       );
-      setPriceMode('multi');
-      setAreaSections(kbkCalc.bays.map((b) => ({ areaName: b.areaName, rows: b.rows })));
+      setPriceMode('single');
+      setItems(
+        (kbkCalc.bays[0]?.rows || []).map((r) => ({
+          itemName: r.description,
+          description: [
+            r.span ? `Span: ${r.span}` : '',
+            r.liftHeight ? `HOL: ${r.liftHeight}` : '',
+            r.bayLength ? `Bay: ${r.bayLength}m` : ''
+          ].filter(Boolean).join(' | '),
+          quantity: r.qty || 1,
+          unit: r.uom || 'NOS',
+          unitPrice: r.unitPrice || 0
+        }))
+      );
       setStatusMessage({
         type: 'info',
         text: `✅ Generated standard KBK & Support Structure commercial schedule (${cap}T, ${span}m Span, ${bay}m Bay).`
@@ -1337,8 +1349,20 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         // use default
       }
       const kbkCalc = computeKbkCostingSheet(found.kbkBays, kbkRates);
-      setPriceMode('multi');
-      setAreaSections(kbkCalc.bays.map((b) => ({ areaName: b.areaName, rows: b.rows })));
+      setPriceMode('single');
+      setItems(
+        (kbkCalc.bays[0]?.rows || []).map((r) => ({
+          itemName: r.description,
+          description: [
+            r.span ? `Span: ${r.span}` : '',
+            r.liftHeight ? `HOL: ${r.liftHeight}` : '',
+            r.bayLength ? `Bay: ${r.bayLength}m` : ''
+          ].filter(Boolean).join(' | '),
+          quantity: r.qty || 1,
+          unit: r.uom || 'NOS',
+          unitPrice: r.unitPrice || 0
+        }))
+      );
       setStatusMessage({
         type: 'info',
         text: `✅ Loaded KBK & Support Structure working "${found.workingRef}" (${kbkCalc.bays.length} bay(s)) into Commercial Schedule.`
