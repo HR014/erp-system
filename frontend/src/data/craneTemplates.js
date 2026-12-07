@@ -491,7 +491,7 @@ export const DEFAULT_SUPPLIER_SCOPE =
 export const DEFAULT_CUSTOMER_SCOPE =
   '1. Forklifts, Hydra Cranes etc. required for material movement at site in your scope.\n' +
   '2. Load required for Load Test in your scope.\n' +
-  '3. All civil work, foundation & main 415V 3-Ph power feeder up to DSL in your scope.\n' +
+  '3. All civil work, foundation in your scope.\n' +
   '4. Any activities/equipment not explicitly mentioned in our scope shall be in your scope.';
 
 export const DEFAULT_PAYMENT_TERM = '100% against Proforma Invoice prior to dispatch.';

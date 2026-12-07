@@ -438,17 +438,37 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   };
 
   const handleApplyNonEotSheet = (moduleKey, sheet) => {
-    const newItems = sheet.rows.map((r) => ({
-      itemName: r.name,
-      description: `Calculated from ${sheet.title} (${r.unit})`,
-      quantity: 1,
-      unit: r.unit.replace('₹/', '').toUpperCase(),
-      unitPrice: Number(r.rate) || 0
-    }));
+    const cap = parseHoistCapacityTonnes(calcCap) || 1;
+    const hol = Number(calcHol) || 6;
+    const qty = Math.max(1, Number(calcQty) || 1);
+    const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
+    const pickedHoist = moduleKey === 'HOIST'
+      ? getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })[0]
+      : null;
+    const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
+    const newItems = sheet.rows.map((r) => {
+      if (moduleKey === 'HOIST' && r.id === 'hoist_unit') {
+        return {
+          itemName: `Supply of ${pickedHoist?.title || productType} (${capText}, ${hol}m HOL)`,
+          description: `Make: ${make === 'Carlstahl' ? 'Carl Stahl Craftsman' : 'Malgudi'}`,
+          quantity: qty,
+          unit: 'NOS',
+          unitPrice: pickedHoist?.rate ?? (Number(r.rate) || 0)
+        };
+      }
+      return {
+        itemName: r.name,
+        description: '',
+        quantity: moduleKey === 'HOIST' && /panel/i.test(r.name) ? qty : 1,
+        unit: r.unit.replace('₹/', '').toUpperCase(),
+        unitPrice: Number(r.rate) || 0
+      };
+    });
     setItems(newItems);
+    setPriceMode('single');
     setStatusMessage({
       type: 'info',
-      text: `Applied ${sheet.title} rates (Inflation: ${sheet.inflationPct || 0}%) to Price Schedule.`
+      text: `Applied ${sheet.title} rates to Commercial Price Schedule.`
     });
   };
 
