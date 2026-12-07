@@ -2064,6 +2064,53 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     );
   }, [isEotSelected, productType, calcCap, calcSpan, calcHol, calcHoistMake, savedQuotes]);
 
+  const pastTechReferences = useMemo(() => {
+    const capNum = parseHoistCapacityTonnes(calcCap) || Number(calcCap) || 0;
+    const spanNum = Number(calcSpan) || 0;
+    const holNum = Number(calcHol) || 0;
+    return (savedQuotes || [])
+      .filter((q) => q && q.technicalSpecsJson && q.productType === productType)
+      .map((q) => {
+        let parsed = null;
+        try {
+          parsed = parseTechnicalSheets(q.technicalSpecsJson);
+        } catch {
+          parsed = null;
+        }
+        const specRows = Array.isArray(parsed?.specs) ? parsed.specs : [];
+        if (specRows.length === 0) return null;
+        const qCap = parseHoistCapacityTonnes(q.capacity) || Number(q.capacity) || 0;
+        const qSpan = Number(q.span) || 0;
+        const qHol = Number(q.hol) || 0;
+        let score = 40;
+        if (capNum > 0 && qCap > 0 && Math.abs(capNum - qCap) < 0.01) score += 30;
+        else if (capNum > 0 && qCap > 0 && Math.abs(capNum - qCap) <= 1) score += 15;
+        if (spanNum > 0 && qSpan > 0 && Math.abs(spanNum - qSpan) <= 1) score += 15;
+        if (holNum > 0 && qHol > 0 && Math.abs(holNum - qHol) <= 1) score += 15;
+        return { quote: q, parsed, specCount: specRows.length, score };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score || (b.quote.id || 0) - (a.quote.id || 0))
+      .slice(0, 6);
+  }, [savedQuotes, productType, calcCap, calcSpan, calcHol]);
+
+  const handleApplyPastTechnicalSheet = (entry) => {
+    if (!entry?.parsed) return;
+    if (Array.isArray(entry.parsed.specs) && entry.parsed.specs.length > 0) {
+      setSpecs(entry.parsed.specs);
+    }
+    if (entry.parsed.primaryTechnicalImage) {
+      setPrimaryTechnicalImage(entry.parsed.primaryTechnicalImage);
+    }
+    if (Array.isArray(entry.parsed.additionalTechnicalSheets) && entry.parsed.additionalTechnicalSheets.length > 0) {
+      setAdditionalTechnicalSheets(entry.parsed.additionalTechnicalSheets);
+    }
+    setStatusMessage({
+      type: 'success',
+      text: `Loaded technical sheet (${entry.specCount} parameters) from ${entry.quote.quoteNumber || entry.quote.customerName || 'past quote'}.`
+    });
+  };
+
   const handleApplyReferenceQuote = (refQuote) => {
     const isDG = productType.includes('DGEOT');
     const computed = calculateEotCosting({
@@ -3632,6 +3679,40 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   </button>
                 </div>
               </div>
+              {pastTechReferences.length > 0 && (
+                <div className="ref-matches-box" style={{ marginBottom: '12px' }}>
+                  <div className="ref-matches-title">
+                    📚 Past Filled Technical Sheets ({productType}) — Click to Load Reference
+                  </div>
+                  <div className="ref-matches-grid">
+                    {pastTechReferences.map((entry, idx) => (
+                      <div key={entry.quote.id || idx} className={`ref-match-card ${entry.score >= 85 ? 'exact' : ''}`}>
+                        <div className="ref-match-top">
+                          <span className={`match-badge ${entry.score >= 85 ? 'exact' : ''}`}>
+                            {entry.score >= 85 ? `🎯 ${entry.score}% Match` : `📄 ${entry.specCount} Specs`}
+                          </span>
+                          <span className="ref-source">{entry.quote.quoteNumber || 'Saved'}</span>
+                        </div>
+                        <div className="ref-customer">{entry.quote.customerName || 'Customer'}</div>
+                        <div className="ref-meta">
+                          {[entry.quote.capacity ? `${entry.quote.capacity}T` : '', entry.quote.span ? `${entry.quote.span}m Span` : '', entry.quote.hol ? `${entry.quote.hol}m HOL` : ''].filter(Boolean).join(' | ') || productType}
+                        </div>
+                        <div className="ref-bottom">
+                          <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>{entry.specCount} rows</span>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ fontSize: '11.5px', padding: '4px 9px' }}
+                            onClick={() => handleApplyPastTechnicalSheet(entry)}
+                          >
+                            📋 Load Technical Sheet
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {showTechPasteBox && (
                 <textarea
                   autoFocus
