@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import RateSheetPanel from './RateSheetPanel';
 import EquipmentDiagram from './EquipmentDiagram';
 import { getQuotationHoistOptions } from '../data/quotationHoists';
+import { computeKbkCostingSheet, DEFAULT_KBK_RATES } from '../data/eotCostingMaster';
 import { emptyRfqInputs, parseHoistCapacityTonnes, readQuotationRfq } from '../data/quotationRfq';
 import { DEFAULT_RATE_SHEETS } from '../data/rateSheetDefaults';
 import {
@@ -1222,6 +1223,54 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     applyParsedCommercialRows(rawRows, 'pasted Excel cells');
   };
 
+  const pendingQuotations = useMemo(() => {
+    return leads
+      .map((lead, idx) => ({ lead, idx }))
+      .filter(({ lead }) => {
+        const st = String(lead['Inquiry Status'] || '').toUpperCase();
+        const qNo = String(lead['Quotation No'] || '').trim();
+        if (/\b(?:WON|WIN|LOST|LOSS|CLOSED|PO RECEIVED|QUOTATION SHARED)\b/.test(st)) return false;
+        return !qNo || /REQ|PENDING|OPEN|NEW/i.test(st);
+      })
+      .slice(0, 25);
+  }, [leads]);
+
+  const savedCostingWorkings = useMemo(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem('erp_costing_workings') || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }, [step, subTab]);
+
+  const handleLoadCostingWorkingIntoCommercial = (ref) => {
+    if (!ref) return;
+    const found = savedCostingWorkings.find((w) => w.workingRef === ref);
+    if (!found) return;
+    if (found.productFamily === 'KBK' && Array.isArray(found.kbkBays)) {
+      let kbkRates = DEFAULT_KBK_RATES;
+      try {
+        const savedRates = JSON.parse(localStorage.getItem('erp_kbk_master_rates') || 'null');
+        if (savedRates) kbkRates = { ...DEFAULT_KBK_RATES, ...savedRates };
+      } catch {
+        // use default
+      }
+      const kbkCalc = computeKbkCostingSheet(found.kbkBays, kbkRates);
+      setPriceMode('multi');
+      setAreaSections(kbkCalc.bays.map((b) => ({ areaName: b.areaName, rows: b.rows })));
+      setStatusMessage({
+        type: 'info',
+        text: `✅ Loaded KBK & Support Structure working "${found.workingRef}" (${kbkCalc.bays.length} bay(s)) into Commercial Schedule.`
+      });
+    } else {
+      setStatusMessage({
+        type: 'info',
+        text: `ℹ️ "${found.workingRef}" is an EOT working — open Costing & Working and click "Push to Quotation" to load all EOT items.`
+      });
+    }
+  };
+
   const handleCommercialPasteClick = async () => {
     const { ok, rows } = await readSystemClipboardRows();
     if (ok && rows.length > 0) {
@@ -2423,6 +2472,38 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               </div>
             </div>
 
+            {/* Pending Quotations Queue from BI Hub */}
+            {pendingQuotations.length > 0 && (
+              <details style={{ marginBottom: '12px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '12.5px', color: '#b45309' }}>
+                  📋 Pending Quotations ({pendingQuotations.length}) — Click to directly prepare quotation
+                </summary>
+                <div style={{ maxHeight: '220px', overflowY: 'auto', marginTop: '8px', display: 'grid', gap: '6px' }}>
+                  {pendingQuotations.map(({ lead, idx }) => (
+                    <div
+                      key={idx}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 8px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong>SR #{getLeadSr(lead) || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                        <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                          ({lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
+                        onClick={() => handleLeadSelect(String(idx))}
+                      >
+                        Prepare →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
             <div className="form-row-2">
               <div className="form-group">
                 <label className="form-label">Or Select Lead from Malgudi BI Hub ({leads.length} loaded)</label>
@@ -2532,6 +2613,38 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               />
             </div>
 
+            {/* Pending Quotations Queue from BI Hub */}
+            {pendingQuotations.length > 0 && (
+              <details style={{ marginBottom: '12px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '12.5px', color: '#b45309' }}>
+                  📋 Pending Quotations ({pendingQuotations.length}) — Click to directly prepare quotation
+                </summary>
+                <div style={{ maxHeight: '220px', overflowY: 'auto', marginTop: '8px', display: 'grid', gap: '6px' }}>
+                  {pendingQuotations.map(({ lead, idx }) => (
+                    <div
+                      key={idx}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 8px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong>SR #{getLeadSr(lead) || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                        <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                          ({lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
+                        onClick={() => handleLeadSelect(String(idx))}
+                      >
+                        Prepare →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
             <div className="form-row-2">
               <div className="form-group">
                 <label className="form-label">Contact Phone</label>
@@ -2553,6 +2666,38 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 />
               </div>
             </div>
+
+            {/* Pending Quotations Queue from BI Hub */}
+            {pendingQuotations.length > 0 && (
+              <details style={{ marginBottom: '12px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '12.5px', color: '#b45309' }}>
+                  📋 Pending Quotations ({pendingQuotations.length}) — Click to directly prepare quotation
+                </summary>
+                <div style={{ maxHeight: '220px', overflowY: 'auto', marginTop: '8px', display: 'grid', gap: '6px' }}>
+                  {pendingQuotations.map(({ lead, idx }) => (
+                    <div
+                      key={idx}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 8px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong>SR #{getLeadSr(lead) || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                        <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                          ({lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
+                        onClick={() => handleLeadSelect(String(idx))}
+                      >
+                        Prepare →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
 
             <div className="form-row-2">
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -3005,7 +3150,39 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 {' '}Include engineering schematic in quotation
               </label>
               {productType === 'Jib Crane' && (
-                <div className="form-row-2">
+                {/* Pending Quotations Queue from BI Hub */}
+            {pendingQuotations.length > 0 && (
+              <details style={{ marginBottom: '12px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '12.5px', color: '#b45309' }}>
+                  📋 Pending Quotations ({pendingQuotations.length}) — Click to directly prepare quotation
+                </summary>
+                <div style={{ maxHeight: '220px', overflowY: 'auto', marginTop: '8px', display: 'grid', gap: '6px' }}>
+                  {pendingQuotations.map(({ lead, idx }) => (
+                    <div
+                      key={idx}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 8px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong>SR #{getLeadSr(lead) || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                        <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                          ({lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
+                        onClick={() => handleLeadSelect(String(idx))}
+                      >
+                        Prepare →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
+            <div className="form-row-2">
                   <label className="form-group">
                     <span className="form-label">Jib Rotation Template</span>
                     <select className="select-field"
@@ -3257,6 +3434,27 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 )}
               </div>
             </div>
+            {savedCostingWorkings.length > 0 && (
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', padding: '8px 12px', background: 'rgba(59, 130, 246, 0.06)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px' }}>
+                <strong style={{ fontSize: '12px', color: '#1e3a8a' }}>🧮 Load from Costing Engine:</strong>
+                <select
+                  className="select-field"
+                  style={{ flex: 1, minWidth: '220px', fontSize: '12px', padding: '6px 10px' }}
+                  defaultValue=""
+                  onChange={(e) => {
+                    handleLoadCostingWorkingIntoCommercial(e.target.value);
+                    e.target.value = '';
+                  }}
+                >
+                  <option value="" disabled>-- Select Saved KBK / EOT Working Sheet --</option>
+                  {savedCostingWorkings.map((w) => (
+                    <option key={w.workingRef} value={w.workingRef}>
+                      {w.workingRef} — {w.customerName || 'Direct'} ({w.productFamily || 'EOT'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {/* Excel Commercial Import + Paste */}
             <div className="image-drop-bar" style={{ marginTop: '10px', marginBottom: '12px' }}>
               <div className="image-drop-zone" style={{ flex: 1 }}>
@@ -3618,6 +3816,38 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 onBlur={() => setShowScopePasteBox(false)}
               />
             )}
+            {/* Pending Quotations Queue from BI Hub */}
+            {pendingQuotations.length > 0 && (
+              <details style={{ marginBottom: '12px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '12.5px', color: '#b45309' }}>
+                  📋 Pending Quotations ({pendingQuotations.length}) — Click to directly prepare quotation
+                </summary>
+                <div style={{ maxHeight: '220px', overflowY: 'auto', marginTop: '8px', display: 'grid', gap: '6px' }}>
+                  {pendingQuotations.map(({ lead, idx }) => (
+                    <div
+                      key={idx}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 8px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong>SR #{getLeadSr(lead) || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                        <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                          ({lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
+                        onClick={() => handleLeadSelect(String(idx))}
+                      >
+                        Prepare →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
             <div className="form-row-2">
               <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
@@ -3737,7 +3967,39 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     placeholder="customer@company.com"
                   />
                 </div>
-                <div className="form-row-2">
+                {/* Pending Quotations Queue from BI Hub */}
+            {pendingQuotations.length > 0 && (
+              <details style={{ marginBottom: '12px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '8px', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '12.5px', color: '#b45309' }}>
+                  📋 Pending Quotations ({pendingQuotations.length}) — Click to directly prepare quotation
+                </summary>
+                <div style={{ maxHeight: '220px', overflowY: 'auto', marginTop: '8px', display: 'grid', gap: '6px' }}>
+                  {pendingQuotations.map(({ lead, idx }) => (
+                    <div
+                      key={idx}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 8px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px' }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong>SR #{getLeadSr(lead) || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                        <span style={{ color: '#64748b', marginLeft: '6px' }}>
+                          ({lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
+                        onClick={() => handleLeadSelect(String(idx))}
+                      >
+                        Prepare →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
+            <div className="form-row-2">
                   <div className="form-group">
                     <label className="form-label">CC</label>
                     <input
