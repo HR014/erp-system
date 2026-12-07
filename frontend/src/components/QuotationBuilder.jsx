@@ -1335,8 +1335,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     if (isHoistProduct) {
       const isWire = productType.includes('Wire Rope Hoist');
       const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
-      const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
+      const byType = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
         .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
+      const brandKey = cfg.malgudiBrand || 'all';
+      const opts = (!isWire && make === 'Malgudi' && brandKey !== 'all')
+        ? byType.filter((o) => (brandKey === 'tej' ? /^TEJ/i.test(o.id) : /^Loadmate/i.test(o.id)))
+        : byType;
       const mountingKey = cfg.hoistMounting || 'hook';
       const matchMounting = (o) => {
         const lbl = String(o.label || '').toLowerCase();
@@ -1346,7 +1350,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         if (mountingKey === 'lcs_d2' || mountingKey === 'lcs') return (/double hole.*2-way|\blcs\b|eye|suspension/i.test(lbl)) && !/single hole|4-way|6-way/i.test(lbl);
         if (mountingKey === 'lcs_d4' || mountingKey === 'lcs4') return /double hole.*4-way|\blcs\b.*4-way/i.test(lbl);
         if (mountingKey === 'lcs_d6' || mountingKey === 'lcs6') return /double hole.*6-way|\blcs\b.*6-way/i.test(lbl);
-        if (mountingKey === 'geared') return /manual|geared|push/i.test(lbl);
+        if (mountingKey === 'push') return /push-pull/i.test(lbl);
+        if (mountingKey === 'geared') return /manual|geared/i.test(lbl);
         if (mountingKey === 'electric6') return /(electric|power).*6-way/i.test(lbl);
         if (mountingKey === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
         return /hook/i.test(lbl);
@@ -1377,6 +1382,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         : (mountingKey === 'lcs_d2' || mountingKey === 'lcs') ? 'LCS Double Hole (2-Way Pendant)'
         : (mountingKey === 'lcs_d4' || mountingKey === 'lcs4') ? 'LCS Double Hole (4-Way Pendant)'
         : (mountingKey === 'lcs_d6' || mountingKey === 'lcs6') ? 'LCS Double Hole (6-Way Pendant)'
+        : mountingKey === 'push' ? 'Push-Pull Trolley'
         : mountingKey === 'geared' ? 'Geared / Manual Trolley'
         : mountingKey === 'electric6' ? 'Power Trolley (6-Way Pendant)'
         : mountingKey === 'electric' ? 'Power Trolley (4-Way Pendant)'
@@ -3779,6 +3785,20 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     ) : (
                       <>
                       <div className="form-row-3" style={{ marginBottom: '10px' }}>
+                        {preview.isHoist && !productType.includes('Wire Rope Hoist') && calcHoistMake === 'Malgudi' && (
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Brand / Series (Malgudi)</label>
+                            <select
+                              className="select-field"
+                              value={workingModal.malgudiBrand || 'all'}
+                              onChange={(e) => setWorkingModal((m) => ({ ...m, malgudiBrand: e.target.value, perMtrOverride: '', kbkPriceOverride: '' }))}
+                            >
+                              <option value="all">All (TEJ &amp; Loadmate)</option>
+                              <option value="tej">TEJ (TCH Series)</option>
+                              <option value="loadmate">Loadmate (EURO / SE)</option>
+                            </select>
+                          </div>
+                        )}
                         {preview.isHoist && (
                           <div className="form-group" style={{ marginBottom: 0 }}>
                             <label className="form-label">Mounting / Trolley</label>
@@ -3788,15 +3808,16 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                               onChange={(e) => setWorkingModal((m) => ({ ...m, hoistMounting: e.target.value, perMtrOverride: '', kbkPriceOverride: '' }))}
                             >
                               <option value="hook">Just Hoist (Hook Mounted)</option>
-                              <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>
-                              <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>
-                              <option value="lcs_s6">LCS Single Hole (6-Way Pendant)</option>
-                              <option value="lcs_d2">LCS Double Hole (2-Way Pendant)</option>
-                              <option value="lcs_d4">LCS Double Hole (4-Way Pendant)</option>
-                              <option value="lcs_d6">LCS Double Hole (6-Way Pendant)</option>
+                              {calcHoistMake === 'Carlstahl' && Number(calcCap) <= 0.5 && <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>}
+                              {calcHoistMake === 'Carlstahl' && Number(calcCap) <= 0.5 && <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>}
+                              {calcHoistMake === 'Carlstahl' && Number(calcCap) <= 0.5 && <option value="lcs_s6">LCS Single Hole (6-Way Pendant)</option>}
+                              {calcHoistMake === 'Carlstahl' && <option value="lcs_d2">LCS Double Hole (2-Way Pendant)</option>}
+                              {calcHoistMake === 'Carlstahl' && <option value="lcs_d4">LCS Double Hole (4-Way Pendant)</option>}
+                              {calcHoistMake === 'Carlstahl' && <option value="lcs_d6">LCS Double Hole (6-Way Pendant)</option>}
+                              {calcHoistMake === 'Malgudi' && <option value="push">Push-Pull Trolley (Loadmate)</option>}
                               <option value="geared">Geared / Manual Trolley</option>
-                              <option value="electric">Motorized / Power Trolley (4-Way)</option>
-                              <option value="electric6">Motorized / Power Trolley (6-Way)</option>
+                              <option value="electric">{calcHoistMake === 'Carlstahl' ? 'Motorized / Power Trolley (4-Way)' : 'Motorized / Electric Trolley'}</option>
+                              {calcHoistMake === 'Carlstahl' && <option value="electric6">Motorized / Power Trolley (6-Way)</option>}
                             </select>
                           </div>
                         )}

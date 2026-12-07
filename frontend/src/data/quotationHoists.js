@@ -106,19 +106,40 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
         : craftsmanChain.filter((model) => model.kg === kg).map(({ model, configuration, lift: standardLift, specs }) =>
             chain((/^CA/.test(model) ? 'D Series / ' : 'E Series / ') + configuration, model, standardLift, '', null, specs)))
     : [
-        ...tchModels.filter(([size]) => size === kg).flatMap(([, model, speed, falls, base, manual, motorized]) =>
-          [[hook, 0], ['Manual trolley', manual], [electric, motorized]].map(([mounting, addOn]) =>
-            chain('TCH', model, 4, mounting, meters === 4 ? base + addOn : null, {
+        ...tchModels.filter(([size]) => size === kg).flatMap(([, model, speed, falls, base, manual, motorized]) => {
+          const perMtr = kg <= 1000 ? 1500 : kg <= 2000 ? 2500 : 3500;
+          const stdLift = 4;
+          const effLift = meters > 0 ? meters : stdLift;
+          return [[hook, 0], ['Manual trolley', manual], [electric, motorized]].map(([mounting, addOn]) => {
+            const baseTotal = base + addOn;
+            const rate = meters > 0 ? Math.round(baseTotal + Math.max(0, effLift - stdLift) * perMtr) : baseTotal;
+            return chain('TEJ (TCH)', model, stdLift, mounting, rate, {
               'Lifting speed fast/slow': `${speed} m/min`,
               'No. of Falls': String(falls),
               'Control Supply': '48 V',
               'Power Supply': '415 V, 50 Hz, 3 phase',
               ...(mounting === electric ? { 'Travel Speed': '18 m/min' } : {})
-            }))),
-        ...euroModels.filter(([size]) => size === kg).flatMap(([, model, base, push, geared, motorized, extraLift]) =>
-          [[hook, 0], ['Push-pull trolley', push], ['Geared trolley (3 m control chain)', geared], [electric, motorized]]
-            .map(([mounting, addOn]) => chain('EURO / SE', model, 6, mounting,
-              meters > 0 ? base + addOn + Math.max(0, meters - 6) * extraLift : null)))
+            }, {
+              baseLift: stdLift,
+              baseRate: baseTotal,
+              perMtr
+            });
+          });
+        }),
+        ...euroModels.filter(([size]) => size === kg || (kg === 250 && size === 300)).flatMap(([, model, base, push, geared, motorized, extraLift]) => {
+          const stdLift = 6;
+          const effLift = meters > 0 ? meters : stdLift;
+          return [[hook, 0], ['Push-pull trolley', push], ['Geared trolley (3 m control chain)', geared], [electric, motorized]]
+            .map(([mounting, addOn]) => {
+              const baseTotal = base + addOn;
+              const rate = meters > 0 ? Math.round(baseTotal + Math.max(0, effLift - stdLift) * extraLift) : baseTotal;
+              return chain('Loadmate (EURO / SE)', model, stdLift, mounting, rate, {}, {
+                baseLift: stdLift,
+                baseRate: baseTotal,
+                perMtr: extraLift
+              });
+            });
+        })
       ];
 
   const wireRates = HOIST_CATALOG[make]?.[kg / 1000];
