@@ -4430,7 +4430,6 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 <div className="print-quotation-heading">QUOTATION</div>
                 <div className="print-quotation-ref-bar">
                   <span>REF: <strong>{previewData.quoteNumber}</strong></span>
-                  <span>Date: <strong>{previewData.quoteDate}</strong></span>
                   <span>Validity: <strong>{previewData.validityDays} Days</strong></span>
                 </div>
               </div>
