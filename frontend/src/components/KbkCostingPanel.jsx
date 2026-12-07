@@ -160,12 +160,13 @@ export function KbkStandardRates({ rfq, savedInputs }) {
     const engineCalc = computeKbkCostingSheet(
       [{
         areaName: 'Bay 1 (Plant Area)',
-        capacityTon: Number(rfq?.cap) || Number(template.split('-')[0]) / 1000 || 1,
+        capacityTon: Number(template.split('-')[0]) / 1000 || Number(rfq?.cap) || 1,
         span,
         liftHeight: lift,
         bayLength: runway,
         qty: cranesPerBay,
         hoistMake: rfq?.hoistMake || 'Malgudi',
+        travel: template === '1000-M' || template === '2000' ? 'motorised' : 'manual',
         withStructure: includeSteel,
         includeIc: false,
         includeTransport: false,
