@@ -4468,7 +4468,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               <p style={{ fontSize: '12px', marginBottom: '10px', lineHeight: 1.55 }}>
                 Dear Sir,<br />
                 {isKbkOffer
-                  ? <>We thank you for your enquiry for <strong style={{ color: '#1e3a8a', textTransform: 'uppercase' }}>{kbkSubject}</strong>.</>
+                  ? <>We thank you for your enquiry for <strong style={{ color: '#1e3a8a' }}>{`Supply of KBK System${kbkOnly ? '' : ' and Support Structure'}${kbkCapLabel ? ` of ${kbkCapLabel} Capacity` : ''}`}</strong>.</>
                   : <>We thank you for your enquiry for <strong>{previewData.productType}</strong>.</>} Based on the details of your enquiry, we have considered your specific requirements and are pleased to submit our detailed techno-commercial offer as per the enclosed <strong>ANNEXURE-1 (TD)</strong> &amp; <strong>ANNEXURE-STC</strong>.
               </p>
 
