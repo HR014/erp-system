@@ -52,8 +52,13 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
     })
       .then((r) => (r.ok ? r.json() : localQuotes))
       .then((quotes) => {
-        const list = Array.isArray(quotes) ? quotes : localQuotes;
-        setHomeStats((prev) => ({ ...prev, quotes: list, workingsCount }));
+        const serverList = Array.isArray(quotes) ? quotes : [];
+        const seen = new Set(serverList.map((q) => String(q.quoteNumber || q.id || '').trim().toUpperCase()));
+        const merged = [
+          ...serverList,
+          ...localQuotes.filter((q) => !seen.has(String(q.quoteNumber || q.id || '').trim().toUpperCase()))
+        ];
+        setHomeStats((prev) => ({ ...prev, quotes: merged, workingsCount }));
       })
       .catch(() => setHomeStats((prev) => ({ ...prev, quotes: localQuotes, workingsCount })));
 
