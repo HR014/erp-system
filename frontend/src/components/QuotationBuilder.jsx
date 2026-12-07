@@ -5194,7 +5194,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               </h4>
               {renderTechnicalTable(sheet)}
               <div className="print-annexure-images" style={{
-                '--annexure-image-height': (sheet.requirements ?? [sheet]).some((entry) => entry.specs.length > 17) ? '57mm' : '93mm'
+                '--annexure-image-height': (sheet.requirements ?? [sheet]).some((entry) => entry.specs.length > 17) ? '50mm' : '68mm'
               }}>
                 {(sheet.requirements ?? [sheet]).map((requirement, imageIndex) => requirement.image && (
                   <figure key={imageIndex}>

@@ -44,7 +44,7 @@ export function fitTechnicalAnnexures(source, target = source) {
 
   document.body.append(measurement);
   try {
-    const pageLimit = 272 * 96 / 25.4;
+    const pageLimit = 268 * 96 / 25.4;
     const fitGroup = (selector, steps, prefix) => {
       const targetPages = target.querySelectorAll(selector);
       measurement.querySelectorAll(selector).forEach((page, index) => {

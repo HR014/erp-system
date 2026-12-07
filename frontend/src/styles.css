@@ -2021,8 +2021,10 @@ body {
 
 .print-annexure-images img {
   display: block;
-  width: 100%;
-  max-height: min(var(--annexure-image-height, 57mm), var(--technical-fit-image, 100mm));
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  max-height: min(var(--annexure-image-height, 50mm), var(--technical-fit-image, 68mm));
   object-fit: contain;
 }
 
