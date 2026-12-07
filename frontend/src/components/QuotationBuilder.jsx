@@ -1242,6 +1242,68 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     }
   }, [step, subTab]);
 
+  const handleGenerateStandardWorkingInCommercial = () => {
+    const cap = Number(calcCap) || 1;
+    const span = Number(calcSpan) || 6;
+    const hol = Number(calcHol) || 3;
+    const bay = Number(calcBay) || 18;
+    const qty = Number(calcQty) || 1;
+    if (isModularCrane(productType)) {
+      let kbkRates = DEFAULT_KBK_RATES;
+      try {
+        const savedRates = JSON.parse(localStorage.getItem('erp_kbk_master_rates') || 'null');
+        if (savedRates) kbkRates = { ...DEFAULT_KBK_RATES, ...savedRates };
+      } catch {
+        // use default
+      }
+      const kbkCalc = computeKbkCostingSheet(
+        [{
+          areaName: 'Bay 1 (Plant Area)',
+          capacityTon: cap,
+          span,
+          liftHeight: hol,
+          bayLength: bay,
+          qty,
+          hoistMake: calcHoistMake || 'Malgudi',
+          withStructure: true,
+          includeIc: true,
+          includeTransport: true,
+          kbkMarkupMode: 'pct',
+          profitMarginPct: 35,
+          kbkDiscountPct: 0,
+          structureMarkupMode: 'pct',
+          structureMarginPct: 35,
+          structureDiscountPct: 0
+        }],
+        kbkRates
+      );
+      setPriceMode('multi');
+      setAreaSections(kbkCalc.bays.map((b) => ({ areaName: b.areaName, rows: b.rows })));
+      setStatusMessage({
+        type: 'info',
+        text: `✅ Generated standard KBK & Support Structure commercial schedule (${cap}T, ${span}m Span, ${bay}m Bay).`
+      });
+    } else {
+      const res = syncProductSpecsAndItems({
+        type: productType,
+        cap,
+        span,
+        hol,
+        bay,
+        qty,
+        hoistMake: calcHoistMake || 'Malgudi',
+        calculatePrice: true
+      });
+      setPriceMode('single');
+      setStatusMessage({
+        type: 'info',
+        text: res
+          ? `✅ Generated standard ${productType} commercial schedule (${cap}T x ${span}m).`
+          : `✅ Updated ${productType} standard commercial schedule.`
+      });
+    }
+  };
+
   const handleLoadCostingWorkingIntoCommercial = (ref) => {
     if (!ref) return;
     const found = savedCostingWorkings.find((w) => w.workingRef === ref);
@@ -3336,9 +3398,17 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 )}
               </div>
             </div>
-            {savedCostingWorkings.length > 0 && (
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', padding: '8px 12px', background: 'rgba(59, 130, 246, 0.06)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px' }}>
-                <strong style={{ fontSize: '12px', color: '#1e3a8a' }}>🧮 Load from Costing Engine:</strong>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', padding: '8px 12px', background: 'rgba(59, 130, 246, 0.06)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px' }}>
+              <strong style={{ fontSize: '12px', color: '#1e3a8a' }}>🧮 Working Costing:</strong>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ fontSize: '11.5px', padding: '6px 12px' }}
+                onClick={handleGenerateStandardWorkingInCommercial}
+              >
+                ⚡ Generate Standard Supply &amp; Working
+              </button>
+              {savedCostingWorkings.length > 0 && (
                 <select
                   className="select-field"
                   style={{ flex: 1, minWidth: '220px', fontSize: '12px', padding: '6px 10px' }}
@@ -3348,15 +3418,15 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     e.target.value = '';
                   }}
                 >
-                  <option value="" disabled>-- Select Saved KBK / EOT Working Sheet --</option>
+                  <option value="" disabled>-- Or Load Saved Costing Engine Working --</option>
                   {savedCostingWorkings.map((w) => (
                     <option key={w.workingRef} value={w.workingRef}>
                       {w.workingRef} — {w.customerName || 'Direct'} ({w.productFamily || 'EOT'})
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
+              )}
+            </div>
             {/* Excel Commercial Import + Paste */}
             <div className="image-drop-bar" style={{ marginTop: '10px', marginBottom: '12px' }}>
               <div className="image-drop-zone" style={{ flex: 1 }}>
