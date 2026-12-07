@@ -1224,6 +1224,26 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     applyParsedCommercialRows(rawRows, 'pasted Excel cells');
   };
 
+  const missingQuoteSeqs = useMemo(() => {
+    const nums = Array.from(
+      new Set(
+        savedQuotes
+          .map((q) => {
+            const m = String(q.quoteNumber || '').trim().match(/^(\d+)/);
+            return m ? Number(m[1]) : null;
+          })
+          .filter((n) => n !== null && n >= 610)
+      )
+    ).sort((a, b) => a - b);
+    const missing = [];
+    for (let i = 1; i < nums.length; i += 1) {
+      for (let n = nums[i - 1] + 1; n < nums[i]; n += 1) {
+        missing.push(n);
+      }
+    }
+    return missing;
+  }, [savedQuotes]);
+
   const pendingQuotations = useMemo(() => {
     return leads
       .map((lead, idx) => ({ lead, idx }))
@@ -2491,6 +2511,33 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     </button>
                   )}
                 </div>
+                {quoteMode === 'new' && missingQuoteSeqs.length > 0 && (
+                  <div style={{ marginTop: '5px', fontSize: '11.5px', color: '#b45309', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span>⚠️ Missing Quotation No(s) in between:</span>
+                    {missingQuoteSeqs.map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: '11px', padding: '2px 8px', color: '#b45309', borderColor: '#f59e0b' }}
+                        onClick={() => {
+                          setCustomQuoteNumber(
+                            formatMalgudiQuoteNo({
+                              seqNo: num,
+                              revNo: 0,
+                              customerName,
+                              productType,
+                              capacityTon: calcCap
+                            })
+                          );
+                          setIsQuoteNoEdited(true);
+                        }}
+                      >
+                        Use {num}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">RFQ / Lead Reference</label>
