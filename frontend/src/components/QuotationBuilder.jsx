@@ -1986,7 +1986,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       pagebreak: {
         mode: ['css', 'legacy'],
         before: '.print-page-bordered + .print-page-bordered',
-        avoid: '.print-table tr, .print-annexure-images figure, .print-terms-signoff'
+        avoid: '.print-table tr, .print-annexure-images figure, .print-terms-signoff, .print-scope-sections > div'
       },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
     }).from(printable);
@@ -5142,169 +5142,232 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               </div>
             )}
 
-            <div className="print-commercial-page print-page-bordered">
-              {renderCommercialLetterhead()}
-              <h4 style={{ marginTop: '6px' }}>SCOPE &amp; COMMERCIAL PRICE SCHEDULE</h4>
-              {commercialScreenshotUrl && (
-                <div className="print-product-image-box" style={{ marginBottom: '10px' }}>
-                  <img src={commercialScreenshotUrl} alt="Commercial Schedule" style={{ width: '100%', maxHeight: '150mm', objectFit: 'contain' }} />
-                </div>
-              )}
-              {priceMode === 'multi' && Array.isArray(areaSections) && areaSections.length > 0 ? (
-                <div>
-                  {areaSections.map((sec, aIdx) => {
-                    const secTotal = sec.rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
-                    return (
-                      <table key={aIdx} className="print-table print-multi-area-table" style={{ marginBottom: '10px' }}>
-                        <thead>
-                          <tr>
-                            <th colSpan="9" style={{ textAlign: 'center', background: '#ffffff', color: '#0f172a', fontWeight: 800, fontSize: '12px' }}>
-                              {sec.areaName}
-                            </th>
-                          </tr>
-                          <tr className="print-commercial-heading">
-                            <th style={{ width: '5%' }}>SL NO</th>
-                            <th>EOT Crane Option</th>
-                            <th style={{ width: '7%', textAlign: 'center' }}>Qty</th>
-                            <th style={{ width: '6%', textAlign: 'center' }}>UOM</th>
-                            <th style={{ width: '8%', textAlign: 'center' }}>Span (mtr)</th>
-                            <th style={{ width: '8%', textAlign: 'center' }}>Lift Ht (mtr)</th>
-                            <th style={{ width: '8%', textAlign: 'center' }}>Bay Len</th>
-                            <th style={{ width: '13%', textAlign: 'right' }}>Unit price (Rs.)</th>
-                            <th style={{ width: '13%', textAlign: 'right' }}>Total Price (Rs.)</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sec.rows.map((r, rIdx) => (
-                            <tr key={rIdx}>
-                              <td style={{ textAlign: 'center' }}>{rIdx + 1}</td>
-                              <td>{r.description}</td>
-                              <td style={{ textAlign: 'center', fontWeight: 600 }}>{r.qty}</td>
-                              <td style={{ textAlign: 'center', fontWeight: 600 }}>{r.uom || 'NOS'}</td>
-                              <td style={{ textAlign: 'center' }}>{r.span || '-'}</td>
-                              <td style={{ textAlign: 'center' }}>{r.liftHeight || '-'}</td>
-                              <td style={{ textAlign: 'center' }}>{r.bayLength || '-'}</td>
-                              <td style={{ textAlign: 'right' }}>{formatINR(r.unitPrice)}</td>
-                              <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatINR((r.qty || 0) * (r.unitPrice || 0))}</td>
-                            </tr>
-                          ))}
-                          <tr className="print-project-cost" style={{ fontWeight: 700 }}>
-                            <td colSpan="8" style={{ textAlign: 'center' }}>PROJECT COST</td>
-                            <td style={{ textAlign: 'right' }}>{formatINR(secTotal)}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    );
-                  })}
-                  <table className="print-table">
-                    <tbody>
-                      <tr className="print-project-cost">
-                        <td style={{ textAlign: 'right', width: '78%' }}><strong>COMBINED PROJECT COST (Basic Ex-Works)</strong></td>
-                        <td style={{ textAlign: 'right' }}><strong>{formatINR(previewData.subtotal)}</strong></td>
-                      </tr>
-                      {Number(previewData.packingForwarding) > 0 && (
-                        <tr>
-                          <td style={{ textAlign: 'right' }}>Packing &amp; Forwarding</td>
-                          <td style={{ textAlign: 'right' }}>{formatINR(previewData.packingForwarding)}</td>
-                        </tr>
+            {(() => {
+              const renderScopeAndFooter = () => (
+                <>
+                  <div className="print-scope-sections">
+                    <div>
+                      <h4>OUR SCOPE</h4>
+                      <pre className="print-pre">{previewData.supplierScope}</pre>
+                      {quotedEotScope && (
+                        <p className="print-pre">
+                          <strong>Runway supply</strong>{' '}
+                          {runwayScopeText || 'Runway rail, DSL bus bar and gantry girder are outside our supply.'}
+                        </p>
                       )}
-                      <tr>
-                        <td style={{ textAlign: 'right' }}>{previewData.gstType} @ {previewData.gstRate}%</td>
-                        <td style={{ textAlign: 'right' }}>{formatINR(previewData.gstAmount)}</td>
-                      </tr>
-                      <tr style={{ background: '#f3f4f6', fontWeight: 700 }}>
-                        <td style={{ textAlign: 'right' }}>GRAND TOTAL (Incl. GST)</td>
-                        <td style={{ textAlign: 'right' }}>{formatINR(previewData.grandTotal)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-            <table className="print-table">
-              <thead>
-                <tr className="print-commercial-heading">
-                  <th style={{ width: '8%' }}>Sr. No.</th>
-                  <th>Description</th>
-                  {commercialColumnsMode !== 'simple' && (
-                    <>
-                      <th>Qty</th>
-                      <th>UOM</th>
-                      <th style={{ textAlign: 'right' }}>Rate (₹)</th>
-                    </>
-                  )}
-                  <th style={{ textAlign: 'right', width: '18%' }}>
-                    {commercialColumnsMode === 'simple' ? 'Amount (₹)' : 'Total (₹)'}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {printCommercialItems.map((it, idx) => (
-                  <React.Fragment key={idx}>
-                    {it.area && it.area !== printCommercialItems[idx - 1]?.area && (
-                      <tr className="technical-scope-row">
-                        <th colSpan={commercialColumnsMode === 'simple' ? 3 : 6}>{it.area}</th>
-                      </tr>
+                    </div>
+                    <div>
+                      <h4>NOTE (CUSTOMER SCOPE)</h4>
+                      <pre className="print-pre">{previewData.customerScope}</pre>
+                    </div>
+                  </div>
+                  {renderQuotationFooter()}
+                </>
+              );
+
+              if (priceMode === 'multi' && Array.isArray(areaSections) && areaSections.length > 0) {
+                const bayChunks = [];
+                for (let i = 0; i < areaSections.length; i += 3) {
+                  bayChunks.push(areaSections.slice(i, i + 3));
+                }
+                return bayChunks.map((chunk, chunkIdx) => {
+                  const isFirst = chunkIdx === 0;
+                  const isLast = chunkIdx === bayChunks.length - 1;
+                  return (
+                    <div key={`multi-comm-${chunkIdx}`} className="print-commercial-page print-page-bordered">
+                      {renderCommercialLetterhead()}
+                      <h4 style={{ marginTop: '6px' }}>
+                        SCOPE &amp; COMMERCIAL PRICE SCHEDULE{!isFirst ? ' (Contd.)' : ''}
+                      </h4>
+                      {isFirst && commercialScreenshotUrl && (
+                        <div className="print-product-image-box" style={{ marginBottom: '8px' }}>
+                          <img src={commercialScreenshotUrl} alt="Commercial Schedule" style={{ width: '100%', maxHeight: '150mm', objectFit: 'contain' }} />
+                        </div>
+                      )}
+                      <div>
+                        {chunk.map((sec, aIdx) => {
+                          const secTotal = sec.rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
+                          return (
+                            <table key={aIdx} className="print-table print-multi-area-table" style={{ marginBottom: '8px' }}>
+                              <thead>
+                                <tr>
+                                  <th colSpan="9" style={{ textAlign: 'center', background: '#ffffff', color: '#0f172a', fontWeight: 800, fontSize: '11.5px' }}>
+                                    {sec.areaName}
+                                  </th>
+                                </tr>
+                                <tr className="print-commercial-heading">
+                                  <th style={{ width: '5%' }}>SL NO</th>
+                                  <th>EOT Crane Option</th>
+                                  <th style={{ width: '7%', textAlign: 'center' }}>Qty</th>
+                                  <th style={{ width: '6%', textAlign: 'center' }}>UOM</th>
+                                  <th style={{ width: '8%', textAlign: 'center' }}>Span (mtr)</th>
+                                  <th style={{ width: '8%', textAlign: 'center' }}>Lift Ht (mtr)</th>
+                                  <th style={{ width: '8%', textAlign: 'center' }}>Bay Len</th>
+                                  <th style={{ width: '13%', textAlign: 'right' }}>Unit price (Rs.)</th>
+                                  <th style={{ width: '13%', textAlign: 'right' }}>Total Price (Rs.)</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {sec.rows.map((r, rIdx) => (
+                                  <tr key={rIdx}>
+                                    <td style={{ textAlign: 'center' }}>{rIdx + 1}</td>
+                                    <td>{r.description}</td>
+                                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{r.qty}</td>
+                                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{r.uom || 'NOS'}</td>
+                                    <td style={{ textAlign: 'center' }}>{r.span || '-'}</td>
+                                    <td style={{ textAlign: 'center' }}>{r.liftHeight || '-'}</td>
+                                    <td style={{ textAlign: 'center' }}>{r.bayLength || '-'}</td>
+                                    <td style={{ textAlign: 'right' }}>{formatINR(r.unitPrice)}</td>
+                                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatINR((r.qty || 0) * (r.unitPrice || 0))}</td>
+                                  </tr>
+                                ))}
+                                <tr className="print-project-cost" style={{ fontWeight: 700 }}>
+                                  <td colSpan="8" style={{ textAlign: 'center' }}>PROJECT COST</td>
+                                  <td style={{ textAlign: 'right' }}>{formatINR(secTotal)}</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          );
+                        })}
+                        {isLast && (
+                          <table className="print-table">
+                            <tbody>
+                              <tr className="print-project-cost">
+                                <td style={{ textAlign: 'right', width: '78%' }}><strong>COMBINED PROJECT COST (Basic Ex-Works)</strong></td>
+                                <td style={{ textAlign: 'right' }}><strong>{formatINR(previewData.subtotal)}</strong></td>
+                              </tr>
+                              {Number(previewData.packingForwarding) > 0 && (
+                                <tr>
+                                  <td style={{ textAlign: 'right' }}>Packing &amp; Forwarding</td>
+                                  <td style={{ textAlign: 'right' }}>{formatINR(previewData.packingForwarding)}</td>
+                                </tr>
+                              )}
+                              <tr>
+                                <td style={{ textAlign: 'right' }}>{previewData.gstType} @ {previewData.gstRate}%</td>
+                                <td style={{ textAlign: 'right' }}>{formatINR(previewData.gstAmount)}</td>
+                              </tr>
+                              <tr style={{ background: '#f3f4f6', fontWeight: 700 }}>
+                                <td style={{ textAlign: 'right' }}>GRAND TOTAL (Incl. GST)</td>
+                                <td style={{ textAlign: 'right' }}>{formatINR(previewData.grandTotal)}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                      {isLast ? renderScopeAndFooter() : renderQuotationFooter()}
+                    </div>
+                  );
+                });
+              }
+
+              const distinctAreas = [];
+              printCommercialItems.forEach((it) => {
+                if (it.area && !distinctAreas.includes(it.area)) distinctAreas.push(it.area);
+              });
+              const itemChunks = [];
+              if (distinctAreas.length >= 4) {
+                const splitArea = distinctAreas[3];
+                const splitIdx = printCommercialItems.findIndex((it) => it.area === splitArea);
+                if (splitIdx > 0) {
+                  itemChunks.push(printCommercialItems.slice(0, splitIdx));
+                  itemChunks.push(printCommercialItems.slice(splitIdx));
+                } else {
+                  itemChunks.push(printCommercialItems);
+                }
+              } else {
+                itemChunks.push(printCommercialItems);
+              }
+
+              let runningIdx = 0;
+              return itemChunks.map((chunkItems, chunkIdx) => {
+                const isFirst = chunkIdx === 0;
+                const isLast = chunkIdx === itemChunks.length - 1;
+                const startIdx = runningIdx;
+                runningIdx += chunkItems.length;
+                return (
+                  <div key={`single-comm-${chunkIdx}`} className="print-commercial-page print-page-bordered">
+                    {renderCommercialLetterhead()}
+                    <h4 style={{ marginTop: '6px' }}>
+                      SCOPE &amp; COMMERCIAL PRICE SCHEDULE{!isFirst ? ' (Contd.)' : ''}
+                    </h4>
+                    {isFirst && commercialScreenshotUrl && (
+                      <div className="print-product-image-box" style={{ marginBottom: '8px' }}>
+                        <img src={commercialScreenshotUrl} alt="Commercial Schedule" style={{ width: '100%', maxHeight: '150mm', objectFit: 'contain' }} />
+                      </div>
                     )}
-                    <tr>
-                      <td>{idx + 1}</td>
-                      <td>
-                        <strong>{it.printName}</strong>
-                        {it.description && <div style={{ fontSize: '11px', color: '#4b5563' }}>{it.description}</div>}
-                      </td>
-                      {commercialColumnsMode !== 'simple' && (
-                        <>
-                          <td>{it.quantity}</td>
-                          <td>{it.unit}</td>
-                          <td style={{ textAlign: 'right' }}>{formatINR(it.unitPrice)}</td>
-                        </>
-                      )}
-                      <td style={{ textAlign: 'right' }}>{formatINR(it.lineTotal ?? it.quantity * it.unitPrice)}</td>
-                    </tr>
-                  </React.Fragment>
-                ))}
-                <tr className="print-project-cost">
-                  <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}><strong>PROJECT COST (Basic Ex-Works)</strong></td>
-                  <td style={{ textAlign: 'right' }}><strong>{formatINR(previewData.subtotal)}</strong></td>
-                </tr>
-                {Number(previewData.packingForwarding) > 0 && (
-                  <tr>
-                    <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>Packing &amp; Forwarding</td>
-                    <td style={{ textAlign: 'right' }}>{formatINR(previewData.packingForwarding)}</td>
-                  </tr>
-                )}
-                <tr>
-                  <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>
-                    {previewData.gstType} @ {previewData.gstRate}%
-                  </td>
-                  <td style={{ textAlign: 'right' }}>{formatINR(previewData.gstAmount)}</td>
-                </tr>
-                <tr style={{ background: '#f3f4f6', fontWeight: 700 }}>
-                  <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>GRAND TOTAL (Incl. GST)</td>
-                  <td style={{ textAlign: 'right' }}>{formatINR(previewData.grandTotal)}</td>
-                </tr>
-              </tbody>
-            </table>
-              )}
-
-            <div className="print-scope-sections">
-              <div>
-                <h4>OUR SCOPE</h4>
-                <pre className="print-pre">{previewData.supplierScope}</pre>
-                {quotedEotScope && (
-                  <p className="print-pre">
-                    <strong>Runway supply</strong>{' '}
-                    {runwayScopeText || 'Runway rail, DSL bus bar and gantry girder are outside our supply.'}
-                  </p>
-                )}
-              </div>
-              <div>
-                <h4>NOTE (CUSTOMER SCOPE)</h4>
-                <pre className="print-pre">{previewData.customerScope}</pre>
-              </div>
-            </div>
-
-              {renderQuotationFooter()}
-            </div>
+                    <table className="print-table">
+                      <thead>
+                        <tr className="print-commercial-heading">
+                          <th style={{ width: '8%' }}>Sr. No.</th>
+                          <th>Description</th>
+                          {commercialColumnsMode !== 'simple' && (
+                            <>
+                              <th>Qty</th>
+                              <th>UOM</th>
+                              <th style={{ textAlign: 'right' }}>Rate (₹)</th>
+                            </>
+                          )}
+                          <th style={{ textAlign: 'right', width: '18%' }}>
+                            {commercialColumnsMode === 'simple' ? 'Amount (₹)' : 'Total (₹)'}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chunkItems.map((it, idx) => (
+                          <React.Fragment key={startIdx + idx}>
+                            {it.area && it.area !== chunkItems[idx - 1]?.area && (
+                              <tr className="technical-scope-row">
+                                <th colSpan={commercialColumnsMode === 'simple' ? 3 : 6}>{it.area}</th>
+                              </tr>
+                            )}
+                            <tr>
+                              <td>{startIdx + idx + 1}</td>
+                              <td>
+                                <strong>{it.printName}</strong>
+                                {it.description && <div style={{ fontSize: '10.5px', color: '#4b5563' }}>{it.description}</div>}
+                              </td>
+                              {commercialColumnsMode !== 'simple' && (
+                                <>
+                                  <td>{it.quantity}</td>
+                                  <td>{it.unit}</td>
+                                  <td style={{ textAlign: 'right' }}>{formatINR(it.unitPrice)}</td>
+                                </>
+                              )}
+                              <td style={{ textAlign: 'right' }}>{formatINR(it.lineTotal ?? it.quantity * it.unitPrice)}</td>
+                            </tr>
+                          </React.Fragment>
+                        ))}
+                        {isLast && (
+                          <>
+                            <tr className="print-project-cost">
+                              <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}><strong>PROJECT COST (Basic Ex-Works)</strong></td>
+                              <td style={{ textAlign: 'right' }}><strong>{formatINR(previewData.subtotal)}</strong></td>
+                            </tr>
+                            {Number(previewData.packingForwarding) > 0 && (
+                              <tr>
+                                <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>Packing &amp; Forwarding</td>
+                                <td style={{ textAlign: 'right' }}>{formatINR(previewData.packingForwarding)}</td>
+                              </tr>
+                            )}
+                            <tr>
+                              <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>
+                                {previewData.gstType} @ {previewData.gstRate}%
+                              </td>
+                              <td style={{ textAlign: 'right' }}>{formatINR(previewData.gstAmount)}</td>
+                            </tr>
+                            <tr style={{ background: '#f3f4f6', fontWeight: 700 }}>
+                              <td colSpan={commercialColumnsMode === 'simple' ? 2 : 5} style={{ textAlign: 'right' }}>GRAND TOTAL (Incl. GST)</td>
+                              <td style={{ textAlign: 'right' }}>{formatINR(previewData.grandTotal)}</td>
+                            </tr>
+                          </>
+                        )}
+                      </tbody>
+                    </table>
+                    {isLast ? renderScopeAndFooter() : renderQuotationFooter()}
+                  </div>
+                );
+              });
+            })()}
             <div className="print-terms-page print-page-bordered">
               {renderCommercialLetterhead()}
               <h4 className="print-stc-title" style={{ background: '#eff6ff', borderLeft: '4px solid #1e3a8a', padding: '5px 10px', color: '#1e3a8a', borderRadius: '4px' }}>Annexure STC — General Terms &amp; Conditions</h4>

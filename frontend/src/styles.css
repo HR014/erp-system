@@ -1623,15 +1623,30 @@ body {
 
 /* Quotation tables and conditions */
 .print-table-compact th,
-.print-table-compact td,
-.print-commercial-page .print-table th,
-.print-commercial-page .print-table td {
+.print-table-compact td {
   padding: 4px 8px;
   font-size: 12.5px;
   line-height: 1.35;
 }
 
-.print-commercial-page .print-pre,
+.print-commercial-page .print-table th,
+.print-commercial-page .print-table td {
+  padding: 3.5px 6px;
+  font-size: 11px;
+  line-height: 1.28;
+}
+
+.print-commercial-page .print-pre {
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 1.38;
+}
+
+.print-commercial-page .print-scope-sections h4 {
+  font-size: 11.5px;
+  margin: 6px 0 2px;
+}
+
 .print-terms-page .print-pre {
   padding: 10px 12px;
   font-size: 13px;
