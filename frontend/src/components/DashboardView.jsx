@@ -168,8 +168,8 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
             </div>
 
             {(() => {
-              const shared = homeStats.quotes.filter((q) => String(q.status || '').toUpperCase() === 'SHARED');
-              const drafts = homeStats.quotes.filter((q) => String(q.status || '').toUpperCase() !== 'SHARED');
+              const shared = homeStats.quotes.filter((q) => ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
+              const drafts = homeStats.quotes.filter((q) => !['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
               const sharedValue = shared.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0);
               const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
               return (
