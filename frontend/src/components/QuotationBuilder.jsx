@@ -1632,11 +1632,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const openShareModal = () => {
     const subjLine = `${printedSubject || `Offer for supply of ${previewData.productType}`}-- ${previewData.quoteNumber}`;
     setMailTo(previewData.customerEmail || '');
+    const linkedSr = String(leadRef || '').replace(/^LEAD-/i, '').trim();
+    const matchedLead = linkedSr ? leads.find((l) => getLeadSr(l) === linkedSr) : null;
+    const effectiveOwner = String(leadOwner || matchedLead?.['Lead Owner'] || matchedLead?.leadOwner || '').toUpperCase();
     const ccList = useDefaultMalgudiRecipients ? ['ravikumar@malgudicranes.com', 'mallesh@malgudicranes.com'] : [];
-    const owner = String(leadOwner || '').toUpperCase();
-    if (useDefaultMalgudiRecipients && /SALES[_\s-]*1/.test(owner)) ccList.push('sales1@malgudicranes.com');
-    if (useDefaultMalgudiRecipients && /SALES[_\s-]*2/.test(owner)) ccList.push('sales2@malgudicranes.com');
-    if (leadOwner && leadOwner.includes('@') && !ccList.includes(leadOwner.trim())) ccList.push(leadOwner.trim());
+    if (useDefaultMalgudiRecipients && /SALES[_\s-]*1/.test(effectiveOwner)) ccList.push('sales1@malgudicranes.com');
+    if (useDefaultMalgudiRecipients && /SALES[_\s-]*2/.test(effectiveOwner)) ccList.push('sales2@malgudicranes.com');
+    if (effectiveOwner.includes('@') && !ccList.includes(effectiveOwner.toLowerCase())) ccList.push(effectiveOwner.toLowerCase());
     setMailCc(ccList.join(', '));
     const bccList = useDefaultMalgudiRecipients ? [companyEmail] : [];
     setMailBcc(bccList.join(', '));
@@ -1644,24 +1646,51 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setMailBody([
       'Dear Sir/Ma’am ,',
       'Greetings from Malgudi Cranes and Equipment’s…!!',
-      `Please find attached Offer ${printedSubject || previewData.productType}--${previewData.quoteNumber} as per your requirement .`,
+      `Please find attached ${printedSubject || `Offer for supply of ${previewData.productType}`}--${previewData.quoteNumber} as per your requirement .`,
       'We hope above offer is in line with your requirement. If you have any query, please let us know.',
       'Looking forward to your positive response and valuable inquiries.',
       'Thank you!!',
+      '',
       'Best Regards,',
       'SALES DEPARTMENT',
       '📞 +918956947817',
       '🌐 www.malgudicranes.com | sales@malgudicranes.com',
-      '📍Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune – 411026',
+      '📍 Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune – 411026',
       'MALGUDI CRANES AND EQUIPMENTS PVT LTD.',
-      '#Build to Lift, Design to Last| CRANE MANUFACTURER AND MATERIAL HANDLING SOLUTIONS'
+      '#Build to Lift, Design to Last | CRANE MANUFACTURER AND MATERIAL HANDLING SOLUTIONS'
     ].join('\n'));
     setShowShareModal(true);
   };
 
   const buildHtmlEmailBody = () => {
-    const body = mailBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return `<div style="font-family: Calibri, Arial, sans-serif; font-size: 14px; line-height: 1.55;">${body.replace(/\n/g, '<br/>')}</div>`;
+    const escaped = mailBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const htmlLines = escaped.split(/\r?\n/).map((line) => {
+      if (/^Please find attached /i.test(line)) {
+        return line.replace(
+          /^(Please find attached\s+)(.+?)(\s+as per your requirement.*)$/i,
+          '$1<strong>$2</strong>$3'
+        );
+      }
+      if (/^(Best Regards,|SALES DEPARTMENT)$/i.test(line.trim())) {
+        return `<strong>${line}</strong>`;
+      }
+      if (line.includes('www.malgudicranes.com')) {
+        return line
+          .replace('www.malgudicranes.com', '<a href="http://www.malgudicranes.com/">www.malgudicranes.com</a>')
+          .replace('sales@malgudicranes.com', '<a href="mailto:sales@malgudicranes.com">sales@malgudicranes.com</a>');
+      }
+      if (line.includes('Plot No. 238')) {
+        return '📍 <a href="https://maps.app.goo.gl/YmgMWGVcCCAo13AY7">Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune – 411026</a>';
+      }
+      if (/^MALGUDI CRANES AND EQUIPMENTS PVT LTD\.?$/i.test(line.trim())) {
+        return `<div style="font-size:15px;font-weight:700;letter-spacing:0.3px;margin-top:4px;">${line}</div>`;
+      }
+      if (line.includes('#Build to Lift')) {
+        return `<div style="font-size:12px;font-style:italic;color:#6d28d9;">${line}</div>`;
+      }
+      return line;
+    });
+    return `<div style="font-family: Calibri, Arial, sans-serif; font-size: 14px; line-height: 1.55;">${htmlLines.join('<br/>')}</div>`;
   };
 
   const buildQuotationPdf = (element, filename) => {
@@ -4152,16 +4181,46 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
             <div className="form-row-2">
                   <div className="form-group">
-                    <label className="form-label">CC</label>
+                    <label className="form-label">
+                      CC{leadOwner ? ` (Lead Owner: ${leadOwner})` : ''}
+                    </label>
                     <input
                       className="input-field"
                       value={mailCc}
                       onChange={(e) => setMailCc(e.target.value)}
                     />
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
+                      {['sales1@malgudicranes.com', 'sales2@malgudicranes.com'].map((addr) => {
+                        const active = mailCc.toLowerCase().includes(addr);
+                        return (
+                          <button
+                            key={addr}
+                            type="button"
+                            className="btn-secondary"
+                            style={{
+                              fontSize: '11px',
+                              padding: '3px 8px',
+                              background: active ? '#dbeafe' : undefined,
+                              borderColor: active ? '#2563eb' : undefined,
+                              color: active ? '#1d4ed8' : undefined
+                            }}
+                            onClick={() => {
+                              const list = mailCc.split(',').map((s) => s.trim()).filter(Boolean);
+                              const next = active
+                                ? list.filter((x) => x.toLowerCase() !== addr)
+                                : [...list, addr];
+                              setMailCc(next.join(', '));
+                            }}
+                          >
+                            {active ? '✓ ' : '+ '}{addr.split('@')[0]}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div className="form-group">
                     <label className="form-label">
-                      BCC (Default: Sales Mail{leadOwner ? ` + ${leadOwner}` : ''})
+                      BCC (Default: Sales Mail)
                     </label>
                     <input
                       className="input-field"
