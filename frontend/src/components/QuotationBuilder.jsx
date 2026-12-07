@@ -1306,25 +1306,67 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const bayRes = kbkCalc.bays[0] || { rows: [], structureWorking: null, totalCostPerBay: 0 };
       return { isKbk: true, rows: bayRes.rows, structureWorking: bayRes.structureWorking, total: bayRes.totalCostPerBay };
     }
-    const res = calculateEotCosting({
-      isDoubleGirder: productType.includes('DGEOT'),
-      capacity: cap,
-      span,
-      hol,
-      bayLength: bay,
-      qty,
-      hoistMake: calcHoistMake || 'Malgudi',
-      profitMarginPct: Number(cfg.eotMarginPct) || 25,
-      customSheet: rateSheets.EOT_SHARED
-    });
-    const rows = (res.lineItems || []).map((it) => ({
+    if (isHoistProduct) {
+      const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
+      const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth });
+      const picked = opts[0];
+      const hoistSheet = rateSheets.HOIST || DEFAULT_RATE_SHEETS.HOIST;
+      const baseUnitRate = picked?.rate ?? (hoistSheet?.rows?.[0]?.rate || 0);
+      const marginPct = Number(cfg.eotMarginPct) || 0;
+      const unitRate = cfg.kbkPriceOverride !== '' && Number(cfg.kbkPriceOverride) > 0
+        ? Number(cfg.kbkPriceOverride)
+        : Math.round(baseUnitRate * (1 + marginPct / 100));
+      const panelRate = hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
+      const festoonRate = hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
+      const rows = [
+        { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL)`, qty, uom: 'NOS', unitPrice: unitRate },
+        ...(panelRate > 0 ? [{ description: 'Control Panel & Pendant', qty, uom: 'SET', unitPrice: panelRate }] : []),
+        ...(bay > 0 && festoonRate > 0 ? [{ description: `C-Track Festooning (${bay}m)`, qty: bay, uom: 'MTR', unitPrice: festoonRate }] : []),
+        ...(cfg.includeIc ? [{ description: 'Installation & Commissioning', qty, uom: 'SET', unitPrice: Number(cfg.icOverride) > 0 ? Number(cfg.icOverride) : 15000 }] : []),
+        ...(cfg.includeTransport ? [{ description: 'Transportation Charges', qty: 1, uom: 'LOT', unitPrice: Number(cfg.transportOverride) > 0 ? Number(cfg.transportOverride) : 10000 }] : [])
+      ];
+      const total = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
+      return { isKbk: false, isHoist: true, rows, structureWorking: null, total, warning: '' };
+    }
+    if (productType.includes('EOT')) {
+      if (cap < 1) {
+        return {
+          isKbk: false,
+          rows: [],
+          structureWorking: null,
+          total: 0,
+          warning: `EOT cranes (${productType}) start from 1T capacity. For ${Math.round(cap * 1000)} Kg (${cap}T), select KBK / LCS Crane or Electric Chain Hoist.`
+        };
+      }
+      const res = calculateEotCosting({
+        isDoubleGirder: productType.includes('DGEOT'),
+        capacity: cap,
+        span,
+        hol,
+        bayLength: bay,
+        qty,
+        hoistMake: calcHoistMake || 'Malgudi',
+        profitMarginPct: Number(cfg.eotMarginPct) || 25,
+        customSheet: rateSheets.EOT_SHARED
+      });
+      const rows = (res.lineItems || []).map((it) => ({
+        description: it.itemName,
+        qty: it.quantity,
+        uom: it.unit,
+        unitPrice: it.unitPrice
+      }));
+      const total = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
+      return { isKbk: false, rows, structureWorking: null, total, warning: '' };
+    }
+    const tpl = CRANE_TEMPLATES[productType];
+    const rows = (tpl?.defaultItems || []).map((it) => ({
       description: it.itemName,
-      qty: it.quantity,
-      uom: it.unit,
-      unitPrice: it.unitPrice
+      qty: it.quantity || 1,
+      uom: it.unit || 'SET',
+      unitPrice: it.unitPrice || 0
     }));
     const total = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
-    return { isKbk: false, rows, structureWorking: null, total };
+    return { isKbk: false, rows, structureWorking: null, total, warning: '' };
   };
 
   const handleGenerateStandardWorkingInCommercial = () => {
@@ -3664,9 +3706,20 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     ) : (
                       <div className="form-row-2" style={{ marginBottom: '10px' }}>
                         <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label className="form-label">Profit Margin (%)</label>
+                          <label className="form-label">{preview.isHoist ? 'Hoist Markup (%)' : 'Profit Margin (%)'}</label>
                           <input type="number" className="input-field" value={workingModal.eotMarginPct} onChange={(e) => setWorkingModal((m) => ({ ...m, eotMarginPct: e.target.value }))} />
                         </div>
+                        {preview.isHoist && (
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Hoist Unit Rate Override (₹, optional)</label>
+                            <input type="number" className="input-field" placeholder="Auto" value={workingModal.kbkPriceOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, kbkPriceOverride: e.target.value }))} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {preview.warning && (
+                      <div className="alert-box alert-danger" style={{ marginBottom: '10px', fontSize: '12.5px' }}>
+                        ⚠️ {preview.warning}
                       </div>
                     )}
 
