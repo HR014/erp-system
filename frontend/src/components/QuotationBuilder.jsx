@@ -2317,11 +2317,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
   const isKbkOffer = isModularCrane(resolveSavedProduct(previewData));
   const kbkOnly = previewTechnical.kbkCosting?.inputs?.scope === 'kbk';
-  const kbkSubject = kbkOnly ? 'Supply of KBK System' : CRANE_TEMPLATES['KBK / LCS Crane'].defaultSubject;
+  const kbkCapNum = Number(previewTechnical.rfqInputs?.cap ?? calcCap) || 0;
+  const kbkCapLabel = kbkCapNum > 0 ? (kbkCapNum < 1 ? `${Math.round(kbkCapNum * 1000)} KG` : `${kbkCapNum}T`) : '';
+  const kbkSubject = `SUPPLY OF KBK SYSTEM${kbkOnly ? '' : ' AND SUPPORT STRUCTURE'}${kbkCapLabel ? ` OF ${kbkCapLabel} CAPACITY` : ''}`;
   const currentSubject = String(previewData.subject || '').trim();
-  const defaultKbkSubject = !currentSubject || /^Offer for supply of KBK \/ LCS Crane(?:\s*\([\s\S]*\))?$/i.test(currentSubject);
+  const defaultKbkSubject = !currentSubject || /^(?:Offer\s+for\s+)?supply\s+of\s+KBK(?:\s*\/\s*LCS)?\s*(?:Crane|System)/i.test(currentSubject);
   const printedSubject = isKbkOffer
-    ? (defaultKbkSubject ? kbkSubject : currentSubject.replace(/^Offer\s+(?:for\s+)?/i, ''))
+    ? (defaultKbkSubject ? kbkSubject : currentSubject.replace(/^Offer\s+(?:for\s+)?/i, '').toUpperCase())
     : currentSubject;
 
   const renderQuotationFooter = () => (
@@ -4445,8 +4447,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 </div>
               </div>
 
-              <div className="print-subject">
-                <strong>Sub:</strong> {printedSubject}
+              <div className="print-subject" style={{ background: '#eff6ff', borderLeft: '4px solid #1e3a8a', padding: '6px 10px', borderRadius: '4px' }}>
+                <strong>Sub:</strong> <strong style={{ color: '#1e3a8a', textTransform: 'uppercase' }}>{printedSubject}</strong>
               </div>
 
               <p style={{ fontSize: '12px', marginBottom: '10px', lineHeight: 1.55 }}>
