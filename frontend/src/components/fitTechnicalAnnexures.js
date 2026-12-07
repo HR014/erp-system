@@ -11,12 +11,9 @@ const techFitSteps = [
 ];
 
 const commercialFitSteps = [
-  { font: '10.5px', padding: '3px', line: '1.24' },
-  { font: '10px', padding: '2.5px', line: '1.2' },
-  { font: '9.5px', padding: '2px', line: '1.16' },
-  { font: '9px', padding: '1.5px', line: '1.14' },
-  { font: '8.5px', padding: '1px', line: '1.1' },
-  { font: '8px', padding: '1px', line: '1.08' }
+  { font: '11.5px', padding: '3.5px', line: '1.28' },
+  { font: '11px', padding: '3px', line: '1.24' },
+  { font: '10.5px', padding: '2.5px', line: '1.2' }
 ];
 
 function applyFit(page, step, prefix = 'technical') {

@@ -5169,7 +5169,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 const bayChunks = [];
                 let curChunk = [];
                 let curWeight = 0;
-                const MAX_ROWS_PER_PAGE = 19;
+                const MAX_ROWS_PER_PAGE = 24;
                 areaSections.forEach((sec) => {
                   const secWeight = (sec.rows?.length || 0) + 3;
                   if (curChunk.length > 0 && (curChunk.length >= 3 || curWeight + secWeight > MAX_ROWS_PER_PAGE)) {
@@ -5181,6 +5181,15 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   curWeight += secWeight;
                 });
                 if (curChunk.length > 0) bayChunks.push(curChunk);
+                // If the last chunk has multiple bays and won't leave room for Combined Total + Scope + Footer, shift only the last bay to a new page.
+                const lastChunk = bayChunks[bayChunks.length - 1];
+                if (lastChunk && lastChunk.length > 1) {
+                  const lastWeight = lastChunk.reduce((s, sec) => s + (sec.rows?.length || 0) + 3, 0);
+                  if (lastWeight + 11 > MAX_ROWS_PER_PAGE) {
+                    const shiftedBay = lastChunk.pop();
+                    bayChunks.push([shiftedBay]);
+                  }
+                }
                 return bayChunks.map((chunk, chunkIdx) => {
                   const isFirst = chunkIdx === 0;
                   const isLast = chunkIdx === bayChunks.length - 1;
