@@ -1286,6 +1286,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
           bayLength: bay,
           qty,
           hoistMake: calcHoistMake || 'Malgudi',
+          travel: cfg.travel || 'manual',
           withStructure: cfg.withStructure,
           includeIc: cfg.includeIc,
           includeTransport: cfg.includeTransport,
@@ -1328,6 +1329,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
   const handleGenerateStandardWorkingInCommercial = () => {
     setWorkingModal({
+      travel: 'manual',
       withStructure: true,
       includeIc: true,
       includeTransport: true,
@@ -3530,6 +3532,18 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     {preview.isKbk ? (
                       <>
                         <div className="calc-checks" style={{ marginBottom: '8px' }}>
+                          <label>
+                            Travel:{' '}
+                            <select
+                              className="select-field"
+                              style={{ width: 'auto', display: 'inline-block', padding: '3px 8px', fontSize: '12px' }}
+                              value={workingModal.travel || 'manual'}
+                              onChange={(e) => setWorkingModal((m) => ({ ...m, travel: e.target.value }))}
+                            >
+                              <option value="manual">Manual</option>
+                              <option value="motorised">Motorised (+Friction Drive)</option>
+                            </select>
+                          </label>
                           <label><input type="checkbox" checked={workingModal.withStructure} onChange={(e) => setWorkingModal((m) => ({ ...m, withStructure: e.target.checked }))} /> With Support Structure</label>
                           <label><input type="checkbox" checked={workingModal.includeIc} onChange={(e) => setWorkingModal((m) => ({ ...m, includeIc: e.target.checked }))} /> Include I&amp;C</label>
                           <label><input type="checkbox" checked={workingModal.includeTransport} onChange={(e) => setWorkingModal((m) => ({ ...m, includeTransport: e.target.checked }))} /> Include Transportation</label>

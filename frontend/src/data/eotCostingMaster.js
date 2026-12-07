@@ -675,7 +675,8 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
     const railAndBridgeRaw =
       bayLen * 2 * (Number(rates.kbkProfilePerM) || 6800) +
       span * (Number(rates.kbkBridgePerM) || 8200) +
-      (Number(rates.kbkTrolleyFestoonBase) || 65000);
+      (Number(rates.kbkTrolleyFestoonBase) || 65000) +
+      (bay.travel === 'motorised' ? (Number(rates.frictionDrivePrice) || 640962) : 0);
     const kbkBase = railAndBridgeRaw + hoistCost;
     const kbkMarkup = bay.kbkMarkupMode === 'fixed' ? marginPct : kbkBase * (marginPct / 100);
     const kbkList = kbkBase + kbkMarkup;
