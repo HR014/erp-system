@@ -2061,8 +2061,9 @@ body {
 
 
 .print-tech-page .print-table-compact :is(th, td) {
-  font-size: var(--technical-fit-font, 12.5px);
-  padding-block: var(--technical-fit-padding, 4px);
+  font-size: var(--technical-fit-font, 11.5px);
+  padding-block: var(--technical-fit-padding, 3.5px);
+  line-height: var(--technical-fit-line, 1.25);
 }
 
 .quotation-pdf.quotation-measure {
