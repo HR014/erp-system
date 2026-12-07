@@ -2492,7 +2492,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                         type="button"
                         className="btn-secondary"
                         style={{ fontSize: '11.5px', padding: '4px 10px', whiteSpace: 'nowrap' }}
-                        onClick={() => handleLeadSelect(String(idx))}
+                        onClick={() => handleSelectLead(String(idx))}
                       >
                         Prepare →
                       </button>
