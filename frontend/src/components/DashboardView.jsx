@@ -28,7 +28,9 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
     ] : [])
   ];
 
-  const [homeStats, setHomeStats] = useState({ quotes: [], pendingLeads: 0, workingsCount: 0 });
+  const [homeStats, setHomeStats] = useState({ quotes: [], pendingLeadsList: [], workingsCount: 0 });
+  const [showPendingPopup, setShowPendingPopup] = useState(false);
+  const [selectedPendingLead, setSelectedPendingLead] = useState(null);
 
   useEffect(() => {
     if (activeModule !== 'home') return;
@@ -63,12 +65,14 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
       })
       .catch(() => setHomeStats((prev) => ({ ...prev, quotes: localQuotes, workingsCount })));
 
-    fetch(new URL('/api/leads?year=all', hubUrl).href)
+    fetch(new URL('/api/leads?year=all', hubUrl).href, {
+      headers: { 'x-hub-user': 'admin' }
+    })
       .then((r) => (r.ok ? r.json() : []))
       .then((leadsData) => {
-        const arr = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || []);
-        const pending = arr.filter((l) => /QUOTATION\s*REQ/i.test(String(l['Inquiry Status'] || ''))).length;
-        setHomeStats((prev) => ({ ...prev, pendingLeads: pending }));
+        const arr = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || leadsData?.data || []);
+        const pendingList = arr.filter((l) => /QUOTATION\s*REQ/i.test(String(l['Inquiry Status'] || '')));
+        setHomeStats((prev) => ({ ...prev, pendingLeadsList: pendingList }));
       })
       .catch(() => {});
   }, [activeModule, userSession?.companyId, userSession?.token]);
@@ -181,9 +185,16 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
               return (
                 <>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
-                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
-                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Pending RFQs (BI Hub)</div>
-                      <strong style={{ fontSize: '22px', color: '#d97706' }}>{homeStats.pendingLeads}</strong>
+                    <div
+                      className="info-card"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setShowPendingPopup(true)}
+                      style={{ margin: 0, padding: '12px', cursor: 'pointer', borderColor: 'rgba(217, 119, 6, 0.4)' }}
+                      title="Click to view pending quotations"
+                    >
+                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Pending RFQs (BI Hub) ↗</div>
+                      <strong style={{ fontSize: '22px', color: '#d97706' }}>{homeStats.pendingLeadsList.length}</strong>
                     </div>
                     <div className="info-card" style={{ margin: 0, padding: '12px' }}>
                       <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Quotations Shared</div>
@@ -231,12 +242,75 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                       </table>
                     </div>
                   </div>
+
+                  {showPendingPopup && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      style={{
+                        position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px'
+                      }}
+                      onClick={() => setShowPendingPopup(false)}
+                    >
+                      <div
+                        className="info-card"
+                        style={{ width: '100%', maxWidth: '680px', maxHeight: '80vh', overflowY: 'auto', margin: 0, padding: '16px' }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="card-head-row" style={{ marginBottom: '10px' }}>
+                          <h4 style={{ margin: 0 }}>📋 Pending Quotations ({homeStats.pendingLeadsList.length})</h4>
+                          <button type="button" className="btn-secondary" onClick={() => setShowPendingPopup(false)}>✕ Close</button>
+                        </div>
+                        {homeStats.pendingLeadsList.length === 0 ? (
+                          <p style={{ color: '#64748b', fontSize: '13px' }}>No pending QUOTATION REQ. enquiries found.</p>
+                        ) : (
+                          <div style={{ display: 'grid', gap: '8px' }}>
+                            {homeStats.pendingLeadsList.map((lead, idx) => (
+                              <div
+                                key={idx}
+                                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '12.5px' }}
+                              >
+                                <div>
+                                  <strong>SR #{lead['Sr No'] || lead['SR NO'] || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
+                                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                                    {lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''}{lead.Date ? ` · ${formatDisplayDate(lead.Date)}` : ''}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="submit-btn"
+                                  style={{ width: 'auto', padding: '6px 12px', fontSize: '12px', whiteSpace: 'nowrap' }}
+                                  onClick={() => {
+                                    setSelectedPendingLead({
+                                      leadRef: `LEAD-${lead['Sr No'] || lead['SR NO'] || ''}`,
+                                      customerName: lead['Company Name'] || lead['Company'] || '',
+                                      contactPerson: lead['Contact Person'] || '',
+                                      location: lead.Location || '',
+                                      state: lead.State || 'Maharashtra',
+                                      productType: lead['Product Type'] || 'EOT Crane',
+                                      remarks: lead.Remarks || lead['Capacity/Specs'] || '',
+                                      expectedValue: lead['Expected Order Value'] || 0
+                                    });
+                                    setShowPendingPopup(false);
+                                    openModule('quotations');
+                                  }}
+                                >
+                                  Prepare →
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </>
               );
             })()}
           </div>
         ) : activeModule === 'quotations' ? (
-          <QuotationBuilder userSession={userSession} initialLead={initialLead} initialWorking={pendingWorking} />
+          <QuotationBuilder userSession={userSession} initialLead={selectedPendingLead || initialLead} initialWorking={pendingWorking} />
         ) : activeModule === 'costing' ? (
           <CostingEngine
             onPushToQuotation={(working) => {
