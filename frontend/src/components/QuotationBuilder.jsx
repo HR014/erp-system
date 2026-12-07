@@ -184,6 +184,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const [showTechPasteBox, setShowTechPasteBox] = useState(false);
   const [showCommPasteBox, setShowCommPasteBox] = useState(false);
   const [showScopePasteBox, setShowScopePasteBox] = useState(false);
+  const [workingModal, setWorkingModal] = useState(null);
   const [showDiagramInOffer, setShowDiagramInOffer] = useState(false);
   const [priceMode, setPriceMode] = useState('single'); // 'single' | 'multi'
   const [areaSections, setAreaSections] = useState([
@@ -1262,7 +1263,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     }
   }, [step, subTab]);
 
-  const handleGenerateStandardWorkingInCommercial = () => {
+  const computeModalWorkingPreview = (cfg) => {
     const cap = Number(calcCap) || 1;
     const span = Number(calcSpan) || 6;
     const hol = Number(calcHol) || 3;
@@ -1285,55 +1286,59 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
           bayLength: bay,
           qty,
           hoistMake: calcHoistMake || 'Malgudi',
-          withStructure: true,
-          includeIc: true,
-          includeTransport: true,
+          withStructure: cfg.withStructure,
+          includeIc: cfg.includeIc,
+          includeTransport: cfg.includeTransport,
           kbkMarkupMode: 'pct',
-          profitMarginPct: 35,
+          profitMarginPct: Number(cfg.kbkMarkupPct) || 0,
           kbkDiscountPct: 0,
           structureMarkupMode: 'pct',
-          structureMarginPct: 35,
-          structureDiscountPct: 0
+          structureMarginPct: Number(cfg.structureMarginPct) || 0,
+          structureDiscountPct: 0,
+          kbkPriceOverride: cfg.kbkPriceOverride,
+          supportRateOverride: cfg.supportRateOverride,
+          icOverride: cfg.icOverride,
+          transportOverride: cfg.transportOverride
         }],
         kbkRates
       );
-      setPriceMode('single');
-      setItems(
-        (kbkCalc.bays[0]?.rows || []).map((r) => ({
-          itemName: r.description,
-          description: [
-            r.span ? `Span: ${r.span}` : '',
-            r.liftHeight ? `HOL: ${r.liftHeight}` : '',
-            r.bayLength ? `Bay: ${r.bayLength}m` : ''
-          ].filter(Boolean).join(' | '),
-          quantity: r.qty || 1,
-          unit: r.uom || 'NOS',
-          unitPrice: r.unitPrice || 0
-        }))
-      );
-      setStatusMessage({
-        type: 'info',
-        text: `✅ Generated standard KBK & Support Structure commercial schedule (${cap}T, ${span}m Span, ${bay}m Bay).`
-      });
-    } else {
-      const res = syncProductSpecsAndItems({
-        type: productType,
-        cap,
-        span,
-        hol,
-        bay,
-        qty,
-        hoistMake: calcHoistMake || 'Malgudi',
-        calculatePrice: true
-      });
-      setPriceMode('single');
-      setStatusMessage({
-        type: 'info',
-        text: res
-          ? `✅ Generated standard ${productType} commercial schedule (${cap}T x ${span}m).`
-          : `✅ Updated ${productType} standard commercial schedule.`
-      });
+      const bayRes = kbkCalc.bays[0] || { rows: [], structureWorking: null, totalCostPerBay: 0 };
+      return { isKbk: true, rows: bayRes.rows, structureWorking: bayRes.structureWorking, total: bayRes.totalCostPerBay };
     }
+    const res = calculateEotCosting({
+      isDoubleGirder: productType.includes('DGEOT'),
+      capacity: cap,
+      span,
+      hol,
+      bayLength: bay,
+      qty,
+      hoistMake: calcHoistMake || 'Malgudi',
+      profitMarginPct: Number(cfg.eotMarginPct) || 25,
+      customSheet: rateSheets.EOT_SHARED
+    });
+    const rows = (res.lineItems || []).map((it) => ({
+      description: it.itemName,
+      qty: it.quantity,
+      uom: it.unit,
+      unitPrice: it.unitPrice
+    }));
+    const total = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
+    return { isKbk: false, rows, structureWorking: null, total };
+  };
+
+  const handleGenerateStandardWorkingInCommercial = () => {
+    setWorkingModal({
+      withStructure: true,
+      includeIc: true,
+      includeTransport: true,
+      kbkMarkupPct: 35,
+      structureMarginPct: 35,
+      eotMarginPct: calcProfitPct || 25,
+      kbkPriceOverride: '',
+      supportRateOverride: '',
+      icOverride: '',
+      transportOverride: ''
+    });
   };
 
   const handleLoadCostingWorkingIntoCommercial = (ref) => {
@@ -3498,6 +3503,148 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 </select>
               )}
             </div>
+            {workingModal && (() => {
+              const preview = computeModalWorkingPreview(workingModal);
+              return (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  style={{
+                    position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px'
+                  }}
+                  onClick={() => setWorkingModal(null)}
+                >
+                  <div
+                    className="info-card"
+                    style={{ width: '100%', maxWidth: '820px', maxHeight: '85vh', overflowY: 'auto', margin: 0, padding: '16px' }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="card-head-row" style={{ marginBottom: '10px' }}>
+                      <h4 style={{ margin: 0 }}>🧮 Standard Working Sheet ({productType} — {calcCap || 1}T × {calcSpan || 6}m)</h4>
+                      <button type="button" className="btn-secondary" onClick={() => setWorkingModal(null)}>✕ Close</button>
+                    </div>
+
+                    {preview.isKbk ? (
+                      <>
+                        <div className="calc-checks" style={{ marginBottom: '8px' }}>
+                          <label><input type="checkbox" checked={workingModal.withStructure} onChange={(e) => setWorkingModal((m) => ({ ...m, withStructure: e.target.checked }))} /> With Support Structure</label>
+                          <label><input type="checkbox" checked={workingModal.includeIc} onChange={(e) => setWorkingModal((m) => ({ ...m, includeIc: e.target.checked }))} /> Include I&amp;C</label>
+                          <label><input type="checkbox" checked={workingModal.includeTransport} onChange={(e) => setWorkingModal((m) => ({ ...m, includeTransport: e.target.checked }))} /> Include Transportation</label>
+                        </div>
+                        <div className="form-row-3" style={{ marginBottom: '10px' }}>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">KBK Markup (%)</label>
+                            <input type="number" className="input-field" value={workingModal.kbkMarkupPct} onChange={(e) => setWorkingModal((m) => ({ ...m, kbkMarkupPct: e.target.value }))} />
+                          </div>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Structure Markup (%)</label>
+                            <input type="number" className="input-field" value={workingModal.structureMarginPct} onChange={(e) => setWorkingModal((m) => ({ ...m, structureMarginPct: e.target.value }))} />
+                          </div>
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">KBK Rate Override (₹, optional)</label>
+                            <input type="number" className="input-field" placeholder="Auto" value={workingModal.kbkPriceOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, kbkPriceOverride: e.target.value }))} />
+                          </div>
+                          {workingModal.withStructure && (
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Structure Override (₹, optional)</label>
+                              <input type="number" className="input-field" placeholder="Auto" value={workingModal.supportRateOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, supportRateOverride: e.target.value }))} />
+                            </div>
+                          )}
+                          {workingModal.includeIc && (
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">I&amp;C Override (₹, optional)</label>
+                              <input type="number" className="input-field" placeholder="Auto" value={workingModal.icOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, icOverride: e.target.value }))} />
+                            </div>
+                          )}
+                          {workingModal.includeTransport && (
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Transport Override (₹, optional)</label>
+                              <input type="number" className="input-field" placeholder="Auto" value={workingModal.transportOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, transportOverride: e.target.value }))} />
+                            </div>
+                          )}
+                        </div>
+                        {workingModal.withStructure && preview.structureWorking && (
+                          <div style={{ fontSize: '12px', marginBottom: '10px', padding: '6px 10px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
+                            <strong>Structure Working:</strong> {preview.structureWorking.noOfColumns} Columns (raw {preview.structureWorking.rawColumns} floored) | Weight: {preview.structureWorking.totalWeightKg.toFixed(1)} kg | 1 SET: {formatINR(preview.structureWorking.structureTotal)}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="form-row-2" style={{ marginBottom: '10px' }}>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="form-label">Profit Margin (%)</label>
+                          <input type="number" className="input-field" value={workingModal.eotMarginPct} onChange={(e) => setWorkingModal((m) => ({ ...m, eotMarginPct: e.target.value }))} />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="table-scroll" style={{ marginBottom: '12px' }}>
+                      <table className="quotes-table">
+                        <thead>
+                          <tr>
+                            <th>Sr</th>
+                            <th>Description</th>
+                            <th>Qty</th>
+                            <th>UOM</th>
+                            <th style={{ textAlign: 'right' }}>Unit Price (₹)</th>
+                            <th style={{ textAlign: 'right' }}>Total (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {preview.rows.map((r, i) => (
+                            <tr key={i}>
+                              <td>{i + 1}</td>
+                              <td>{r.description}</td>
+                              <td>{r.qty}</td>
+                              <td>{r.uom || 'NOS'}</td>
+                              <td style={{ textAlign: 'right' }}>{formatINR(r.unitPrice)}</td>
+                              <td style={{ textAlign: 'right' }}><strong>{formatINR((r.qty || 0) * (r.unitPrice || 0))}</strong></td>
+                            </tr>
+                          ))}
+                          <tr style={{ fontWeight: 700, background: '#f1f5f9' }}>
+                            <td colSpan="5" style={{ textAlign: 'right' }}>Total Basic Cost</td>
+                            <td style={{ textAlign: 'right' }}>{formatINR(preview.total)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                      <button type="button" className="btn-secondary" onClick={() => setWorkingModal(null)}>Cancel</button>
+                      <button
+                        type="button"
+                        className="submit-btn"
+                        style={{ width: 'auto', padding: '8px 18px' }}
+                        onClick={() => {
+                          setPriceMode('single');
+                          setItems(
+                            preview.rows.map((r) => ({
+                              itemName: r.description,
+                              description: [
+                                r.span ? `Span: ${r.span}` : '',
+                                r.liftHeight ? `HOL: ${r.liftHeight}` : '',
+                                r.bayLength ? `Bay: ${r.bayLength}m` : ''
+                              ].filter(Boolean).join(' | '),
+                              quantity: r.qty || 1,
+                              unit: r.uom || 'NOS',
+                              unitPrice: r.unitPrice || 0
+                            }))
+                          );
+                          setWorkingModal(null);
+                          setStatusMessage({
+                            type: 'info',
+                            text: `✅ Applied ${preview.rows.length} working line item(s) (${formatINR(preview.total)}) to Commercial Schedule.`
+                          });
+                        }}
+                      >
+                        Apply to Commercial Schedule →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             {/* Excel Commercial Import + Paste */}
             <div className="image-drop-bar" style={{ marginTop: '10px', marginBottom: '12px' }}>
               <div className="image-drop-zone" style={{ flex: 1 }}>
