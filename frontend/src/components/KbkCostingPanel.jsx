@@ -204,20 +204,39 @@ export function KbkStandardRates({ rfq, savedInputs }) {
           </span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>
-          <span>KBK System Net ({markupMode === 'fixed' ? 'Fixed' : `${markup}%`} markup)</span>
-          <strong>{inr.format(engineBay ? (engineBay.rows[0]?.unitPrice || 0) * (engineBay.rows[0]?.qty || 1) : estimate.totals.lcsNet)}</strong>
-          {includeSteel && (
-            <>
-              <span>Support Structure Net ({steelMarkupMode === 'fixed' ? 'Fixed' : `${steelMarkup}%`} markup)</span>
-              <strong>{inr.format(engineBay?.structureWorking?.structureTotal ?? estimate.totals.steelNet)}</strong>
-            </>
-          )}
-          <span style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontWeight: 800, fontSize: '13px', color: '#0f172a' }}>
-            Total Working Cost (Excl. I&amp;C / Transport)
-          </span>
-          <strong style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontSize: '14px', color: '#15803d' }}>
-            {inr.format(engineBay ? engineBay.totalCostPerBay : estimate.totals.total)}
-          </strong>
+          {(() => {
+            const kbkNet = engineBay ? (engineBay.rows[0]?.unitPrice || 0) * (engineBay.rows[0]?.qty || 1) : estimate.totals.lcsNet;
+            const kbkBase = markupMode === 'fixed' ? Math.max(0, kbkNet - markup) : kbkNet / (1 + (markup || 0) / 100);
+            const kbkMarkupAmt = kbkNet - kbkBase;
+            const structNet = engineBay?.structureWorking?.structureTotal ?? estimate.totals.steelNet;
+            const structBase = engineBay?.structureWorking?.rows
+              ? engineBay.structureWorking.rows.reduce((s, r) => s + (r.amount || 0), 0)
+              : estimate.totals.steelSubtotal;
+            const structMarkupAmt = structNet - structBase;
+            return (
+              <>
+                <span>KBK Base Cost</span><strong>{inr.format(kbkBase)}</strong>
+                <span>+ KBK Markup ({markupMode === 'fixed' ? 'Fixed' : `${markup}%`})</span><span>{inr.format(kbkMarkupAmt)}</span>
+                <span>KBK Net Cost</span><strong>{inr.format(kbkNet)}</strong>
+                {includeSteel && (
+                  <>
+                    <span style={{ marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px' }}>Structure Base Cost</span>
+                    <strong style={{ marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px' }}>{inr.format(structBase)}</strong>
+                    <span>+ Structure Markup ({steelMarkupMode === 'fixed' ? 'Fixed' : `${steelMarkup}%`})</span>
+                    <span>{inr.format(structMarkupAmt)}</span>
+                    <span>Support Structure Net</span>
+                    <strong>{inr.format(structNet)}</strong>
+                  </>
+                )}
+                <span style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontWeight: 800, fontSize: '13px', color: '#0f172a' }}>
+                  Total Working Cost (Excl. I&amp;C / Transport)
+                </span>
+                <strong style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontSize: '14px', color: '#15803d' }}>
+                  {inr.format(engineBay ? engineBay.totalCostPerBay : estimate.totals.total)}
+                </strong>
+              </>
+            );
+          })()}
         </div>
       </div>
     )}
