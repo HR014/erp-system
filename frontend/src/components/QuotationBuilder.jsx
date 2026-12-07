@@ -2321,11 +2321,11 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const kbkOnly = previewTechnical.kbkCosting?.inputs?.scope === 'kbk';
   const kbkCapNum = Number(previewTechnical.rfqInputs?.cap ?? calcCap) || 0;
   const kbkCapLabel = kbkCapNum > 0 ? (kbkCapNum < 1 ? `${Math.round(kbkCapNum * 1000)} KG` : `${kbkCapNum}T`) : '';
-  const kbkSubject = `SUPPLY OF KBK SYSTEM${kbkOnly ? '' : ' AND SUPPORT STRUCTURE'}${kbkCapLabel ? ` OF ${kbkCapLabel} CAPACITY` : ''}`;
+  const kbkSubject = `OFFER FOR SUPPLY OF KBK SYSTEM${kbkOnly ? '' : ' AND SUPPORT STRUCTURE'}${kbkCapLabel ? ` OF ${kbkCapLabel} CAPACITY` : ''}`;
   const currentSubject = String(previewData.subject || '').trim();
   const defaultKbkSubject = !currentSubject || /^(?:Offer\s+for\s+)?supply\s+of\s+KBK(?:\s*\/\s*LCS)?\s*(?:Crane|System)/i.test(currentSubject);
   const printedSubject = isKbkOffer
-    ? (defaultKbkSubject ? kbkSubject : currentSubject.replace(/^Offer\s+(?:for\s+)?/i, '').toUpperCase())
+    ? (defaultKbkSubject ? kbkSubject : currentSubject.toUpperCase())
     : currentSubject;
 
   const renderQuotationFooter = () => (
