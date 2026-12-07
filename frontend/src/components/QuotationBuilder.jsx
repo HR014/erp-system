@@ -1630,24 +1630,31 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   };
 
   const openShareModal = () => {
-    const subjLine = `Offer for supply of ${previewData.productType}-- ${previewData.quoteNumber}`;
+    const subjLine = `${printedSubject || `Offer for supply of ${previewData.productType}`}-- ${previewData.quoteNumber}`;
     setMailTo(previewData.customerEmail || '');
-    setMailCc(useDefaultMalgudiRecipients ? 'ravikumar@malgudicranes.com, mallesh@malgudicranes.com' : '');
-    const bccList = useDefaultMalgudiRecipients ? [companyEmail] : [];
+    const ccList = useDefaultMalgudiRecipients ? ['ravikumar@malgudicranes.com', 'mallesh@malgudicranes.com'] : [];
     const owner = String(leadOwner || '').toUpperCase();
-    if (useDefaultMalgudiRecipients && /SALES[_\s-]*1/.test(owner)) bccList.push('sales1@malgudicranes.com');
-    if (useDefaultMalgudiRecipients && /SALES[_\s-]*2/.test(owner)) bccList.push('sales2@malgudicranes.com');
+    if (useDefaultMalgudiRecipients && /SALES[_\s-]*1/.test(owner)) ccList.push('sales1@malgudicranes.com');
+    if (useDefaultMalgudiRecipients && /SALES[_\s-]*2/.test(owner)) ccList.push('sales2@malgudicranes.com');
+    if (leadOwner && leadOwner.includes('@') && !ccList.includes(leadOwner.trim())) ccList.push(leadOwner.trim());
+    setMailCc(ccList.join(', '));
+    const bccList = useDefaultMalgudiRecipients ? [companyEmail] : [];
     setMailBcc(bccList.join(', '));
     setMailSubject(subjLine);
     setMailBody([
-      'Dear Sir,',
-      'Please find the attached quotation for your enquiry.',
-      'Please contact us if you have any questions.',
-      '',
-      'Best regards,',
-      'Sales Department',
-      companyName,
-      ...[companyContact, companyAddress, companyWebsite].filter(Boolean)
+      'Dear Sir/Ma’am ,',
+      'Greetings from Malgudi Cranes and Equipment’s…!!',
+      `Please find attached Offer ${printedSubject || previewData.productType}--${previewData.quoteNumber} as per your requirement .`,
+      'We hope above offer is in line with your requirement. If you have any query, please let us know.',
+      'Looking forward to your positive response and valuable inquiries.',
+      'Thank you!!',
+      'Best Regards,',
+      'SALES DEPARTMENT',
+      '📞 +918956947817',
+      '🌐 www.malgudicranes.com | sales@malgudicranes.com',
+      '📍Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune – 411026',
+      'MALGUDI CRANES AND EQUIPMENTS PVT LTD.',
+      '#Build to Lift, Design to Last| CRANE MANUFACTURER AND MATERIAL HANDLING SOLUTIONS'
     ].join('\n'));
     setShowShareModal(true);
   };
@@ -2321,11 +2328,11 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const kbkOnly = previewTechnical.kbkCosting?.inputs?.scope === 'kbk';
   const kbkCapNum = Number(previewTechnical.rfqInputs?.cap ?? calcCap) || 0;
   const kbkCapLabel = kbkCapNum > 0 ? (kbkCapNum < 1 ? `${Math.round(kbkCapNum * 1000)} KG` : `${kbkCapNum}T`) : '';
-  const kbkSubject = `OFFER FOR SUPPLY OF KBK SYSTEM${kbkOnly ? '' : ' AND SUPPORT STRUCTURE'}${kbkCapLabel ? ` OF ${kbkCapLabel} CAPACITY` : ''}`;
+  const kbkSubject = `Offer for supply of KBK System${kbkOnly ? '' : ' and Support Structure'}${kbkCapLabel ? ` of ${kbkCapLabel} Capacity` : ''}`;
   const currentSubject = String(previewData.subject || '').trim();
   const defaultKbkSubject = !currentSubject || /^(?:Offer\s+for\s+)?supply\s+of\s+KBK(?:\s*\/\s*LCS)?\s*(?:Crane|System)/i.test(currentSubject);
   const printedSubject = isKbkOffer
-    ? (defaultKbkSubject ? kbkSubject : currentSubject.toUpperCase())
+    ? (defaultKbkSubject ? kbkSubject : currentSubject)
     : currentSubject;
 
   const renderQuotationFooter = () => (
@@ -4462,7 +4469,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               </div>
 
               <div className="print-subject" style={{ background: '#eff6ff', borderLeft: '4px solid #1e3a8a', padding: '6px 10px', borderRadius: '4px' }}>
-                <strong>Sub:</strong> <strong style={{ color: '#1e3a8a', textTransform: 'uppercase' }}>{printedSubject}</strong>
+                <strong>Sub:</strong> <strong style={{ color: '#1e3a8a' }}>{printedSubject}</strong>
               </div>
 
               <p style={{ fontSize: '12px', marginBottom: '10px', lineHeight: 1.55 }}>
