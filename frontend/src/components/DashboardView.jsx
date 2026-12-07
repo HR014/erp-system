@@ -17,6 +17,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches);
 
   const modules = [
+    { id: 'home', label: 'Home & Insights', icon: '🏠' },
     { id: 'quotations', label: 'Quotation Generator', icon: '📄' },
     { id: 'costing', label: 'Costing / Working Engine', icon: '🧮' },
     { id: 'overview', label: 'Session & Architecture', icon: '📊' },
@@ -25,6 +26,46 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
       { id: 'company', label: 'Company Settings', icon: '⚙️' }
     ] : [])
   ];
+
+  const [homeStats, setHomeStats] = useState({ quotes: [], pendingLeads: 0, workingsCount: 0 });
+
+  useEffect(() => {
+    if (activeModule !== 'home') return;
+    let workingsCount = 0;
+    try {
+      const w = JSON.parse(localStorage.getItem('erp_costing_workings') || '[]');
+      workingsCount = Array.isArray(w) ? w.length : 0;
+    } catch {
+      workingsCount = 0;
+    }
+    const localQuotes = (() => {
+      try {
+        const q = JSON.parse(localStorage.getItem(`erp_quotes_${userSession?.companyId}`) || '[]');
+        return Array.isArray(q) ? q : [];
+      } catch {
+        return [];
+      }
+    })();
+
+    fetch(`/api/quotations?companyId=${encodeURIComponent(userSession?.companyId || '')}`, {
+      headers: { Authorization: `Bearer ${userSession?.token || ''}` }
+    })
+      .then((r) => (r.ok ? r.json() : localQuotes))
+      .then((quotes) => {
+        const list = Array.isArray(quotes) ? quotes : localQuotes;
+        setHomeStats((prev) => ({ ...prev, quotes: list, workingsCount }));
+      })
+      .catch(() => setHomeStats((prev) => ({ ...prev, quotes: localQuotes, workingsCount })));
+
+    fetch(new URL('/api/leads?year=all', hubUrl).href)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((leadsData) => {
+        const arr = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || []);
+        const pending = arr.filter((l) => /QUOTATION\s*REQ/i.test(String(l['Inquiry Status'] || ''))).length;
+        setHomeStats((prev) => ({ ...prev, pendingLeads: pending }));
+      })
+      .catch(() => {});
+  }, [activeModule, userSession?.companyId, userSession?.token]);
 
   function openModule(id) {
     setActiveModule(id);
@@ -112,7 +153,83 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
           </div>
         </header>
 
-        {activeModule === 'quotations' ? (
+        {activeModule === 'home' ? (
+          <div className="info-card" style={{ display: 'grid', gap: '14px' }}>
+            <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '10px' }}>
+              <h3 style={{ margin: 0 }}>🏠 ERP Home &amp; Quotation Insights</h3>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button type="button" className="submit-btn" style={{ width: 'auto', padding: '8px 16px' }} onClick={() => openModule('quotations')}>
+                  + Prepare Quotation
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => openModule('costing')}>
+                  🧮 Open Costing Engine
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const shared = homeStats.quotes.filter((q) => String(q.status || '').toUpperCase() === 'SHARED');
+              const drafts = homeStats.quotes.filter((q) => String(q.status || '').toUpperCase() !== 'SHARED');
+              const sharedValue = shared.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0);
+              const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
+              return (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Pending RFQs (BI Hub)</div>
+                      <strong style={{ fontSize: '22px', color: '#d97706' }}>{homeStats.pendingLeads}</strong>
+                    </div>
+                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Quotations Shared</div>
+                      <strong style={{ fontSize: '22px', color: '#16a34a' }}>{shared.length}</strong>
+                    </div>
+                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Shared Value (Incl. GST)</div>
+                      <strong style={{ fontSize: '18px', color: '#1d4ed8' }}>{fmt(sharedValue)}</strong>
+                    </div>
+                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Drafts / Saved Workings</div>
+                      <strong style={{ fontSize: '22px', color: '#0f172a' }}>{drafts.length} / {homeStats.workingsCount}</strong>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 style={{ margin: '6px 0 8px' }}>Recent Quotations ({homeStats.quotes.length})</h4>
+                    <div className="table-scroll">
+                      <table className="quotes-table">
+                        <thead>
+                          <tr>
+                            <th>Quote No</th>
+                            <th>Customer</th>
+                            <th>Product</th>
+                            <th style={{ textAlign: 'right' }}>Total (₹)</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {homeStats.quotes.slice(0, 12).map((q, idx) => (
+                            <tr key={q.id || idx}>
+                              <td><strong>{q.quoteNumber}</strong></td>
+                              <td>{q.customerName}</td>
+                              <td>{q.productType}</td>
+                              <td style={{ textAlign: 'right' }}>{fmt(q.grandTotal)}</td>
+                              <td>{q.status || 'DRAFT'}</td>
+                              <td>{q.quoteDate || '-'}</td>
+                            </tr>
+                          ))}
+                          {homeStats.quotes.length === 0 && (
+                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#64748b' }}>No quotations saved yet.</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        ) : activeModule === 'quotations' ? (
           <QuotationBuilder userSession={userSession} initialLead={initialLead} initialWorking={pendingWorking} />
         ) : activeModule === 'costing' ? (
           <CostingEngine

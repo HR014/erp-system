@@ -1227,12 +1227,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     return leads
       .map((lead, idx) => ({ lead, idx }))
       .filter(({ lead }) => {
-        const st = String(lead['Inquiry Status'] || '').toUpperCase();
-        const qNo = String(lead['Quotation No'] || '').trim();
-        if (/\b(?:WON|WIN|LOST|LOSS|CLOSED|PO RECEIVED|QUOTATION SHARED)\b/.test(st)) return false;
-        return !qNo || /REQ|PENDING|OPEN|NEW/i.test(st);
-      })
-      .slice(0, 25);
+        const st = String(lead['Inquiry Status'] || '').trim().toUpperCase();
+        return /QUOTATION\s*REQ/i.test(st);
+      });
   }, [leads]);
 
   const savedCostingWorkings = useMemo(() => {
