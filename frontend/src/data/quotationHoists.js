@@ -61,15 +61,20 @@ const loadmateSpecs = {
   50000: { falls: '20', hoistSpeed: '0.55 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '4.0 × 2 kW', chainDia: '11.2 mm' }
 };
 
-const getLoadmateDetails = (kg, isElectric) => {
+const getLoadmateDetails = (kg, mounting) => {
   const s = loadmateSpecs[kg];
   if (!s) return {};
+  const isElectric = mounting === electric;
+  const isGeared = /geared/i.test(mounting);
+  const isPush = /push-pull/i.test(mounting);
   return {
     'No. of Falls': s.falls,
     'Hoisting Speed': s.hoistSpeed,
     'Hoisting Motor': s.hoistMotor,
     'Load Chain Dia': s.chainDia,
     ...(isElectric ? { 'Cross Travel Speed': s.ctSpeed, 'Cross Travel Motor': s.ctMotor } : {}),
+    ...(isGeared ? { 'Cross Travel Speed': 'Manual (Geared Trolley — 3 m hand chain)' } : {}),
+    ...(isPush ? { 'Cross Travel Speed': 'Manual (Push-Pull Trolley)' } : {}),
     'Power Supply': '415 V, 50 Hz, 3 phase'
   };
 };
@@ -168,7 +173,7 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
             .map(([mounting, addOn]) => {
               const baseTotal = base + addOn;
               const rate = meters > 0 ? Math.round(baseTotal + Math.max(0, effLift - stdLift) * extraLift) : baseTotal;
-              return chain('Loadmate (EURO / SE)', model, stdLift, mounting, rate, getLoadmateDetails(kg, mounting === electric), {
+              return chain('Loadmate (EURO / SE)', model, stdLift, mounting, rate, getLoadmateDetails(kg, mounting), {
                 baseLift: stdLift,
                 baseRate: baseTotal,
                 perMtr: extraLift
@@ -177,8 +182,8 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
         }),
         ...(euroModels.some(([size]) => size === kg || (kg === 250 && size === 300)) || !loadmateSpecs[kg]
           ? []
-          : [hook, electric].map((mounting) =>
-              chain('Loadmate (EURO / SE)', `LM-${kg / 1000}T`, 6, mounting, null, getLoadmateDetails(kg, mounting === electric))))
+          : [hook, 'Geared trolley (3 m control chain)', electric].map((mounting) =>
+              chain('Loadmate (EURO / SE)', `LM-${kg / 1000}T`, 6, mounting, null, getLoadmateDetails(kg, mounting))))
       ];
 
   const wireRates = HOIST_CATALOG[make]?.[kg / 1000];
