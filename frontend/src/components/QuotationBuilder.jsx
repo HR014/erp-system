@@ -4545,21 +4545,15 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     <img src={requirement.image} alt="Technical annexure reference" />
                   </figure>
                 ))}
+                {!isHoistPrint && isKbkOffer && previewTechnical.includeKbkReferencePhoto === true && index === 0 && (
+                  <figure>
+                    <img src="/kbk-installation-reference.png" alt="Installed KBK crane system" />
+                    <figcaption>Reference installation</figcaption>
+                  </figure>
+                )}
               </div>
               {renderQuotationFooter()}
             </div>
-            {!isHoistPrint && isKbkOffer && previewTechnical.includeKbkReferencePhoto === true && index === 0 && (
-              <div className="print-kbk-reference-page print-page-bordered">
-                {renderCommercialLetterhead()}
-                <h4>KBK INSTALLATION REFERENCE</h4>
-                <figure className="print-product-image-box">
-                  <img className="print-product-image" src="/kbk-installation-reference.png"
-                    alt="Installed KBK crane system" />
-                  <figcaption>Reference installation</figcaption>
-                </figure>
-                {renderQuotationFooter()}
-              </div>
-            )}
             </React.Fragment>
             ))}
 
