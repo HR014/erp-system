@@ -1337,26 +1337,50 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
       const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
         .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
-      const picked = opts.find((o) => o.rate != null) || opts[0];
+      const mountingKey = cfg.hoistMounting || 'hook';
+      const matchMounting = (o) => {
+        const lbl = String(o.label || '').toLowerCase();
+        if (mountingKey === 'geared') return /manual|geared|push/i.test(lbl);
+        if (mountingKey === 'electric') return /electric|power|motor/i.test(lbl);
+        return /hook|eye/i.test(lbl);
+      };
+      const picked = opts.find((o) => matchMounting(o) && o.rate != null)
+        || opts.find((o) => o.rate != null)
+        || opts[0];
       const hoistSheet = isWire
         ? (rateSheets.WIRE_ROPE_HOIST || DEFAULT_RATE_SHEETS.WIRE_ROPE_HOIST)
         : (rateSheets.CHAIN_HOIST || DEFAULT_RATE_SHEETS.CHAIN_HOIST);
-      const baseUnitRate = picked?.rate ?? 0;
+      const baseLift = picked?.baseLift ?? 3;
+      const extraMeters = Math.max(0, hol - baseLift);
+      const defaultPerMtr = picked?.perMtr ?? 0;
+      const perMtr = cfg.perMtrOverride !== '' && cfg.perMtrOverride != null ? Number(cfg.perMtrOverride) : defaultPerMtr;
+      const catalogBase = picked?.baseRate ?? (picked?.rate ?? 0);
+      const autoHoistPrice = picked?.baseRate != null
+        ? Math.round(catalogBase + extraMeters * perMtr)
+        : (picked?.rate ?? 0);
       const marginPct = Number(cfg.eotMarginPct) || 0;
       const unitRate = cfg.kbkPriceOverride !== '' && Number(cfg.kbkPriceOverride) > 0
         ? Number(cfg.kbkPriceOverride)
-        : Math.round(baseUnitRate * (1 + marginPct / 100));
+        : Math.round(autoHoistPrice * (1 + marginPct / 100));
       const panelRate = hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
       const festoonRate = hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
       const rows = [
-        { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL)`, qty, uom: 'NOS', unitPrice: unitRate },
+        { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL${!isWire ? `, ${mountingKey === 'geared' ? 'Geared / Manual Trolley' : mountingKey === 'electric' ? 'Power Trolley' : 'Hook / Just Hoist'}` : ''})`, qty, uom: 'NOS', unitPrice: unitRate },
         ...(panelRate > 0 ? [{ description: 'Control Panel & Pendant', qty, uom: 'SET', unitPrice: panelRate }] : []),
         ...(bay > 0 && festoonRate > 0 ? [{ description: `C-Track Festooning (${bay}m)`, qty: bay, uom: 'MTR', unitPrice: festoonRate }] : []),
         ...(cfg.includeIc ? [{ description: 'Installation & Commissioning', qty, uom: 'SET', unitPrice: Number(cfg.icOverride) > 0 ? Number(cfg.icOverride) : 15000 }] : []),
         ...(cfg.includeTransport ? [{ description: 'Transportation Charges', qty: 1, uom: 'LOT', unitPrice: Number(cfg.transportOverride) > 0 ? Number(cfg.transportOverride) : 10000 }] : [])
       ];
       const total = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
-      return { isKbk: false, isHoist: true, rows, structureWorking: null, total, warning: '' };
+      return {
+        isKbk: false,
+        isHoist: true,
+        hoistMeta: { catalogBase, baseLift, extraMeters, perMtr, defaultPerMtr, autoHoistPrice, unitRate, model: picked?.title },
+        rows,
+        structureWorking: null,
+        total,
+        warning: ''
+      };
     }
     if (productType.includes('EOT')) {
       if (cap < 1) {
@@ -1402,6 +1426,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const handleGenerateStandardWorkingInCommercial = () => {
     setWorkingModal({
       travel: 'manual',
+      hoistMounting: 'hook',
+      perMtrOverride: '',
       withStructure: true,
       includeIc: true,
       includeTransport: true,
@@ -3734,11 +3760,38 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                         )}
                       </>
                     ) : (
-                      <div className="form-row-2" style={{ marginBottom: '10px' }}>
+                      <>
+                      <div className="form-row-3" style={{ marginBottom: '10px' }}>
+                        {preview.isHoist && (
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Mounting / Trolley</label>
+                            <select
+                              className="select-field"
+                              value={workingModal.hoistMounting || 'hook'}
+                              onChange={(e) => setWorkingModal((m) => ({ ...m, hoistMounting: e.target.value, perMtrOverride: '', kbkPriceOverride: '' }))}
+                            >
+                              <option value="hook">Just Hoist (Hook / Eye)</option>
+                              <option value="geared">Geared / Manual Trolley</option>
+                              <option value="electric">Motorized / Power Trolley</option>
+                            </select>
+                          </div>
+                        )}
                         <div className="form-group" style={{ marginBottom: 0 }}>
                           <label className="form-label">{preview.isHoist ? 'Hoist Markup (%)' : 'Profit Margin (%)'}</label>
                           <input type="number" className="input-field" value={workingModal.eotMarginPct} onChange={(e) => setWorkingModal((m) => ({ ...m, eotMarginPct: e.target.value }))} />
                         </div>
+                        {preview.isHoist && preview.hoistMeta?.defaultPerMtr > 0 && (
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Extra Lift Per Mtr (₹/m)</label>
+                            <input
+                              type="number"
+                              className="input-field"
+                              placeholder={String(preview.hoistMeta.defaultPerMtr)}
+                              value={workingModal.perMtrOverride ?? ''}
+                              onChange={(e) => setWorkingModal((m) => ({ ...m, perMtrOverride: e.target.value }))}
+                            />
+                          </div>
+                        )}
                         {preview.isHoist && (
                           <div className="form-group" style={{ marginBottom: 0 }}>
                             <label className="form-label">Hoist Unit Rate Override (₹, optional)</label>
@@ -3746,6 +3799,15 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                           </div>
                         )}
                       </div>
+                      {preview.isHoist && preview.hoistMeta && (
+                        <div style={{ fontSize: '12px', marginBottom: '10px', padding: '6px 10px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
+                          <strong>Auto-Fetched Hoist Working:</strong> Base ({preview.hoistMeta.baseLift}m): {formatINR(preview.hoistMeta.catalogBase)}
+                          {preview.hoistMeta.extraMeters > 0 && ` + Extra Lift (${preview.hoistMeta.extraMeters}m × ${formatINR(preview.hoistMeta.perMtr)}/m)`}
+                          {` = ${formatINR(preview.hoistMeta.autoHoistPrice)}`}
+                          {Number(workingModal.eotMarginPct) > 0 && ` + ${workingModal.eotMarginPct}% Markup = ${formatINR(preview.hoistMeta.unitRate)}`}
+                        </div>
+                      )}
+                      </>
                     )}
                     {preview.warning && (
                       <div className="alert-box alert-danger" style={{ marginBottom: '10px', fontSize: '12.5px' }}>

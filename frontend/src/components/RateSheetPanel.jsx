@@ -21,6 +21,8 @@ export default function RateSheetPanel({
     getModuleKeyForProduct(activeProductType)
   );
   const [inflationInput, setInflationInput] = useState(5);
+  const [hoistMounting, setHoistMounting] = useState('hook');
+  const [hoistMarkupPct, setHoistMarkupPct] = useState(0);
   const [saveNote, setSaveNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -130,8 +132,17 @@ export default function RateSheetPanel({
         const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
         const allOpts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
         const filtered = allOpts.filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
-        const picked = filtered.find((o) => o.rate != null) || filtered[0];
-        const unitRate = picked?.rate ?? 0;
+        const matchMounting = (o) => {
+          const lbl = String(o.label || '').toLowerCase();
+          if (hoistMounting === 'geared') return /manual|geared|push/i.test(lbl);
+          if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl);
+          return /hook|eye/i.test(lbl);
+        };
+        const picked = filtered.find((o) => matchMounting(o) && o.rate != null)
+          || filtered.find((o) => o.rate != null)
+          || filtered[0];
+        const baseUnitRate = picked?.rate ?? 0;
+        const unitRate = Math.round(baseUnitRate * (1 + (Number(hoistMarkupPct) || 0) / 100));
         const panelRate = currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
         const festoonRate = currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
         const festoonAmt = bay > 0 ? bay * festoonRate : 0;
@@ -143,9 +154,33 @@ export default function RateSheetPanel({
             <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px' }}>
               {isWire ? 'Wire Rope Hoist' : 'Chain Hoist'} Costing ({capText} | {hol}m HOL | {make})
             </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 85px', gap: '6px', marginBottom: '8px' }}>
+              <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => setHoistMounting(e.target.value)}>
+                <option value="hook">Just Hoist (Hook / Eye)</option>
+                <option value="geared">Geared / Manual Trolley</option>
+                <option value="electric">Motorized / Power Trolley</option>
+              </select>
+              <input
+                type="number"
+                className="input-field"
+                style={{ fontSize: '11.5px', padding: '5px 8px' }}
+                value={hoistMarkupPct}
+                onChange={(e) => setHoistMarkupPct(e.target.value)}
+                title="Markup %"
+                placeholder="Markup %"
+              />
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>
               <span>{picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`)} × {qty}</span>
               <strong>{fmt(unitRate * qty)}</strong>
+              {picked?.perMtr > 0 && (
+                <>
+                  <span style={{ fontSize: '11px', color: '#475569' }}>
+                    Base ({picked.baseLift}m): {fmt(picked.baseRate)} + Extra ({Math.max(0, hol - picked.baseLift)}m × {fmt(picked.perMtr)}/m)
+                  </span>
+                  <span style={{ fontSize: '11px', color: '#475569' }}>{fmt(baseUnitRate)}</span>
+                </>
+              )}
               <span>Control Panel &amp; Pendant × {qty}</span>
               <span>{fmt(panelRate * qty)}</span>
               {bay > 0 && (
