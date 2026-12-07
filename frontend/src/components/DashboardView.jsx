@@ -65,7 +65,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
       })
       .catch(() => setHomeStats((prev) => ({ ...prev, quotes: localQuotes, workingsCount })));
 
-    fetch(new URL('/api/leads?year=all', hubUrl).href, {
+    fetch(new URL('/api/leads', hubUrl).href, {
       headers: { 'x-hub-user': 'admin' }
     })
       .then((r) => (r.ok ? r.json() : []))
@@ -236,7 +236,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                       style={{ margin: 0, padding: '12px', cursor: 'pointer', borderColor: 'rgba(217, 119, 6, 0.4)' }}
                       title="Click to view pending quotations"
                     >
-                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Pending RFQs (BI Hub) ↗</div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Pending Quotations (BI Hub) ↗</div>
                       <strong style={{ fontSize: '22px', color: '#d97706' }}>{homeStats.pendingLeadsList.length}</strong>
                     </div>
                     <div className="info-card" style={{ margin: 0, padding: '12px' }}>
