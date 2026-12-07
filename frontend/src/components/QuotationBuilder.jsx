@@ -2192,13 +2192,44 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const selectedHoist = hoistOptions.find((option) => option.id === hoistSheetType) || hoistOptions[0];
   const canIncludeHoistPrice = priceMode === 'single' && selectedHoist?.rate != null && Number(calcQty) > 0;
 
+  const extractFromEmail = (email) => {
+    const raw = String(email || '').trim();
+    const match = raw.match(/^([^@\s]+)@([^@\s]+\.[^@\s]+)$/);
+    if (!match) return { company: '', contact: '' };
+    const local = match[1];
+    const domainParts = match[2].toLowerCase().split('.');
+    const personalDomains = new Set(['gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'rediffmail', 'proton', 'protonmail', 'live', 'aol', 'msn']);
+    const genericPrefixes = new Set(['sales', 'info', 'purchase', 'procurement', 'admin', 'support', 'enquiry', 'inquiry', 'contact', 'office', 'hr', 'accounts']);
+    const domainBase = domainParts[0] || '';
+    const company = personalDomains.has(domainBase)
+      ? ''
+      : domainBase.replace(/[-_]+/g, ' ').toUpperCase();
+    const cleanedLocal = local.replace(/\d+/g, '').toLowerCase();
+    const contact = genericPrefixes.has(cleanedLocal)
+      ? ''
+      : local
+          .replace(/\d+/g, '')
+          .split(/[._-]+/)
+          .filter(Boolean)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+          .join(' ');
+    return { company, contact };
+  };
+
+  const isHoistProduct = productType.includes('Wire Rope Hoist') || productType.includes('Chain Hoist');
+
   const addHoistTechnicalSheet = () => {
     if (!selectedHoist) return;
-    addTechnicalSheets({
-      title: selectedHoist.title,
-      kind: 'hoist',
-      specs: selectedHoist.specs
-    });
+    if (isHoistProduct) {
+      setSpecs(selectedHoist.specs);
+      setStatusMessage({ type: 'info', text: `✅ Updated Annexure-1 with ${selectedHoist.title}.` });
+    } else {
+      addTechnicalSheets({
+        title: selectedHoist.title,
+        kind: 'hoist',
+        specs: selectedHoist.specs
+      });
+    }
     if (includeHoistPrice && canIncludeHoistPrice) {
       const description = selectedHoist.specs
         .filter(({ key }) => ['Make', 'Model No.', 'Load Capacity (SWL)', 'Height of Clear Lift', 'Mounting'].includes(key))
@@ -2805,7 +2836,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   type="email"
                   className="input-field"
                   value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomerEmail(val);
+                    const extracted = extractFromEmail(val);
+                    if (extracted.company && !customerName.trim()) setCustomerName(extracted.company);
+                    if (extracted.contact && !contactPerson.trim()) setContactPerson(extracted.contact);
+                  }}
                   placeholder="e.g. purchase@company.com"
                 />
               </div>
@@ -3369,7 +3406,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
               <HoistExcelImport onImport={addTechnicalSheets} />
 
-              {additionalTechnicalSheets.map((sheet, index) => (
+              {!isHoistProduct && additionalTechnicalSheets.map((sheet, index) => (
                 <section className="info-card" key={sheet.editorId}>
                   <div className="card-head-row">
                     <h4>Technical Sheet {index + 2}</h4>
@@ -3441,7 +3478,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               )}
 
               <div className="wizard-nav-footer">
-                <button type="button" className="btn-secondary" onClick={addTechnicalSheet}>+ Add Technical Sheet</button>
+                {!isHoistProduct && (
+                  <button type="button" className="btn-secondary" onClick={addTechnicalSheet}>+ Add Technical Sheet</button>
+                )}
                 <button type="button" className="btn-secondary" disabled={isSaving} onClick={handleSaveQuotation}>
                   {isSaving ? 'Saving...' : '💾 Save Draft'}
                 </button>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { KbkStandardRates } from './KbkCostingPanel';
+import { getQuotationHoistOptions } from '../data/quotationHoists';
+import { parseHoistCapacityTonnes } from '../data/quotationRfq';
 import {
   RATE_SHEET_MODULES,
   DEFAULT_RATE_SHEETS,
@@ -119,6 +121,46 @@ export default function RateSheetPanel({
       </div>
 
       {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} /> : <>
+      {selectedModule === 'HOIST' && (() => {
+        const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || 1;
+        const hol = Number(rfqInputs?.hol) || 6;
+        const qty = Math.max(1, Number(rfqInputs?.qty) || 1);
+        const bay = Number(rfqInputs?.bay) || 0;
+        const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
+        const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
+        const picked = opts[0];
+        const unitRate = picked?.rate ?? (currentSheet.rows?.[0]?.rate || 0);
+        const panelRate = currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
+        const festoonRate = currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
+        const festoonAmt = bay > 0 ? bay * festoonRate : 0;
+        const totalEst = unitRate * qty + panelRate * qty + festoonAmt;
+        const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
+        return (
+          <div style={{ background: 'rgba(15, 23, 42, 0.04)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px', fontSize: '12px' }}>
+            <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px' }}>
+              Hoist Costing (As per Quotation — {cap}T | {hol}m HOL | {make})
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>
+              <span>{picked?.title || `Hoist ${cap}T`} × {qty}</span>
+              <strong>{fmt(unitRate * qty)}</strong>
+              <span>Control Panel &amp; Pendant × {qty}</span>
+              <span>{fmt(panelRate * qty)}</span>
+              {bay > 0 && (
+                <>
+                  <span>C-Track Festooning ({bay}m)</span>
+                  <span>{fmt(festoonAmt)}</span>
+                </>
+              )}
+              <span style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontWeight: 800, color: '#0f172a' }}>
+                Estimated Hoist Total
+              </span>
+              <strong style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontSize: '13.5px', color: '#15803d' }}>
+                {fmt(totalEst)}
+              </strong>
+            </div>
+          </div>
+        );
+      })()}
       {/* Inflation Adjustment Bar */}
       <div className="inflation-box">
         <div style={{ fontSize: '11px', fontWeight: 700, color: '#93c5fd', marginBottom: '6px' }}>
