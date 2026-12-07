@@ -73,7 +73,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const companyAddress = profile.address || (isMalgudi
     ? 'Plot No. 238, Sector No. 7, PCNTDA, Bhosari, Pune - 411026' : profile.city);
   const companyEmail = profile.email || (isMalgudi ? 'sales@malgudicranes.com' : '');
-  const companyPhone = profile.phone || (isMalgudi ? '+91 89569 47817' : '');
+  const companyPhone = isMalgudi ? '+91 89569 47817' : (profile.phone || '');
   const companyWebsite = profile.website || (isMalgudi ? 'www.malgudicranes.com' : '');
   const registration = profile.taxRegistration || (isMalgudi ? 'UDYAM-MH-26-0869153' : '');
   const companyContact = [companyPhone, companyEmail].filter(Boolean).join(' | ');
@@ -4510,7 +4510,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
             </div>
 
             {printTechnicalSheets.map((sheet, index) => (
-            <div key={index} className="print-tech-page print-page-bordered">
+            <React.Fragment key={index}>
+            <div className="print-tech-page print-page-bordered">
               <div className="print-letterhead print-letterhead-compact">
                 <div className="print-letterhead-brand">
                   {renderCompanyLetterhead()}
@@ -4547,6 +4548,19 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               </div>
               {renderQuotationFooter()}
             </div>
+            {!isHoistPrint && isKbkOffer && previewTechnical.includeKbkReferencePhoto === true && index === 0 && (
+              <div className="print-kbk-reference-page print-page-bordered">
+                {renderCommercialLetterhead()}
+                <h4>KBK INSTALLATION REFERENCE</h4>
+                <figure className="print-product-image-box">
+                  <img className="print-product-image" src="/kbk-installation-reference.png"
+                    alt="Installed KBK crane system" />
+                  <figcaption>Reference installation</figcaption>
+                </figure>
+                {renderQuotationFooter()}
+              </div>
+            )}
+            </React.Fragment>
             ))}
 
             {isHoistPrint && previewTechnical.primaryTechnicalImage && (
@@ -4573,19 +4587,6 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     alt={`${previewData.productType} reference`}
                   />
                   <figcaption>{previewData.productType} — Reference</figcaption>
-                </figure>
-                {renderQuotationFooter()}
-              </div>
-            )}
-
-            {!isHoistPrint && isKbkOffer && previewTechnical.includeKbkReferencePhoto === true && (
-              <div className="print-kbk-reference-page print-page-bordered">
-                {renderCommercialLetterhead()}
-                <h4>KBK INSTALLATION REFERENCE</h4>
-                <figure className="print-product-image-box">
-                  <img className="print-product-image" src="/kbk-installation-reference.png"
-                    alt="Installed KBK crane system" />
-                  <figcaption>Reference installation</figcaption>
                 </figure>
                 {renderQuotationFooter()}
               </div>
