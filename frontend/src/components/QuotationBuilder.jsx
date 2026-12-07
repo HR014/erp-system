@@ -4148,7 +4148,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               <div className="print-annexure-images" style={{
                 '--annexure-image-height': (sheet.requirements ?? [sheet]).some((entry) => entry.specs.length > 17) ? '57mm' : '93mm'
               }}>
-                {(sheet.requirements ?? [sheet]).map((requirement, imageIndex) => requirement.image && (
+                {!isHoistPrint && (sheet.requirements ?? [sheet]).map((requirement, imageIndex) => requirement.image && (
                   <figure key={imageIndex}>
                     {sheet.requirements && <figcaption>{imageIndex === 0 ? 'Requirement 1' : requirement.title || `Requirement ${imageIndex + 1}`}</figcaption>}
                     <img src={requirement.image} alt="Technical annexure reference" />
@@ -4158,6 +4158,35 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               {renderQuotationFooter()}
             </div>
             ))}
+
+            {isHoistPrint && previewTechnical.primaryTechnicalImage && (
+              <div className="print-kbk-reference-page print-page-bordered">
+                {renderCommercialLetterhead()}
+                <h4
+                  style={{
+                    marginTop: '6px',
+                    marginBottom: '8px',
+                    padding: '6px 10px',
+                    background: '#eff6ff',
+                    borderLeft: '4px solid #1e3a8a',
+                    color: '#1e3a8a',
+                    borderRadius: '4px',
+                    fontWeight: 800
+                  }}
+                >
+                  HOIST REFERENCE DRAWING / PHOTO
+                </h4>
+                <figure className="print-product-image-box">
+                  <img
+                    className="print-product-image"
+                    src={previewTechnical.primaryTechnicalImage}
+                    alt={`${previewData.productType} reference`}
+                  />
+                  <figcaption>{previewData.productType} — Reference</figcaption>
+                </figure>
+                {renderQuotationFooter()}
+              </div>
+            )}
 
             {!isHoistPrint && isKbkOffer && previewTechnical.includeKbkReferencePhoto === true && (
               <div className="print-kbk-reference-page print-page-bordered">
