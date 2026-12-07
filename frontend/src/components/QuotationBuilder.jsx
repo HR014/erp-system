@@ -2611,7 +2611,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 onChange={(event) => setCustomerAddress(event.target.value)}
                 placeholder="Street address, area and PIN code"
               />
-            </div>            )}
+            </div>
 
             <div className="form-row-2">
               <div className="form-group">
@@ -2633,7 +2633,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   placeholder="e.g. purchase@company.com"
                 />
               </div>
-            </div>            )}
+            </div>
 
             <div className="form-row-2">
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -3719,7 +3719,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 onPaste={(e) => handleScopePasteEvent(e, 'both')}
                 onBlur={() => setShowScopePasteBox(false)}
               />
-            )}            )}
+            )}
 
             <div className="form-row-2">
               <div className="form-group">
@@ -3839,7 +3839,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     onChange={(e) => setMailTo(e.target.value)}
                     placeholder="customer@company.com"
                   />
-                </div>            )}
+                </div>
 
             <div className="form-row-2">
                   <div className="form-group">
