@@ -2068,8 +2068,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const capNum = parseHoistCapacityTonnes(calcCap) || Number(calcCap) || 0;
     const spanNum = Number(calcSpan) || 0;
     const holNum = Number(calcHol) || 0;
+    const numFrom = (val) => {
+      const m = String(val || '').match(/(\d+(?:\.\d+)?)/);
+      return m ? Number(m[1]) : 0;
+    };
     return (savedQuotes || [])
-      .filter((q) => q && q.technicalSpecsJson && q.productType === productType)
+      .filter((q) => q && q.technicalSpecsJson && q.productType === productType && /SHARED|SENT|WON|APPROVED/i.test(String(q.status || '')))
       .map((q) => {
         let parsed = null;
         try {
@@ -2079,15 +2083,19 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         }
         const specRows = Array.isArray(parsed?.specs) ? parsed.specs : [];
         if (specRows.length === 0) return null;
-        const qCap = parseHoistCapacityTonnes(q.capacity) || Number(q.capacity) || 0;
-        const qSpan = Number(q.span) || 0;
-        const qHol = Number(q.hol) || 0;
+        const capVal = specRows.find((s) => /capacity|swl|type/i.test(s.key))?.value || q.capacity || '';
+        const spanVal = specRows.find((s) => /span/i.test(s.key))?.value || q.span || '';
+        const holVal = specRows.find((s) => /hol|lift/i.test(s.key))?.value || q.hol || '';
+        const spanParts = String(spanVal).split('|');
+        const qCap = parseHoistCapacityTonnes(capVal) || numFrom(capVal);
+        const qSpan = numFrom(spanParts[0]);
+        const qHol = spanParts[1] ? numFrom(spanParts[1]) : numFrom(holVal);
         let score = 40;
         if (capNum > 0 && qCap > 0 && Math.abs(capNum - qCap) < 0.01) score += 30;
         else if (capNum > 0 && qCap > 0 && Math.abs(capNum - qCap) <= 1) score += 15;
         if (spanNum > 0 && qSpan > 0 && Math.abs(spanNum - qSpan) <= 1) score += 15;
         if (holNum > 0 && qHol > 0 && Math.abs(holNum - qHol) <= 1) score += 15;
-        return { quote: q, parsed, specCount: specRows.length, score };
+        return { quote: q, parsed, specCount: specRows.length, qCap, qSpan, qHol, score };
       })
       .filter(Boolean)
       .sort((a, b) => b.score - a.score || (b.quote.id || 0) - (a.quote.id || 0))
@@ -3682,20 +3690,20 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               {pastTechReferences.length > 0 && (
                 <div className="ref-matches-box" style={{ marginBottom: '12px' }}>
                   <div className="ref-matches-title">
-                    📚 Past Filled Technical Sheets ({productType}) — Click to Load Reference
+                    📚 Past Shared Quotations — Similar Technical Sheets ({productType})
                   </div>
                   <div className="ref-matches-grid">
                     {pastTechReferences.map((entry, idx) => (
                       <div key={entry.quote.id || idx} className={`ref-match-card ${entry.score >= 85 ? 'exact' : ''}`}>
                         <div className="ref-match-top">
                           <span className={`match-badge ${entry.score >= 85 ? 'exact' : ''}`}>
-                            {entry.score >= 85 ? `🎯 ${entry.score}% Match` : `📄 ${entry.specCount} Specs`}
+                            {entry.score >= 85 ? `🎯 ${entry.score}% Match` : `✅ Shared`}
                           </span>
-                          <span className="ref-source">{entry.quote.quoteNumber || 'Saved'}</span>
+                          <span className="ref-source">{entry.quote.quoteNumber || 'Shared'}</span>
                         </div>
                         <div className="ref-customer">{entry.quote.customerName || 'Customer'}</div>
                         <div className="ref-meta">
-                          {[entry.quote.capacity ? `${entry.quote.capacity}T` : '', entry.quote.span ? `${entry.quote.span}m Span` : '', entry.quote.hol ? `${entry.quote.hol}m HOL` : ''].filter(Boolean).join(' | ') || productType}
+                          {[entry.qCap ? (entry.qCap < 1 ? `${Math.round(entry.qCap * 1000)} kg` : `${entry.qCap}T`) : '', entry.qSpan ? `${entry.qSpan}m Span` : '', entry.qHol ? `${entry.qHol}m HOL` : ''].filter(Boolean).join(' | ') || productType}
                         </div>
                         <div className="ref-bottom">
                           <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>{entry.specCount} rows</span>
