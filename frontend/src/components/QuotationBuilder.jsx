@@ -438,19 +438,22 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   };
 
   const handleApplyNonEotSheet = (moduleKey, sheet) => {
-    const cap = parseHoistCapacityTonnes(calcCap) || 1;
-    const hol = Number(calcHol) || 6;
+    const isWire = moduleKey === 'WIRE_ROPE_HOIST';
+    const isHoistMod = moduleKey === 'WIRE_ROPE_HOIST' || moduleKey === 'CHAIN_HOIST';
+    const cap = parseHoistCapacityTonnes(calcCap) || (isWire ? 1 : 0.25);
+    const hol = Number(calcHol) || (isWire ? 6 : 4);
     const qty = Math.max(1, Number(calcQty) || 1);
     const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
-    const pickedHoist = moduleKey === 'HOIST'
+    const pickedHoist = isHoistMod
       ? (() => {
-          const list = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth });
+          const list = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
+            .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
           return list.find((o) => o.rate != null) || list[0];
         })()
       : null;
     const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
     const newItems = sheet.rows.map((r) => {
-      if (moduleKey === 'HOIST' && r.id === 'hoist_unit') {
+      if (isHoistMod && r.id === 'hoistBase') {
         return {
           itemName: `Supply of ${pickedHoist?.title || productType} (${capText}, ${hol}m HOL)`,
           description: `Make: ${make === 'Carlstahl' ? 'Carl Stahl Craftsman' : 'Malgudi'}`,
@@ -462,7 +465,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       return {
         itemName: r.name,
         description: '',
-        quantity: moduleKey === 'HOIST' && /panel/i.test(r.name) ? qty : 1,
+        quantity: isHoistMod && /panel/i.test(r.name) ? qty : 1,
         unit: r.unit.replace('₹/', '').toUpperCase(),
         unitPrice: Number(r.rate) || 0
       };
@@ -1330,10 +1333,14 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       return { isKbk: true, rows: bayRes.rows, structureWorking: bayRes.structureWorking, total: bayRes.totalCostPerBay };
     }
     if (isHoistProduct) {
+      const isWire = productType.includes('Wire Rope Hoist');
       const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
-      const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth });
+      const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
+        .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
       const picked = opts.find((o) => o.rate != null) || opts[0];
-      const hoistSheet = rateSheets.HOIST || DEFAULT_RATE_SHEETS.HOIST;
+      const hoistSheet = isWire
+        ? (rateSheets.WIRE_ROPE_HOIST || DEFAULT_RATE_SHEETS.WIRE_ROPE_HOIST)
+        : (rateSheets.CHAIN_HOIST || DEFAULT_RATE_SHEETS.CHAIN_HOIST);
       const baseUnitRate = picked?.rate ?? 0;
       const marginPct = Number(cfg.eotMarginPct) || 0;
       const unitRate = cfg.kbkPriceOverride !== '' && Number(cfg.kbkPriceOverride) > 0

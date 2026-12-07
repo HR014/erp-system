@@ -121,27 +121,30 @@ export default function RateSheetPanel({
       </div>
 
       {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} /> : <>
-      {selectedModule === 'HOIST' && (() => {
-        const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || 1;
-        const hol = Number(rfqInputs?.hol) || 6;
+      {(selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && (() => {
+        const isWire = selectedModule === 'WIRE_ROPE_HOIST';
+        const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || (isWire ? 1 : 0.25);
+        const hol = Number(rfqInputs?.hol) || (isWire ? 6 : 4);
         const qty = Math.max(1, Number(rfqInputs?.qty) || 1);
         const bay = Number(rfqInputs?.bay) || 0;
         const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
-        const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
-        const picked = opts.find((o) => o.rate != null) || opts[0];
+        const allOpts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
+        const filtered = allOpts.filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
+        const picked = filtered.find((o) => o.rate != null) || filtered[0];
         const unitRate = picked?.rate ?? 0;
         const panelRate = currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
         const festoonRate = currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
         const festoonAmt = bay > 0 ? bay * festoonRate : 0;
         const totalEst = unitRate * qty + panelRate * qty + festoonAmt;
+        const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
         const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
         return (
           <div style={{ background: 'rgba(15, 23, 42, 0.04)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px', fontSize: '12px' }}>
             <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px' }}>
-              Hoist Costing (As per Quotation — {cap}T | {hol}m HOL | {make})
+              {isWire ? 'Wire Rope Hoist' : 'Chain Hoist'} Costing ({capText} | {hol}m HOL | {make})
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>
-              <span>{picked?.title || `Hoist ${cap}T`} × {qty}</span>
+              <span>{picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`)} × {qty}</span>
               <strong>{fmt(unitRate * qty)}</strong>
               <span>Control Panel &amp; Pendant × {qty}</span>
               <span>{fmt(panelRate * qty)}</span>
@@ -202,14 +205,16 @@ export default function RateSheetPanel({
             {currentSheet.rows.map((row) => {
               let displayName = row.name;
               let displayRate = row.rate;
-              if (selectedModule === 'HOIST' && row.id === 'hoist_unit') {
-                const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || 1;
-                const hol = Number(rfqInputs?.hol) || 6;
+              if ((selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && row.id === 'hoistBase') {
+                const isWire = selectedModule === 'WIRE_ROPE_HOIST';
+                const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || (isWire ? 1 : 0.25);
+                const hol = Number(rfqInputs?.hol) || (isWire ? 6 : 4);
                 const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
-                const pickedList = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
+                const pickedList = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth })
+                  .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
                 const picked = pickedList.find((o) => o.rate != null) || pickedList[0];
                 const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
-                displayName = `${picked?.title || 'Wire Rope / Chain Hoist Unit'} (${capText}, ${hol}m HOL)`;
+                displayName = `${picked?.title || (isWire ? 'Electric Wire Rope Hoist' : 'Electric Chain Hoist')} (${capText}, ${hol}m HOL)`;
                 displayRate = picked?.rate ?? 0;
               }
               return (
@@ -221,7 +226,7 @@ export default function RateSheetPanel({
                       type="number"
                       className="rate-cell-input"
                       value={displayRate}
-                      disabled={!isAdmin || (selectedModule === 'HOIST' && row.id === 'hoist_unit')}
+                      disabled={!isAdmin || ((selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && row.id === 'hoistBase')}
                       onChange={(e) => handleRowRateChange(row.id, e.target.value)}
                     />
                   </td>

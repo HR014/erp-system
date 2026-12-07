@@ -3,7 +3,8 @@ export const RATE_SHEET_MODULES = [
   { key: 'JIB_CRANE', label: 'Jib Crane', matchProducts: ['Jib Crane'] },
   { key: 'GANTRY_CRANE', label: 'Gantry / Goliath Crane', matchProducts: ['Gantry / Goliath Crane'] },
   { key: 'UNDERSLUNG', label: 'Underslung Crane', matchProducts: ['Underslung Crane'] },
-  { key: 'HOIST', label: 'Electric Hoist (Wire Rope / Chain)', matchProducts: ['Electric Wire Rope Hoist', 'Electric Chain Hoist'] },
+  { key: 'WIRE_ROPE_HOIST', label: 'Electric Wire Rope Hoist', matchProducts: ['Electric Wire Rope Hoist'] },
+  { key: 'CHAIN_HOIST', label: 'Electric Chain Hoist', matchProducts: ['Electric Chain Hoist'] },
   { key: 'KBK_LCS', label: 'KBK / LCS Crane', matchProducts: ['KBK / LCS Crane'] },
   { key: 'LCS_CRANE', label: 'Goods Lift', matchProducts: ['Goods Lift'] }
 ];
@@ -68,14 +69,24 @@ export const DEFAULT_RATE_SHEETS = {
       { id: 'ucIc', name: 'Installation & Load Test', unit: '₹/job', rate: 55000 }
     ]
   },
-  HOIST: {
-    title: 'Electric Hoist Raw Cost Sheet',
+  WIRE_ROPE_HOIST: {
+    title: 'Electric Wire Rope Hoist Raw Cost Sheet',
     inflationPct: 0,
     rows: [
-      { id: 'hoistBase', name: 'Wire Rope / Chain Hoist Unit (Base 2T)', unit: '₹/nos', rate: 215000 },
+      { id: 'hoistBase', name: 'Electric Wire Rope Hoist Unit (Per Quotation Capacity)', unit: '₹/nos', rate: 140000 },
       { id: 'trolleyDrive', name: 'Motorized Monorail Trolley', unit: '₹/nos', rate: 48000 },
       { id: 'cTrack', name: 'C-Track Festooning', unit: '₹/mtr', rate: 2200 },
       { id: 'hoistPanel', name: 'Control Panel & Pendant', unit: '₹/set', rate: 32000 }
+    ]
+  },
+  CHAIN_HOIST: {
+    title: 'Electric Chain Hoist Raw Cost Sheet',
+    inflationPct: 0,
+    rows: [
+      { id: 'hoistBase', name: 'Electric Chain Hoist Unit (Per Quotation Capacity)', unit: '₹/nos', rate: 66530 },
+      { id: 'trolleyDrive', name: 'Motorized / Geared Trolley Add-on', unit: '₹/nos', rate: 31800 },
+      { id: 'cTrack', name: 'C-Track Festooning', unit: '₹/mtr', rate: 2200 },
+      { id: 'hoistPanel', name: 'Control Panel & Pendant', unit: '₹/set', rate: 18000 }
     ]
   },
   KBK_LCS: {
