@@ -4525,6 +4525,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               <div className="print-sales-signoff">
                 <div>Thank you,</div>
                 <div>Yours truly,</div>
+                <div style={{ height: '18px' }} />
                 <div className="print-sales-company">{companyName}</div>
                 <div className="print-sales-dept">SALES DEPARTMENT</div>
                 {companyContact && <div>{companyContact}</div>}
@@ -4768,7 +4769,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
             </div>
             <div className="print-terms-page print-page-bordered">
               {renderCommercialLetterhead()}
-              <h4 className="print-stc-title">Annexure STC</h4>
+              <h4 className="print-stc-title" style={{ background: '#eff6ff', borderLeft: '4px solid #1e3a8a', padding: '5px 10px', color: '#1e3a8a', borderRadius: '4px' }}>Annexure STC — General Terms &amp; Conditions</h4>
               <div className="print-stc-customer">{previewData.customerName || 'Customer Name'}</div>
               <dl className="print-stc-details">
                 <div>

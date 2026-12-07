@@ -484,8 +484,9 @@ export const CRANE_TEMPLATES = {
 };
 
 export const DEFAULT_SUPPLIER_SCOPE =
-  'Submission of Drawing, QAP, Procurement of Material, Production Planning, Manufacturing of Crane.\n' +
-  'Transportation Included / Ex-Works Bhosari Pune as specified in Price Schedule.';
+  '1. Design, engineering, GA drawing & QAP submission for client approval.\n' +
+  '2. Procurement of certified materials, manufacturing, assembly, and shop-floor testing as per the Commercial Price Schedule.\n' +
+  '3. Supply, transportation, and Installation & Commissioning (as specified in the Commercial Price Schedule).';
 
 export const DEFAULT_CUSTOMER_SCOPE =
   '1. Forklifts, Hydra Cranes etc. required for material movement at site in your scope.\n' +
