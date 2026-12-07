@@ -3085,9 +3085,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 <input type="checkbox" checked={showDiagramInOffer} onChange={(event) => setShowDiagramInOffer(event.target.checked)} />
                 {' '}Include engineering schematic in quotation
               </label>
-              {productType === 'Jib Crane' && (            )}
-
-            <div className="form-row-2">
+              {productType === 'Jib Crane' && (
+                <div className="form-row-2">
                   <label className="form-group">
                     <span className="form-label">Jib Rotation Template</span>
                     <select className="select-field"
