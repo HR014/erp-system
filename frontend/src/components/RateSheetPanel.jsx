@@ -134,18 +134,19 @@ export default function RateSheetPanel({
         const filtered = allOpts.filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
         const matchMounting = (o) => {
           const lbl = String(o.label || '').toLowerCase();
+          if (hoistMounting === 'lcs') return /\blcs\b|eye|suspension/i.test(lbl);
           if (hoistMounting === 'geared') return /manual|geared|push/i.test(lbl);
           if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl);
-          return /hook|eye/i.test(lbl);
+          return /hook/i.test(lbl);
         };
         const picked = filtered.find((o) => matchMounting(o) && o.rate != null)
           || filtered.find((o) => o.rate != null)
           || filtered[0];
         const baseUnitRate = picked?.rate ?? 0;
         const unitRate = Math.round(baseUnitRate * (1 + (Number(hoistMarkupPct) || 0) / 100));
-        const panelRate = currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
-        const festoonRate = currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
-        const festoonAmt = bay > 0 ? bay * festoonRate : 0;
+        const panelRate = isWire ? (currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0) : 0;
+        const festoonRate = isWire ? (currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0) : 0;
+        const festoonAmt = isWire && bay > 0 ? bay * festoonRate : 0;
         const totalEst = unitRate * qty + panelRate * qty + festoonAmt;
         const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
         const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
@@ -156,7 +157,8 @@ export default function RateSheetPanel({
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 85px', gap: '6px', marginBottom: '8px' }}>
               <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => setHoistMounting(e.target.value)}>
-                <option value="hook">Just Hoist (Hook / Eye)</option>
+                <option value="hook">Just Hoist (Hook Mounted)</option>
+                {!isWire && <option value="lcs">LCS Suspension (Craftsman / KBK)</option>}
                 <option value="geared">Geared / Manual Trolley</option>
                 <option value="electric">Motorized / Power Trolley</option>
               </select>
@@ -181,9 +183,13 @@ export default function RateSheetPanel({
                   <span style={{ fontSize: '11px', color: '#475569' }}>{fmt(baseUnitRate)}</span>
                 </>
               )}
-              <span>Control Panel &amp; Pendant × {qty}</span>
-              <span>{fmt(panelRate * qty)}</span>
-              {bay > 0 && (
+              {isWire && panelRate > 0 && (
+                <>
+                  <span>Control Panel &amp; Pendant × {qty}</span>
+                  <span>{fmt(panelRate * qty)}</span>
+                </>
+              )}
+              {isWire && bay > 0 && (
                 <>
                   <span>C-Track Festooning ({bay}m)</span>
                   <span>{fmt(festoonAmt)}</span>
@@ -237,7 +243,9 @@ export default function RateSheetPanel({
             </tr>
           </thead>
           <tbody>
-            {currentSheet.rows.map((row) => {
+            {currentSheet.rows
+              .filter((row) => selectedModule !== 'CHAIN_HOIST' || (row.id !== 'cTrack' && row.id !== 'hoistPanel'))
+              .map((row) => {
               let displayName = row.name;
               let displayRate = row.rate;
               if ((selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && row.id === 'hoistBase') {

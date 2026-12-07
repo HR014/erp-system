@@ -83,10 +83,8 @@ export const DEFAULT_RATE_SHEETS = {
     title: 'Electric Chain Hoist Raw Cost Sheet',
     inflationPct: 0,
     rows: [
-      { id: 'hoistBase', name: 'Electric Chain Hoist Unit (Per Quotation Capacity)', unit: '₹/nos', rate: 66530 },
-      { id: 'trolleyDrive', name: 'Motorized / Geared Trolley Add-on', unit: '₹/nos', rate: 31800 },
-      { id: 'cTrack', name: 'C-Track Festooning', unit: '₹/mtr', rate: 2200 },
-      { id: 'hoistPanel', name: 'Control Panel & Pendant', unit: '₹/set', rate: 18000 }
+      { id: 'hoistBase', name: 'Electric Chain Hoist Unit (Per Quotation Capacity)', unit: '₹/nos', rate: 95151 },
+      { id: 'trolleyDrive', name: 'Manual / Motorized Trolley Add-on (if applicable)', unit: '₹/nos', rate: 0 }
     ]
   },
   KBK_LCS: {

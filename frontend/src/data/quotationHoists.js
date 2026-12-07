@@ -82,6 +82,7 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
     ? (ePrice
         ? [
             ['Hook mounted', ePrice.hook],
+            ['LCS Suspension', ePrice.eye],
             ['Manual / Geared trolley', ePrice.manual],
             ['Electric / Power trolley', ePrice.power4]
           ].map(([mounting, base]) => {

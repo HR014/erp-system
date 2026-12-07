@@ -1340,9 +1340,10 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const mountingKey = cfg.hoistMounting || 'hook';
       const matchMounting = (o) => {
         const lbl = String(o.label || '').toLowerCase();
+        if (mountingKey === 'lcs') return /\blcs\b|eye|suspension/i.test(lbl);
         if (mountingKey === 'geared') return /manual|geared|push/i.test(lbl);
         if (mountingKey === 'electric') return /electric|power|motor/i.test(lbl);
-        return /hook|eye/i.test(lbl);
+        return /hook/i.test(lbl);
       };
       const picked = opts.find((o) => matchMounting(o) && o.rate != null)
         || opts.find((o) => o.rate != null)
@@ -1362,12 +1363,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const unitRate = cfg.kbkPriceOverride !== '' && Number(cfg.kbkPriceOverride) > 0
         ? Number(cfg.kbkPriceOverride)
         : Math.round(autoHoistPrice * (1 + marginPct / 100));
-      const panelRate = hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
-      const festoonRate = hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
+      const panelRate = isWire ? (hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0) : 0;
+      const festoonRate = isWire ? (hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0) : 0;
+      const mountingLabel = mountingKey === 'lcs' ? 'LCS Suspension' : mountingKey === 'geared' ? 'Geared / Manual Trolley' : mountingKey === 'electric' ? 'Power Trolley' : 'Hook / Just Hoist';
       const rows = [
-        { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL${!isWire ? `, ${mountingKey === 'geared' ? 'Geared / Manual Trolley' : mountingKey === 'electric' ? 'Power Trolley' : 'Hook / Just Hoist'}` : ''})`, qty, uom: 'NOS', unitPrice: unitRate },
-        ...(panelRate > 0 ? [{ description: 'Control Panel & Pendant', qty, uom: 'SET', unitPrice: panelRate }] : []),
-        ...(bay > 0 && festoonRate > 0 ? [{ description: `C-Track Festooning (${bay}m)`, qty: bay, uom: 'MTR', unitPrice: festoonRate }] : []),
+        { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL${!isWire ? `, ${mountingLabel}` : ''})`, qty, uom: 'NOS', unitPrice: unitRate },
+        ...(isWire && panelRate > 0 ? [{ description: 'Control Panel & Pendant', qty, uom: 'SET', unitPrice: panelRate }] : []),
+        ...(isWire && bay > 0 && festoonRate > 0 ? [{ description: `C-Track Festooning (${bay}m)`, qty: bay, uom: 'MTR', unitPrice: festoonRate }] : []),
         ...(cfg.includeIc ? [{ description: 'Installation & Commissioning', qty, uom: 'SET', unitPrice: Number(cfg.icOverride) > 0 ? Number(cfg.icOverride) : 15000 }] : []),
         ...(cfg.includeTransport ? [{ description: 'Transportation Charges', qty: 1, uom: 'LOT', unitPrice: Number(cfg.transportOverride) > 0 ? Number(cfg.transportOverride) : 10000 }] : [])
       ];
@@ -3770,7 +3772,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                               value={workingModal.hoistMounting || 'hook'}
                               onChange={(e) => setWorkingModal((m) => ({ ...m, hoistMounting: e.target.value, perMtrOverride: '', kbkPriceOverride: '' }))}
                             >
-                              <option value="hook">Just Hoist (Hook / Eye)</option>
+                              <option value="hook">Just Hoist (Hook Mounted)</option>
+                              <option value="lcs">LCS Suspension (Craftsman / KBK)</option>
                               <option value="geared">Geared / Manual Trolley</option>
                               <option value="electric">Motorized / Power Trolley</option>
                             </select>
