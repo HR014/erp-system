@@ -443,7 +443,10 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const qty = Math.max(1, Number(calcQty) || 1);
     const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
     const pickedHoist = moduleKey === 'HOIST'
-      ? getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })[0]
+      ? (() => {
+          const list = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth });
+          return list.find((o) => o.rate != null) || list[0];
+        })()
       : null;
     const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
     const newItems = sheet.rows.map((r) => {
@@ -453,7 +456,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
           description: `Make: ${make === 'Carlstahl' ? 'Carl Stahl Craftsman' : 'Malgudi'}`,
           quantity: qty,
           unit: 'NOS',
-          unitPrice: pickedHoist?.rate ?? (Number(r.rate) || 0)
+          unitPrice: pickedHoist?.rate ?? 0
         };
       }
       return {
@@ -1329,9 +1332,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     if (isHoistProduct) {
       const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
       const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth });
-      const picked = opts[0];
+      const picked = opts.find((o) => o.rate != null) || opts[0];
       const hoistSheet = rateSheets.HOIST || DEFAULT_RATE_SHEETS.HOIST;
-      const baseUnitRate = picked?.rate ?? (hoistSheet?.rows?.[0]?.rate || 0);
+      const baseUnitRate = picked?.rate ?? 0;
       const marginPct = Number(cfg.eotMarginPct) || 0;
       const unitRate = cfg.kbkPriceOverride !== '' && Number(cfg.kbkPriceOverride) > 0
         ? Number(cfg.kbkPriceOverride)

@@ -128,8 +128,8 @@ export default function RateSheetPanel({
         const bay = Number(rfqInputs?.bay) || 0;
         const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
         const opts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
-        const picked = opts[0];
-        const unitRate = picked?.rate ?? (currentSheet.rows?.[0]?.rate || 0);
+        const picked = opts.find((o) => o.rate != null) || opts[0];
+        const unitRate = picked?.rate ?? 0;
         const panelRate = currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0;
         const festoonRate = currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0;
         const festoonAmt = bay > 0 ? bay * festoonRate : 0;
@@ -206,10 +206,11 @@ export default function RateSheetPanel({
                 const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || 1;
                 const hol = Number(rfqInputs?.hol) || 6;
                 const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
-                const picked = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth })[0];
+                const pickedList = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
+                const picked = pickedList.find((o) => o.rate != null) || pickedList[0];
                 const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
                 displayName = `${picked?.title || 'Wire Rope / Chain Hoist Unit'} (${capText}, ${hol}m HOL)`;
-                if (picked?.rate != null) displayRate = picked.rate;
+                displayRate = picked?.rate ?? 0;
               }
               return (
                 <tr key={row.id}>
