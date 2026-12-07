@@ -1823,9 +1823,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       margin: 10,
       filename,
       image: { type: 'jpeg', quality: 0.96 },
-      html2canvas: { scale: 2, useCORS: true },
+      html2canvas: { scale: 2, useCORS: true, windowWidth: 718 },
       pagebreak: {
-        mode: ['legacy'],
+        mode: ['css', 'legacy'],
         before: '.print-page-bordered + .print-page-bordered',
         avoid: '.print-table tr, .print-annexure-images figure, .print-terms-signoff'
       },
