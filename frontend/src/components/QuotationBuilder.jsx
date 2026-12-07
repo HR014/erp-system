@@ -1340,9 +1340,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const mountingKey = cfg.hoistMounting || 'hook';
       const matchMounting = (o) => {
         const lbl = String(o.label || '').toLowerCase();
-        if (mountingKey === 'lcs') return /\blcs\b|eye|suspension/i.test(lbl);
+        if (mountingKey === 'lcs4') return /\blcs\b.*4-way/i.test(lbl);
+        if (mountingKey === 'lcs6') return /\blcs\b.*6-way/i.test(lbl);
+        if (mountingKey === 'lcs') return (/\blcs\b|eye|suspension/i.test(lbl)) && !/4-way|6-way/i.test(lbl);
         if (mountingKey === 'geared') return /manual|geared|push/i.test(lbl);
-        if (mountingKey === 'electric') return /electric|power|motor/i.test(lbl);
+        if (mountingKey === 'electric6') return /(electric|power).*6-way/i.test(lbl);
+        if (mountingKey === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
         return /hook/i.test(lbl);
       };
       const picked = opts.find((o) => matchMounting(o) && o.rate != null)
@@ -1365,7 +1368,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         : Math.round(autoHoistPrice * (1 + marginPct / 100));
       const panelRate = isWire ? (hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0) : 0;
       const festoonRate = isWire ? (hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0) : 0;
-      const mountingLabel = mountingKey === 'lcs' ? 'LCS Suspension' : mountingKey === 'geared' ? 'Geared / Manual Trolley' : mountingKey === 'electric' ? 'Power Trolley' : 'Hook / Just Hoist';
+      const mountingLabel = mountingKey === 'lcs4' ? 'LCS Suspension (4-Way Pendant)'
+        : mountingKey === 'lcs6' ? 'LCS Suspension (6-Way Pendant)'
+        : mountingKey === 'lcs' ? 'LCS Suspension (2-Way Pendant)'
+        : mountingKey === 'geared' ? 'Geared / Manual Trolley'
+        : mountingKey === 'electric6' ? 'Power Trolley (6-Way Pendant)'
+        : mountingKey === 'electric' ? 'Power Trolley (4-Way Pendant)'
+        : 'Hook / Just Hoist';
       const rows = [
         { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL${!isWire ? `, ${mountingLabel}` : ''})`, qty, uom: 'NOS', unitPrice: unitRate },
         ...(isWire && panelRate > 0 ? [{ description: 'Control Panel & Pendant', qty, uom: 'SET', unitPrice: panelRate }] : []),
@@ -3454,8 +3463,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
               <TechnicalAnnexureImage src={primaryTechnicalImage} onChange={setPrimaryTechnicalImage} />
 
-              <div className="card-head-row">
-                <label className="form-group">
+              <div className="card-head-row" style={{ alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+                <label className="form-group" style={{ minWidth: '180px', flex: '1 1 180px' }}>
                   <span className="form-label">Hoist Make</span>
                   <select className="select-field" value={selectedHoistMake} onChange={(event) => {
                     setHoistSheetMake(event.target.value);
@@ -3467,10 +3476,10 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     <option value="Malgudi">Malgudi Make</option>
                   </select>
                 </label>
-                <label className="form-group">
+                <label className="form-group" style={{ minWidth: '160px', flex: '0 1 180px' }}>
                   <span className="form-label">Search hoist capacity</span>
                   <input className="input-field" value={hoistCapacitySearch}
-                    placeholder={calcCap > 0 ? `${calcCap} T from RFQ` : 'e.g. 1T or 1000 kg'}
+                    placeholder={calcCap > 0 ? (calcCap < 1 ? `${Math.round(calcCap * 1000)} kg from RFQ` : `${calcCap} T from RFQ`) : 'e.g. 1T or 1000 kg'}
                     aria-invalid={hasInvalidHoistCapacity}
                     onChange={(event) => {
                       setHoistCapacitySearch(event.target.value);
@@ -3478,8 +3487,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                       setIncludeHoistPrice(false);
                     }}/>
                 </label>
-                <label className="form-group">
-                  <span className="form-label">Hoist model{hoistCapacity > 0 ? ` for ${hoistCapacity} T` : ''}</span>
+                <label className="form-group" style={{ minWidth: '240px', flex: '2 1 260px' }}>
+                  <span className="form-label">Hoist model{hoistCapacity > 0 ? ` for ${hoistCapacity < 1 ? `${Math.round(hoistCapacity * 1000)} kg` : `${hoistCapacity} T`}` : ''}</span>
                   <select className="select-field" value={selectedHoist?.id || ''} disabled={!selectedHoist}
                     onChange={(event) => {
                       setHoistSheetType(event.target.value);
@@ -3493,14 +3502,14 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     ))}
                   </select>
                 </label>
-                <button type="button" className="btn-secondary" disabled={!selectedHoist} onClick={addHoistTechnicalSheet}>
+                <button type="button" className="btn-secondary" style={{ height: '38px', whiteSpace: 'nowrap' }} disabled={!selectedHoist} onClick={addHoistTechnicalSheet}>
                   + Add Hoist Technical Sheet
                 </button>
               </div>
               {canIncludeHoistPrice && (
-                <label className="form-label">
-                  <input type="checkbox" checked={includeHoistPrice} onChange={(event) => setIncludeHoistPrice(event.target.checked)} />
-                  {' '}Also add the hoist rate to the price schedule
+                <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', width: 'auto', cursor: 'pointer', margin: '6px 0' }}>
+                  <input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={includeHoistPrice} onChange={(event) => setIncludeHoistPrice(event.target.checked)} />
+                  <span>Also add the hoist rate to the price schedule</span>
                 </label>
               )}
 
@@ -3773,9 +3782,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                               onChange={(e) => setWorkingModal((m) => ({ ...m, hoistMounting: e.target.value, perMtrOverride: '', kbkPriceOverride: '' }))}
                             >
                               <option value="hook">Just Hoist (Hook Mounted)</option>
-                              <option value="lcs">LCS Suspension (Craftsman / KBK)</option>
+                              <option value="lcs">LCS Suspension (2-Way Pendant)</option>
+                              <option value="lcs4">LCS Suspension (4-Way Pendant)</option>
+                              <option value="lcs6">LCS Suspension (6-Way Pendant)</option>
                               <option value="geared">Geared / Manual Trolley</option>
-                              <option value="electric">Motorized / Power Trolley</option>
+                              <option value="electric">Motorized / Power Trolley (4-Way)</option>
+                              <option value="electric6">Motorized / Power Trolley (6-Way)</option>
                             </select>
                           </div>
                         )}

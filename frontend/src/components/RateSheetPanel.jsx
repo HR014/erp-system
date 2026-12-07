@@ -134,9 +134,12 @@ export default function RateSheetPanel({
         const filtered = allOpts.filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
         const matchMounting = (o) => {
           const lbl = String(o.label || '').toLowerCase();
-          if (hoistMounting === 'lcs') return /\blcs\b|eye|suspension/i.test(lbl);
+          if (hoistMounting === 'lcs4') return /\blcs\b.*4-way/i.test(lbl);
+          if (hoistMounting === 'lcs6') return /\blcs\b.*6-way/i.test(lbl);
+          if (hoistMounting === 'lcs') return (/\blcs\b|eye|suspension/i.test(lbl)) && !/4-way|6-way/i.test(lbl);
           if (hoistMounting === 'geared') return /manual|geared|push/i.test(lbl);
-          if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl);
+          if (hoistMounting === 'electric6') return /(electric|power).*6-way/i.test(lbl);
+          if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
           return /hook/i.test(lbl);
         };
         const picked = filtered.find((o) => matchMounting(o) && o.rate != null)
@@ -158,9 +161,12 @@ export default function RateSheetPanel({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 85px', gap: '6px', marginBottom: '8px' }}>
               <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => setHoistMounting(e.target.value)}>
                 <option value="hook">Just Hoist (Hook Mounted)</option>
-                {!isWire && <option value="lcs">LCS Suspension (Craftsman / KBK)</option>}
+                {!isWire && <option value="lcs">LCS Suspension (2-Way Pendant)</option>}
+                {!isWire && make === 'Carlstahl' && <option value="lcs4">LCS Suspension (4-Way Pendant)</option>}
+                {!isWire && make === 'Carlstahl' && <option value="lcs6">LCS Suspension (6-Way Pendant)</option>}
                 <option value="geared">Geared / Manual Trolley</option>
-                <option value="electric">Motorized / Power Trolley</option>
+                <option value="electric">Motorized / Power Trolley (4-Way)</option>
+                {!isWire && make === 'Carlstahl' && <option value="electric6">Motorized / Power Trolley (6-Way)</option>}
               </select>
               <input
                 type="number"
