@@ -5167,9 +5167,20 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
               if (priceMode === 'multi' && Array.isArray(areaSections) && areaSections.length > 0) {
                 const bayChunks = [];
-                for (let i = 0; i < areaSections.length; i += 3) {
-                  bayChunks.push(areaSections.slice(i, i + 3));
-                }
+                let curChunk = [];
+                let curWeight = 0;
+                const MAX_ROWS_PER_PAGE = 19;
+                areaSections.forEach((sec) => {
+                  const secWeight = (sec.rows?.length || 0) + 3;
+                  if (curChunk.length > 0 && (curChunk.length >= 3 || curWeight + secWeight > MAX_ROWS_PER_PAGE)) {
+                    bayChunks.push(curChunk);
+                    curChunk = [];
+                    curWeight = 0;
+                  }
+                  curChunk.push(sec);
+                  curWeight += secWeight;
+                });
+                if (curChunk.length > 0) bayChunks.push(curChunk);
                 return bayChunks.map((chunk, chunkIdx) => {
                   const isFirst = chunkIdx === 0;
                   const isLast = chunkIdx === bayChunks.length - 1;

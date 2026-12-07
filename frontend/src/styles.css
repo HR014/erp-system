@@ -1636,15 +1636,15 @@ body {
 
 .print-commercial-page .print-table th,
 .print-commercial-page .print-table td {
-  padding: 3.5px 6px;
-  font-size: 11px;
-  line-height: 1.28;
+  padding: var(--commercial-fit-padding, 3.5px) 6px;
+  font-size: var(--commercial-fit-font, 11px);
+  line-height: var(--commercial-fit-line, 1.28);
 }
 
 .print-commercial-page .print-pre {
   padding: 4px 6px;
-  font-size: 11px;
-  line-height: 1.38;
+  font-size: var(--commercial-fit-font, 11px);
+  line-height: var(--commercial-fit-line, 1.35);
 }
 
 .print-commercial-page .print-scope-sections h4 {
@@ -2084,11 +2084,13 @@ body {
   width: 190mm;
 }
 
-.quotation-measure .print-tech-page {
+.quotation-measure .print-tech-page,
+.quotation-measure .print-commercial-page {
   min-height: 0 !important;
 }
 
-.quotation-measure .print-tech-page > * {
+.quotation-measure .print-tech-page > *,
+.quotation-measure .print-commercial-page > * {
   flex-shrink: 0;
 }
 
