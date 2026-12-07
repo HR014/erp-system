@@ -4029,7 +4029,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                             </select>
                           </div>
                         )}
-                        {preview.isHoist && (
+                        {preview.isHoist && !productType.includes('Wire Rope Hoist') && (
                           <div className="form-group" style={{ marginBottom: 0 }}>
                             <label className="form-label">Mounting / Trolley</label>
                             <select
@@ -4067,7 +4067,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                             />
                           </div>
                         )}
-                        {preview.isHoist && (
+                        {preview.isHoist && !productType.includes('Wire Rope Hoist') && (
                           <div className="form-group" style={{ marginBottom: 0 }}>
                             <label className="form-label">Hoist Unit Rate Override (₹, optional)</label>
                             <input type="number" className="input-field" placeholder="Auto" value={workingModal.kbkPriceOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, kbkPriceOverride: e.target.value }))} />

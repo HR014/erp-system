@@ -224,20 +224,24 @@ export default function RateSheetPanel({
                 </select>
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 85px', gap: '6px', marginBottom: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: isWire ? '1fr 85px' : '1fr 85px', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
+              {!isWire ? (
               <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => setHoistMounting(e.target.value)}>
                 <option value="hook">Just Hoist (Hook Mounted)</option>
-                {!isWire && make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>}
-                {!isWire && make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>}
-                {!isWire && make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s6">LCS Single Hole (6-Way Pendant)</option>}
-                {!isWire && make === 'Carlstahl' && <option value="lcs_d2">LCS Double Hole (2-Way Pendant)</option>}
-                {!isWire && make === 'Carlstahl' && <option value="lcs_d4">LCS Double Hole (4-Way Pendant)</option>}
-                {!isWire && make === 'Carlstahl' && <option value="lcs_d6">LCS Double Hole (6-Way Pendant)</option>}
-                {!isWire && make === 'Malgudi' && malgudiBrand !== 'tej' && <option value="push">Push-Pull Trolley (Loadmate)</option>}
+                {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>}
+                {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>}
+                {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s6">LCS Single Hole (6-Way Pendant)</option>}
+                {make === 'Carlstahl' && <option value="lcs_d2">LCS Double Hole (2-Way Pendant)</option>}
+                {make === 'Carlstahl' && <option value="lcs_d4">LCS Double Hole (4-Way Pendant)</option>}
+                {make === 'Carlstahl' && <option value="lcs_d6">LCS Double Hole (6-Way Pendant)</option>}
+                {make === 'Malgudi' && malgudiBrand !== 'tej' && <option value="push">Push-Pull Trolley (Loadmate)</option>}
                 <option value="geared">Geared / Manual Trolley</option>
                 <option value="electric">{make === 'Carlstahl' ? 'Motorized / Power Trolley (4-Way)' : 'Motorized / Electric Trolley'}</option>
-                {!isWire && make === 'Carlstahl' && <option value="electric6">Motorized / Power Trolley (6-Way)</option>}
+                {make === 'Carlstahl' && <option value="electric6">Motorized / Power Trolley (6-Way)</option>}
               </select>
+              ) : (
+                <span style={{ fontSize: '11.5px', color: '#475569', fontWeight: 600 }}>In-built Motorized Trolley (Markup %)</span>
+              )}
               <input
                 type="number"
                 className="input-field"

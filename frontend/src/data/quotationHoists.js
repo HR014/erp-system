@@ -198,6 +198,9 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
       label: 'Electric Wire Rope Hoist',
       title: 'Electric Wire Rope Hoist',
       rate: wireRate,
+      baseLift: wireBucket,
+      baseRate: wireRate,
+      perMtr: 0,
       specs
     });
   }
@@ -214,6 +217,9 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
         label: `Unison / ${sgSpec.model} (Single Girder Wire Rope Hoist)`,
         title: `Unison Electric Wire Rope Hoist - ${sgSpec.model}`,
         rate: wireRate,
+        baseLift: wireBucket,
+        baseRate: wireRate,
+        perMtr: 0,
         specs: [
           { key: 'Make', value: 'Malgudi Make (Unison)' },
           { key: 'Hoist Type', value: 'Electric Wire Rope Hoist (Single Girder)' },
