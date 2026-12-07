@@ -199,21 +199,34 @@ export default function RateSheetPanel({
             </tr>
           </thead>
           <tbody>
-            {currentSheet.rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.name}</td>
-                <td style={{ color: '#9ca3af', fontSize: '11px' }}>{row.unit}</td>
-                <td style={{ textAlign: 'right' }}>
-                  <input
-                    type="number"
-                    className="rate-cell-input"
-                    value={row.rate}
-                    disabled={!isAdmin}
-                    onChange={(e) => handleRowRateChange(row.id, e.target.value)}
-                  />
-                </td>
-              </tr>
-            ))}
+            {currentSheet.rows.map((row) => {
+              let displayName = row.name;
+              let displayRate = row.rate;
+              if (selectedModule === 'HOIST' && row.id === 'hoist_unit') {
+                const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || 1;
+                const hol = Number(rfqInputs?.hol) || 6;
+                const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
+                const picked = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth })[0];
+                const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
+                displayName = `${picked?.title || 'Wire Rope / Chain Hoist Unit'} (${capText}, ${hol}m HOL)`;
+                if (picked?.rate != null) displayRate = picked.rate;
+              }
+              return (
+                <tr key={row.id}>
+                  <td>{displayName}</td>
+                  <td style={{ color: '#9ca3af', fontSize: '11px' }}>{row.unit}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input
+                      type="number"
+                      className="rate-cell-input"
+                      value={displayRate}
+                      disabled={!isAdmin || (selectedModule === 'HOIST' && row.id === 'hoist_unit')}
+                      onChange={(e) => handleRowRateChange(row.id, e.target.value)}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
