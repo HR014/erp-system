@@ -7,14 +7,14 @@ const craftsmanChain = craftsmanVariants(rows);
 
 // Carl Stahl Craftsman E-Series price list (Base = 3m lift, plus extra per-meter chain/cable).
 const carlstahlESeries = [
-  { kg: 250, model: 'ES 2X', perMtr: 3090, hook: 95151, eye: 92505, eye4: 106942.5, eye6: 116203.5, manual: 101104, power4: 144984, power6: 152260 },
-  { kg: 500, model: 'ES 3', perMtr: 3090, hook: 100443, eye: 97797, eye4: 112234.5, eye6: 121495.5, manual: 106396.5, power4: 150276, power6: 157552.5 },
-  { kg: 1000, model: 'ES 4', perMtr: 3090, hook: 161679, eye: 161679, eye4: 176389.5, eye6: 185829, manual: 177177, power4: 220888.5, power6: 228301.5 },
-  { kg: 1600, model: 'ES 5', perMtr: 3090, hook: 188643, eye: 188643, eye4: 203353.5, eye6: 212793, manual: 206955, power4: 247852.5, power6: 255265.5 },
-  { kg: 2000, model: 'ES 4', perMtr: 6090, hook: 180547, eye: 180547, eye4: 195268, eye6: 204707.5, manual: 196055.5, power4: 239756.5, power6: 247169.5 },
-  { kg: 2500, model: 'ES 5-I', perMtr: 6720, hook: 262122, eye: 262122, manual: 262122, power4: 321321, power6: 328744.5 },
-  { kg: 3200, model: 'ES 5', perMtr: 6720, hook: 210094, eye: 210094, manual: 210094, power4: 269303.5, power6: 276727 },
-  { kg: 5000, model: 'ES 6x', perMtr: 15833, hook: 321982, eye: 321982, manual: 321982, power4: 397004.5, power6: 404428 }
+  { kg: 250, model: 'ES 2X', perMtr: 3090, singleHole: true, doubleHole: true, hook: 95151, eye: 92505, eye4: 106942.5, eye6: 116203.5, manual: 101104, power4: 144984, power6: 152260 },
+  { kg: 500, model: 'ES 3', perMtr: 3090, singleHole: true, doubleHole: true, hook: 100443, eye: 97797, eye4: 112234.5, eye6: 121495.5, manual: 106396.5, power4: 150276, power6: 157552.5 },
+  { kg: 1000, model: 'ES 4', perMtr: 3090, singleHole: false, doubleHole: true, hook: 161679, eye: 161679, eye4: 176389.5, eye6: 185829, manual: 177177, power4: 220888.5, power6: 228301.5 },
+  { kg: 1600, model: 'ES 5', perMtr: 3090, singleHole: false, doubleHole: true, hook: 188643, eye: 188643, eye4: 203353.5, eye6: 212793, manual: 206955, power4: 247852.5, power6: 255265.5 },
+  { kg: 2000, model: 'ES 4', perMtr: 6090, singleHole: false, doubleHole: true, hook: 180547, eye: 180547, eye4: 195268, eye6: 204707.5, manual: 196055.5, power4: 239756.5, power6: 247169.5 },
+  { kg: 2500, model: 'ES 5-I', perMtr: 6720, singleHole: false, doubleHole: true, hook: 262122, eye: 262122, manual: 262122, power4: 321321, power6: 328744.5 },
+  { kg: 3200, model: 'ES 5', perMtr: 6720, singleHole: false, doubleHole: true, hook: 210094, eye: 210094, manual: 210094, power4: 269303.5, power6: 276727 },
+  { kg: 5000, model: 'ES 6x', perMtr: 15833, singleHole: false, doubleHole: true, hook: 321982, eye: 321982, manual: 321982, power4: 397004.5, power6: 404428 }
 ];
 
 // Hook-mounted 4 m TCH price list and separate trolley add-ons.
@@ -82,9 +82,16 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
     ? (ePrice
         ? [
             ['Hook mounted (2-Way Pendant)', ePrice.hook],
-            ['LCS Suspension (2-Way Pendant)', ePrice.eye],
-            ...(ePrice.eye4 != null ? [['LCS Suspension (4-Way Pendant)', ePrice.eye4]] : []),
-            ...(ePrice.eye6 != null ? [['LCS Suspension (6-Way Pendant)', ePrice.eye6]] : []),
+            ...(ePrice.singleHole ? [
+              ['LCS Single Hole (2-Way Pendant)', ePrice.eye],
+              ...(ePrice.eye4 != null ? [['LCS Single Hole (4-Way Pendant)', ePrice.eye4]] : []),
+              ...(ePrice.eye6 != null ? [['LCS Single Hole (6-Way Pendant)', ePrice.eye6]] : [])
+            ] : []),
+            ...(ePrice.doubleHole ? [
+              ['LCS Double Hole (2-Way Pendant)', ePrice.eye],
+              ...(ePrice.eye4 != null ? [['LCS Double Hole (4-Way Pendant)', ePrice.eye4]] : []),
+              ...(ePrice.eye6 != null ? [['LCS Double Hole (6-Way Pendant)', ePrice.eye6]] : [])
+            ] : []),
             ['Manual / Geared trolley (2-Way Pendant)', ePrice.manual],
             ['Electric / Power trolley (4-Way Pendant)', ePrice.power4],
             ...(ePrice.power6 != null ? [['Electric / Power trolley (6-Way Pendant)', ePrice.power6]] : [])

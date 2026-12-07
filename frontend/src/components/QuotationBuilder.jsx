@@ -1340,9 +1340,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const mountingKey = cfg.hoistMounting || 'hook';
       const matchMounting = (o) => {
         const lbl = String(o.label || '').toLowerCase();
-        if (mountingKey === 'lcs4') return /\blcs\b.*4-way/i.test(lbl);
-        if (mountingKey === 'lcs6') return /\blcs\b.*6-way/i.test(lbl);
-        if (mountingKey === 'lcs') return (/\blcs\b|eye|suspension/i.test(lbl)) && !/4-way|6-way/i.test(lbl);
+        if (mountingKey === 'lcs_s2') return /single hole.*2-way/i.test(lbl);
+        if (mountingKey === 'lcs_s4') return /single hole.*4-way/i.test(lbl);
+        if (mountingKey === 'lcs_s6') return /single hole.*6-way/i.test(lbl);
+        if (mountingKey === 'lcs_d2' || mountingKey === 'lcs') return (/double hole.*2-way|\blcs\b|eye|suspension/i.test(lbl)) && !/single hole|4-way|6-way/i.test(lbl);
+        if (mountingKey === 'lcs_d4' || mountingKey === 'lcs4') return /double hole.*4-way|\blcs\b.*4-way/i.test(lbl);
+        if (mountingKey === 'lcs_d6' || mountingKey === 'lcs6') return /double hole.*6-way|\blcs\b.*6-way/i.test(lbl);
         if (mountingKey === 'geared') return /manual|geared|push/i.test(lbl);
         if (mountingKey === 'electric6') return /(electric|power).*6-way/i.test(lbl);
         if (mountingKey === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
@@ -1368,9 +1371,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         : Math.round(autoHoistPrice * (1 + marginPct / 100));
       const panelRate = isWire ? (hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0) : 0;
       const festoonRate = isWire ? (hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0) : 0;
-      const mountingLabel = mountingKey === 'lcs4' ? 'LCS Suspension (4-Way Pendant)'
-        : mountingKey === 'lcs6' ? 'LCS Suspension (6-Way Pendant)'
-        : mountingKey === 'lcs' ? 'LCS Suspension (2-Way Pendant)'
+      const mountingLabel = mountingKey === 'lcs_s2' ? 'LCS Single Hole (2-Way Pendant)'
+        : mountingKey === 'lcs_s4' ? 'LCS Single Hole (4-Way Pendant)'
+        : mountingKey === 'lcs_s6' ? 'LCS Single Hole (6-Way Pendant)'
+        : (mountingKey === 'lcs_d2' || mountingKey === 'lcs') ? 'LCS Double Hole (2-Way Pendant)'
+        : (mountingKey === 'lcs_d4' || mountingKey === 'lcs4') ? 'LCS Double Hole (4-Way Pendant)'
+        : (mountingKey === 'lcs_d6' || mountingKey === 'lcs6') ? 'LCS Double Hole (6-Way Pendant)'
         : mountingKey === 'geared' ? 'Geared / Manual Trolley'
         : mountingKey === 'electric6' ? 'Power Trolley (6-Way Pendant)'
         : mountingKey === 'electric' ? 'Power Trolley (4-Way Pendant)'
@@ -3782,9 +3788,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                               onChange={(e) => setWorkingModal((m) => ({ ...m, hoistMounting: e.target.value, perMtrOverride: '', kbkPriceOverride: '' }))}
                             >
                               <option value="hook">Just Hoist (Hook Mounted)</option>
-                              <option value="lcs">LCS Suspension (2-Way Pendant)</option>
-                              <option value="lcs4">LCS Suspension (4-Way Pendant)</option>
-                              <option value="lcs6">LCS Suspension (6-Way Pendant)</option>
+                              <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>
+                              <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>
+                              <option value="lcs_s6">LCS Single Hole (6-Way Pendant)</option>
+                              <option value="lcs_d2">LCS Double Hole (2-Way Pendant)</option>
+                              <option value="lcs_d4">LCS Double Hole (4-Way Pendant)</option>
+                              <option value="lcs_d6">LCS Double Hole (6-Way Pendant)</option>
                               <option value="geared">Geared / Manual Trolley</option>
                               <option value="electric">Motorized / Power Trolley (4-Way)</option>
                               <option value="electric6">Motorized / Power Trolley (6-Way)</option>
