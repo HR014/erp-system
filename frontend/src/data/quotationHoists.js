@@ -191,11 +191,12 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
     const specs = buildHoistSpecs({ capacity: kg / 1000, hol: meters, hoistMake: make, flangeWidth })
       .map((row) => row.key === 'Make' ? { ...row, value: makeLabel }
         : row.key === 'Height of Clear Lift' && !meters ? { ...row, value: 'N/A' } : row);
+    const wireBucket = meters > 0 ? (meters <= 6 ? 6 : meters <= 9 ? 9 : 12) : 6;
     options.push({
       id: 'wire-rope',
       label: 'Electric Wire Rope Hoist',
       title: 'Electric Wire Rope Hoist',
-      rate: wireRates[meters] ?? null,
+      rate: wireRates[meters] ?? wireRates[wireBucket] ?? null,
       specs
     });
   }

@@ -2481,12 +2481,17 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const selectedHoistMake = hoistSheetMake || (['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : '');
   const hoistCapacity = parseHoistCapacityTonnes(hoistCapacitySearch.trim() || calcCap);
   const hasInvalidHoistCapacity = Boolean(hoistCapacitySearch.trim()) && !(hoistCapacity > 0);
-  const hoistOptions = getQuotationHoistOptions({
+  const allHoistOptions = getQuotationHoistOptions({
     make: selectedHoistMake,
     capacity: hoistCapacity,
     lift: calcHol,
     flangeWidth: calcFlangeWidth
   });
+  const hoistOptions = productType === 'Electric Wire Rope Hoist'
+    ? allHoistOptions.filter((option) => option.id === 'wire-rope')
+    : productType === 'Electric Chain Hoist'
+      ? allHoistOptions.filter((option) => option.id !== 'wire-rope')
+      : allHoistOptions;
   const selectedHoist = hoistOptions.find((option) => option.id === hoistSheetType) || hoistOptions[0];
   const canIncludeHoistPrice = priceMode === 'single' && selectedHoist?.rate != null && Number(calcQty) > 0;
 
