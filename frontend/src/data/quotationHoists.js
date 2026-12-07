@@ -39,6 +39,41 @@ const euroModels = [
   [5000, 'EURO 0502', 115500, 15000, 16100, 50100, 2000]
 ];
 
+// Loadmate (EURO / SE) technical specifications by capacity in kg.
+const loadmateSpecs = {
+  125: { falls: '1', hoistSpeed: '9 m/min', ctSpeed: '10 m/min', hoistMotor: '0.37 kW', ctMotor: '0.4 kW', chainDia: '4.0 mm' },
+  250: { falls: '1', hoistSpeed: '7.8 m/min', ctSpeed: '10 m/min', hoistMotor: '0.75 kW', ctMotor: '0.4 kW', chainDia: '6.3 mm' },
+  300: { falls: '1', hoistSpeed: '7.8 m/min', ctSpeed: '10 m/min', hoistMotor: '0.75 kW', ctMotor: '0.4 kW', chainDia: '6.3 mm' },
+  500: { falls: '1', hoistSpeed: '6.8 m/min', ctSpeed: '10 m/min', hoistMotor: '1.1 kW', ctMotor: '0.4 kW', chainDia: '7.1 mm' },
+  1000: { falls: '1', hoistSpeed: '7.2 m/min', ctSpeed: '10 m/min', hoistMotor: '1.5 kW', ctMotor: '0.4 kW', chainDia: '8 mm' },
+  2000: { falls: '2', hoistSpeed: '3.6 m/min', ctSpeed: '10 m/min', hoistMotor: '1.5 kW', ctMotor: '0.4 kW', chainDia: '8 mm' },
+  3000: { falls: '1', hoistSpeed: '5.4 m/min', ctSpeed: '10 m/min', hoistMotor: '3 kW', ctMotor: '0.4 kW', chainDia: '11.2 mm' },
+  5000: { falls: '2', hoistSpeed: '2.7 m/min', ctSpeed: '10 m/min', hoistMotor: '3 kW', ctMotor: '0.75 kW', chainDia: '11.2 mm' },
+  7500: { falls: '3', hoistSpeed: '1.9 m/min', ctSpeed: '10 m/min', hoistMotor: '3 kW', ctMotor: '1.0 kW', chainDia: '11.2 mm' },
+  10000: { falls: '4', hoistSpeed: '2.7 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '1.5 kW', chainDia: '11.2 mm' },
+  15000: { falls: '6', hoistSpeed: '1.9 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '1 × 2 kW', chainDia: '11.2 mm' },
+  20000: { falls: '8', hoistSpeed: '1.4 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '1.5 × 2 kW', chainDia: '11.2 mm' },
+  25000: { falls: '10', hoistSpeed: '1.1 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '1.5 × 2 kW', chainDia: '11.2 mm' },
+  30000: { falls: '12', hoistSpeed: '0.9 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '2 × 2 kW', chainDia: '11.2 mm' },
+  35000: { falls: '14', hoistSpeed: '0.8 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '2.5 × 2 kW', chainDia: '11.2 mm' },
+  40000: { falls: '16', hoistSpeed: '0.7 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '3.0 × 2 kW', chainDia: '11.2 mm' },
+  45000: { falls: '18', hoistSpeed: '0.63 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '3.0 × 2 kW', chainDia: '11.2 mm' },
+  50000: { falls: '20', hoistSpeed: '0.55 m/min', ctSpeed: '10 m/min', hoistMotor: '3 × 2 kW', ctMotor: '4.0 × 2 kW', chainDia: '11.2 mm' }
+};
+
+const getLoadmateDetails = (kg, isElectric) => {
+  const s = loadmateSpecs[kg];
+  if (!s) return {};
+  return {
+    'No. of Falls': s.falls,
+    'Hoisting Speed': s.hoistSpeed,
+    'Hoisting Motor': s.hoistMotor,
+    'Load Chain Dia': s.chainDia,
+    ...(isElectric ? { 'Cross Travel Speed': s.ctSpeed, 'Cross Travel Motor': s.ctMotor } : {}),
+    'Power Supply': '415 V, 50 Hz, 3 phase'
+  };
+};
+
 const hook = 'Hook mounted';
 const electric = 'Electric trolley';
 
@@ -133,13 +168,17 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
             .map(([mounting, addOn]) => {
               const baseTotal = base + addOn;
               const rate = meters > 0 ? Math.round(baseTotal + Math.max(0, effLift - stdLift) * extraLift) : baseTotal;
-              return chain('Loadmate (EURO / SE)', model, stdLift, mounting, rate, {}, {
+              return chain('Loadmate (EURO / SE)', model, stdLift, mounting, rate, getLoadmateDetails(kg, mounting === electric), {
                 baseLift: stdLift,
                 baseRate: baseTotal,
                 perMtr: extraLift
               });
             });
-        })
+        }),
+        ...(euroModels.some(([size]) => size === kg || (kg === 250 && size === 300)) || !loadmateSpecs[kg]
+          ? []
+          : [hook, electric].map((mounting) =>
+              chain('Loadmate (EURO / SE)', `LM-${kg / 1000}T`, 6, mounting, null, getLoadmateDetails(kg, mounting === electric))))
       ];
 
   const wireRates = HOIST_CATALOG[make]?.[kg / 1000];
