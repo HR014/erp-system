@@ -485,7 +485,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const pickedHoist = isHoistMod
       ? (() => {
           const list = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
-            .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
+            .filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
           return list.find((o) => o.rate != null) || list[0];
         })()
       : null;
@@ -1496,7 +1496,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const isWire = productType.includes('Wire Rope Hoist');
       const make = ['Carlstahl', 'Malgudi'].includes(calcHoistMake) ? calcHoistMake : 'Malgudi';
       const byType = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: calcFlangeWidth })
-        .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
+        .filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
       const brandKey = cfg.malgudiBrand || 'all';
       const opts = (!isWire && make === 'Malgudi' && brandKey !== 'all')
         ? byType.filter((o) => (brandKey === 'tej' ? /^TEJ/i.test(o.id) : /^Loadmate/i.test(o.id)))
@@ -2488,9 +2488,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     flangeWidth: calcFlangeWidth
   });
   const hoistOptions = productType === 'Electric Wire Rope Hoist'
-    ? allHoistOptions.filter((option) => option.id === 'wire-rope')
+    ? allHoistOptions.filter((option) => option.id.startsWith('wire-rope'))
     : productType === 'Electric Chain Hoist'
-      ? allHoistOptions.filter((option) => option.id !== 'wire-rope')
+      ? allHoistOptions.filter((option) => !option.id.startsWith('wire-rope'))
       : allHoistOptions;
   const selectedHoist = hoistOptions.find((option) => option.id === hoistSheetType) || hoistOptions[0];
   const canIncludeHoistPrice = priceMode === 'single' && selectedHoist?.rate != null && Number(calcQty) > 0;

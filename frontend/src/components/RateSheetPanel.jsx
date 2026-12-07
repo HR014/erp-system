@@ -181,7 +181,7 @@ export default function RateSheetPanel({
         const bay = Number(rfqInputs?.bay) || 0;
         const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
         const allOpts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
-        const byType = allOpts.filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
+        const byType = allOpts.filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
         const filtered = (!isWire && make === 'Malgudi' && malgudiBrand !== 'all')
           ? byType.filter((o) => (malgudiBrand === 'tej' ? /^TEJ/i.test(o.id) : /^Loadmate/i.test(o.id)))
           : byType;
@@ -386,7 +386,7 @@ export default function RateSheetPanel({
                 const hol = Number(rfqInputs?.hol) || (isWire ? 6 : 4);
                 const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
                 const pickedList = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth })
-                  .filter((o) => (isWire ? o.id === 'wire-rope' : o.id !== 'wire-rope'));
+                  .filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
                 const picked = pickedList.find((o) => o.rate != null) || pickedList[0];
                 const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
                 displayName = `${picked?.title || (isWire ? 'Electric Wire Rope Hoist' : 'Electric Chain Hoist')} (${capText}, ${hol}m HOL)`;

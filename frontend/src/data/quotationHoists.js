@@ -1,5 +1,5 @@
 import { parseHoistCapacityTonnes } from './quotationRfq.js';
-import { buildHoistSpecs, HOIST_CATALOG } from './craneTemplates.js';
+import { buildHoistSpecs, HOIST_CATALOG, MALGUDI_SG_HOIST_SPECS } from './craneTemplates.js';
 import rows from './craftsmanChainSpecs.json';
 import { craftsmanVariants } from './craftsmanVariants.js';
 
@@ -192,13 +192,45 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
       .map((row) => row.key === 'Make' ? { ...row, value: makeLabel }
         : row.key === 'Height of Clear Lift' && !meters ? { ...row, value: 'N/A' } : row);
     const wireBucket = meters > 0 ? (meters <= 6 ? 6 : meters <= 9 ? 9 : 12) : 6;
+    const wireRate = wireRates[meters] ?? wireRates[wireBucket] ?? null;
     options.push({
       id: 'wire-rope',
       label: 'Electric Wire Rope Hoist',
       title: 'Electric Wire Rope Hoist',
-      rate: wireRates[meters] ?? wireRates[wireBucket] ?? null,
+      rate: wireRate,
       specs
     });
+  }
+  if (make === 'Malgudi') {
+    const capT = kg / 1000;
+    const sgKeys = Object.keys(MALGUDI_SG_HOIST_SPECS).map(Number).sort((a, b) => a - b);
+    const sgKey = sgKeys.find((k) => k >= capT);
+    const sgSpec = sgKey != null ? MALGUDI_SG_HOIST_SPECS[sgKey] : null;
+    if (sgSpec) {
+      const wireBucket = meters > 0 ? (meters <= 6 ? 6 : meters <= 9 ? 9 : 12) : 6;
+      const wireRate = wireRates ? (wireRates[meters] ?? wireRates[wireBucket] ?? null) : null;
+      options.push({
+        id: 'wire-rope-unison',
+        label: `Unison / ${sgSpec.model} (Single Girder Wire Rope Hoist)`,
+        title: `Unison Electric Wire Rope Hoist - ${sgSpec.model}`,
+        rate: wireRate,
+        specs: [
+          { key: 'Make', value: 'Malgudi Make (Unison)' },
+          { key: 'Hoist Type', value: 'Electric Wire Rope Hoist (Single Girder)' },
+          { key: 'Model No.', value: sgSpec.model },
+          { key: 'Load Capacity (SWL)', value: `${capT} T` },
+          { key: 'Height of Clear Lift', value: meters > 0 ? `${meters} m` : 'N/A' },
+          { key: 'Hoist Motor', value: sgSpec.hoistKw },
+          { key: 'Hoisting Speed', value: sgSpec.hoistSpeed },
+          { key: 'Cross Travel Motor', value: sgSpec.ctKw },
+          { key: 'Cross Travel Speed', value: sgSpec.ctSpeed },
+          { key: 'Wire Rope', value: sgSpec.rope },
+          { key: 'No. of Falls', value: sgSpec.falls },
+          { key: 'CT Wheel', value: sgSpec.ctWheel },
+          { key: 'Power Supply', value: '415 V, 50 Hz, 3 phase' }
+        ]
+      });
+    }
   }
   return options;
 }
