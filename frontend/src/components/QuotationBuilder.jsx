@@ -1534,8 +1534,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const unitRate = cfg.kbkPriceOverride !== '' && Number(cfg.kbkPriceOverride) > 0
         ? Number(cfg.kbkPriceOverride)
         : Math.round(autoHoistPrice * (1 + marginPct / 100));
-      const panelRate = isWire ? (hoistSheet?.rows?.find((r) => /panel/i.test(r.name))?.rate || 0) : 0;
-      const festoonRate = isWire ? (hoistSheet?.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0) : 0;
+      const panelRate = isWire && cfg.includeWirePanel ? (hoistSheet?.rows?.find((r) => r.id === 'hoistPanel' || /control panel/i.test(r.name))?.rate || 32000) : 0;
+      const pendantRate = isWire && cfg.includeWirePendant ? (hoistSheet?.rows?.find((r) => r.id === 'hoistPendant' || /pendant/i.test(r.name))?.rate || 6000) : 0;
       const mountingLabel = mountingKey === 'lcs_s2' ? 'LCS Single Hole (2-Way Pendant)'
         : mountingKey === 'lcs_s4' ? 'LCS Single Hole (4-Way Pendant)'
         : mountingKey === 'lcs_s6' ? 'LCS Single Hole (6-Way Pendant)'
@@ -1549,8 +1549,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         : 'Hook / Just Hoist';
       const rows = [
         { description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL${!isWire ? `, ${mountingLabel}` : ''})`, qty, uom: 'NOS', unitPrice: unitRate },
-        ...(isWire && panelRate > 0 ? [{ description: 'Control Panel & Pendant', qty, uom: 'SET', unitPrice: panelRate }] : []),
-        ...(isWire && bay > 0 && festoonRate > 0 ? [{ description: `C-Track Festooning (${bay}m)`, qty: bay, uom: 'MTR', unitPrice: festoonRate }] : []),
+        ...(isWire && pendantRate > 0 ? [{ description: 'Pendant Push Button Station', qty, uom: 'SET', unitPrice: pendantRate }] : []),
+        ...(isWire && panelRate > 0 ? [{ description: 'Control Panel', qty, uom: 'SET', unitPrice: panelRate }] : []),
         ...(cfg.includeIc ? [{ description: 'Installation & Commissioning', qty, uom: 'SET', unitPrice: Number(cfg.icOverride) > 0 ? Number(cfg.icOverride) : 15000 }] : []),
         ...(cfg.includeTransport ? [{ description: 'Transportation Charges', qty: 1, uom: 'LOT', unitPrice: Number(cfg.transportOverride) > 0 ? Number(cfg.transportOverride) : 10000 }] : [])
       ];
@@ -4067,13 +4067,19 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                             />
                           </div>
                         )}
-                        {preview.isHoist && !productType.includes('Wire Rope Hoist') && (
+                        {preview.isHoist && (
                           <div className="form-group" style={{ marginBottom: 0 }}>
                             <label className="form-label">Hoist Unit Rate Override (₹, optional)</label>
                             <input type="number" className="input-field" placeholder="Auto" value={workingModal.kbkPriceOverride} onChange={(e) => setWorkingModal((m) => ({ ...m, kbkPriceOverride: e.target.value }))} />
                           </div>
                         )}
                       </div>
+                      {preview.isHoist && productType.includes('Wire Rope Hoist') && (
+                        <div className="calc-checks" style={{ marginBottom: '10px', paddingTop: 0, color: '#0f172a' }}>
+                          <label><input type="checkbox" checked={Boolean(workingModal.includeWirePendant)} onChange={(e) => setWorkingModal((m) => ({ ...m, includeWirePendant: e.target.checked }))} /> Include Separate Pendant</label>
+                          <label><input type="checkbox" checked={Boolean(workingModal.includeWirePanel)} onChange={(e) => setWorkingModal((m) => ({ ...m, includeWirePanel: e.target.checked }))} /> Include Separate Control Panel</label>
+                        </div>
+                      )}
                       {preview.isHoist && preview.hoistMeta && (
                         <div style={{ fontSize: '12px', marginBottom: '10px', padding: '6px 10px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
                           <strong>Auto-Fetched Hoist Working:</strong> Base ({preview.hoistMeta.baseLift}m): {formatINR(preview.hoistMeta.catalogBase)}

@@ -35,6 +35,8 @@ export default function RateSheetPanel({
   const [hoistMounting, setHoistMounting] = useState('hook');
   const [hoistMarkupPct, setHoistMarkupPct] = useState(0);
   const [malgudiBrand, setMalgudiBrand] = useState('all');
+  const [includeWirePanel, setIncludeWirePanel] = useState(false);
+  const [includeWirePendant, setIncludeWirePendant] = useState(false);
   const [saveNote, setSaveNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -204,10 +206,9 @@ export default function RateSheetPanel({
           || filtered[0];
         const baseUnitRate = picked?.rate ?? 0;
         const unitRate = Math.round(baseUnitRate * (1 + (Number(hoistMarkupPct) || 0) / 100));
-        const panelRate = isWire ? (currentSheet.rows?.find((r) => /panel/i.test(r.name))?.rate || 0) : 0;
-        const festoonRate = isWire ? (currentSheet.rows?.find((r) => /festoon/i.test(r.name))?.rate || 0) : 0;
-        const festoonAmt = isWire && bay > 0 ? bay * festoonRate : 0;
-        const totalEst = unitRate * qty + panelRate * qty + festoonAmt;
+        const panelRate = isWire && includeWirePanel ? (currentSheet.rows?.find((r) => r.id === 'hoistPanel' || /control panel/i.test(r.name))?.rate || 0) : 0;
+        const pendantRate = isWire && includeWirePendant ? (currentSheet.rows?.find((r) => r.id === 'hoistPendant' || /pendant/i.test(r.name))?.rate || 0) : 0;
+        const totalEst = unitRate * qty + panelRate * qty + pendantRate * qty;
         const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
         const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
         return (
@@ -263,16 +264,26 @@ export default function RateSheetPanel({
                   <span style={{ fontSize: '11px', color: '#475569' }}>{fmt(baseUnitRate)}</span>
                 </>
               )}
-              {isWire && panelRate > 0 && (
+              {isWire && (
+                <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', flexWrap: 'wrap', fontSize: '11px', marginTop: '2px' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={includeWirePendant} onChange={(e) => setIncludeWirePendant(e.target.checked)} /> Separate Pendant
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={includeWirePanel} onChange={(e) => setIncludeWirePanel(e.target.checked)} /> Separate Control Panel
+                  </label>
+                </div>
+              )}
+              {isWire && pendantRate > 0 && (
                 <>
-                  <span>Control Panel &amp; Pendant × {qty}</span>
-                  <span>{fmt(panelRate * qty)}</span>
+                  <span>Pendant Push Button × {qty}</span>
+                  <span>{fmt(pendantRate * qty)}</span>
                 </>
               )}
-              {isWire && bay > 0 && (
+              {isWire && panelRate > 0 && (
                 <>
-                  <span>C-Track Festooning ({bay}m)</span>
-                  <span>{fmt(festoonAmt)}</span>
+                  <span>Control Panel × {qty}</span>
+                  <span>{fmt(panelRate * qty)}</span>
                 </>
               )}
               <span style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontWeight: 800, color: '#0f172a' }}>
@@ -380,7 +391,8 @@ export default function RateSheetPanel({
               </tr>
             )}
             {currentSheet.rows
-              .filter((row) => selectedModule !== 'CHAIN_HOIST' || (row.id !== 'cTrack' && row.id !== 'hoistPanel'))
+              .filter((row) => (selectedModule !== 'CHAIN_HOIST' || (row.id !== 'cTrack' && row.id !== 'hoistPanel'))
+                && (selectedModule !== 'WIRE_ROPE_HOIST' || (row.id !== 'trolleyDrive' && row.id !== 'cTrack')))
               .map((row) => {
               let displayName = row.name;
               let displayRate = row.rate;

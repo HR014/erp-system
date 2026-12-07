@@ -84,9 +84,8 @@ export const DEFAULT_RATE_SHEETS = {
     inflationPct: 0,
     rows: [
       { id: 'hoistBase', name: 'Electric Wire Rope Hoist Unit (Per Quotation Capacity)', unit: '₹/nos', rate: 140000 },
-      { id: 'trolleyDrive', name: 'Motorized Monorail Trolley', unit: '₹/nos', rate: 48000 },
-      { id: 'cTrack', name: 'C-Track Festooning', unit: '₹/mtr', rate: 2200 },
-      { id: 'hoistPanel', name: 'Control Panel & Pendant', unit: '₹/set', rate: 32000 }
+      { id: 'hoistPendant', name: 'Pendant Push Button Station (Optional)', unit: '₹/set', rate: 6000 },
+      { id: 'hoistPanel', name: 'Control Panel (Optional)', unit: '₹/set', rate: 32000 }
     ]
   },
   CHAIN_HOIST: {
