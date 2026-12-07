@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { calculate, defaults, standardRates } from '../data/kbkCosting';
+import { computeKbkCostingSheet, DEFAULT_KBK_RATES } from '../data/eotCostingMaster';
 
 const capacities = [['250', '250 kg'], ['500', '500 kg'], ['1000', '1,000 kg'], ['2000', '2,000 kg']];
 const rateTemplates = [['250', '250 kg manual'], ['500', '500 kg manual'], ['1000', '1,000 kg manual'],
@@ -147,6 +148,41 @@ export function KbkStandardRates({ rfq, savedInputs }) {
     estimate = null;
   }
 
+  let engineBay = null;
+  try {
+    let kbkRates = DEFAULT_KBK_RATES;
+    try {
+      const savedRates = JSON.parse(localStorage.getItem('erp_kbk_master_rates') || 'null');
+      if (savedRates) kbkRates = { ...DEFAULT_KBK_RATES, ...savedRates };
+    } catch {
+      // use default
+    }
+    const engineCalc = computeKbkCostingSheet(
+      [{
+        areaName: 'Bay 1 (Plant Area)',
+        capacityTon: Number(rfq?.cap) || Number(template.split('-')[0]) / 1000 || 1,
+        span,
+        liftHeight: lift,
+        bayLength: runway,
+        qty: cranesPerBay,
+        hoistMake: rfq?.hoistMake || 'Malgudi',
+        withStructure: includeSteel,
+        includeIc: false,
+        includeTransport: false,
+        kbkMarkupMode: markupMode,
+        profitMarginPct: markup,
+        kbkDiscountPct: discount,
+        structureMarkupMode: steelMarkupMode,
+        structureMarginPct: steelMarkup,
+        structureDiscountPct: steelDiscount
+      }],
+      kbkRates
+    );
+    engineBay = engineCalc.bays[0] || null;
+  } catch {
+    engineBay = null;
+  }
+
   return <section className="kbk-costing">
     <h4>KBK / LCS standard rates &amp; live working</h4>
     <SelectField label="Rate template" value={template} options={rateTemplates} onChange={setTemplate} />
@@ -159,35 +195,28 @@ export function KbkStandardRates({ rfq, savedInputs }) {
       Include Support Structure (Total CT = {totalCt}m, {steelPayload?.columns || autoSteel.columns} cols)
     </label>
 
-    {estimate && (
+    {(engineBay || estimate) && (
       <div style={{ background: 'rgba(15, 23, 42, 0.04)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px', fontSize: '12px' }}>
         <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-          <span>Working Cost (As per Tech Params)</span>
+          <span>Working Cost (Matches Costing Engine)</span>
           <span style={{ fontSize: '11px', fontWeight: 600, color: '#475569' }}>
             Span {span}m · Bay {runway}m · HOL {lift}m · Qty {cranesPerBay}
           </span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>
-          <span>KBK Material Subtotal</span><strong>{inr.format(estimate.totals.subtotal)}</strong>
-          <span>+ KBK Markup ({markupMode === 'fixed' ? 'Fixed' : `${markup}%`})</span><span>{inr.format(estimate.totals.lcsMarkup)}</span>
-          {discount > 0 && <><span>- KBK Discount ({discount}%)</span><span>-{inr.format(estimate.totals.lcsDiscount)}</span></>}
-          <span>KBK Net Cost</span><strong>{inr.format(estimate.totals.lcsNet)}</strong>
+          <span>KBK System Net ({markupMode === 'fixed' ? 'Fixed' : `${markup}%`} markup)</span>
+          <strong>{inr.format(engineBay ? (engineBay.rows[0]?.unitPrice || 0) * (engineBay.rows[0]?.qty || 1) : estimate.totals.lcsNet)}</strong>
           {includeSteel && (
             <>
-              <span style={{ marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px' }}>Structure Base Cost</span>
-              <strong style={{ marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px' }}>{inr.format(estimate.totals.steelSubtotal)}</strong>
-              <span>+ Structure Markup ({steelMarkupMode === 'fixed' ? 'Fixed' : `${steelMarkup}%`})</span>
-              <span>{inr.format(estimate.totals.steelMarkup)}</span>
-              {steelDiscount > 0 && <><span>- Structure Discount ({steelDiscount}%)</span><span>-{inr.format(estimate.totals.steelDiscount)}</span></>}
-              <span>Support Structure Net</span>
-              <strong>{inr.format(estimate.totals.steelNet)}</strong>
+              <span>Support Structure Net ({steelMarkupMode === 'fixed' ? 'Fixed' : `${steelMarkup}%`} markup)</span>
+              <strong>{inr.format(engineBay?.structureWorking?.structureTotal ?? estimate.totals.steelNet)}</strong>
             </>
           )}
           <span style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontWeight: 800, fontSize: '13px', color: '#0f172a' }}>
-            Total Working Cost
+            Total Working Cost (Excl. I&amp;C / Transport)
           </span>
           <strong style={{ borderTop: '1px solid #cbd5e1', paddingTop: '5px', marginTop: '3px', fontSize: '14px', color: '#15803d' }}>
-            {inr.format(estimate.totals.total)}
+            {inr.format(engineBay ? engineBay.totalCostPerBay : estimate.totals.total)}
           </strong>
         </div>
       </div>
