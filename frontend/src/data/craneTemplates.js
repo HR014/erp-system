@@ -1,3 +1,26 @@
+const UPPER_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+export function formatDisplayDate(val) {
+  if (!val) return '-';
+  const s = String(val).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const m = Number(iso[2]) - 1;
+    return `${iso[3]}-${UPPER_MONTHS[m] || iso[2]}-${iso[1]}`;
+  }
+  const dmy = s.match(/^(\d{1,2})[-/\s]([A-Za-z]{3}|\d{1,2})[-/\s](\d{4})$/);
+  if (dmy) {
+    const day = dmy[1].padStart(2, '0');
+    const mon = /^\d+$/.test(dmy[2]) ? (UPPER_MONTHS[Number(dmy[2]) - 1] || dmy[2]) : dmy[2].toUpperCase();
+    return `${day}-${mon}-${dmy[3]}`;
+  }
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    return `${String(d.getDate()).padStart(2, '0')}-${UPPER_MONTHS[d.getMonth()]}-${d.getFullYear()}`;
+  }
+  return s.toUpperCase();
+}
+
 export const PRODUCT_TYPES = [
   'Single Girder EOT (SGEOT)',
   'Double Girder EOT (DGEOT)',

@@ -12,6 +12,7 @@ import { emptyRfqInputs, parseHoistCapacityTonnes, readQuotationRfq } from '../d
 import { DEFAULT_RATE_SHEETS } from '../data/rateSheetDefaults';
 import {
   PRODUCT_TYPES,
+  formatDisplayDate,
   CRANE_TEMPLATES,
   GANTRY_ISMB_RATES,
   RAIL_RATES,
@@ -2072,7 +2073,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const previewData = {
     ...(savedQuoteRecord || {}),
     quoteNumber: customQuoteNumber || savedQuoteRecord?.quoteNumber || `${nextSeqNo}`,
-    quoteDate: savedQuoteRecord?.quoteDate || new Date().toISOString().slice(0, 10),
+    quoteDate: formatDisplayDate(savedQuoteRecord?.quoteDate || new Date().toISOString().slice(0, 10)),
     validityDays,
     leadRef,
     customerName: customerName || savedQuoteRecord?.customerName || 'Customer Name',

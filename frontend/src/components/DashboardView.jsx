@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import QuotationBuilder from './QuotationBuilder';
+import { formatDisplayDate } from '../data/craneTemplates';
 import CostingEngine from './CostingEngine';
 import AdminApprovalsPanel from './AdminApprovalsPanel';
 import CompanySettings from './CompanySettings';
@@ -220,7 +221,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                               <td>{q.productType}</td>
                               <td style={{ textAlign: 'right' }}>{fmt(q.grandTotal)}</td>
                               <td>{q.status || 'DRAFT'}</td>
-                              <td>{q.quoteDate || '-'}</td>
+                              <td>{formatDisplayDate(q.quoteDate)}</td>
                             </tr>
                           ))}
                           {homeStats.quotes.length === 0 && (
