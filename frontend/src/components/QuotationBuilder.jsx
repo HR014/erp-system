@@ -1911,7 +1911,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
   const openShareModal = () => {
     const subjLine = `${printedSubject || `Offer for supply of ${previewData.productType}`}-- ${previewData.quoteNumber}`;
-    setMailTo(previewData.customerEmail || '');
+    const normalizeEmailList = (raw) => String(raw || '').split(/[;,]/).map((s) => s.trim()).filter(Boolean).join('; ');
+    setMailTo(normalizeEmailList(previewData.customerEmail));
     const linkedSr = String(leadRef || '').replace(/^LEAD-/i, '').trim();
     const matchedLead = linkedSr ? leads.find((l) => getLeadSr(l) === linkedSr) : null;
     const effectiveOwner = String(leadOwner || matchedLead?.['Lead Owner'] || matchedLead?.leadOwner || '').toUpperCase();
@@ -1919,9 +1920,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     if (useDefaultMalgudiRecipients && /SALES[_\s-]*1/.test(effectiveOwner)) ccList.push('sales1@malgudicranes.com');
     if (useDefaultMalgudiRecipients && /SALES[_\s-]*2/.test(effectiveOwner)) ccList.push('sales2@malgudicranes.com');
     if (effectiveOwner.includes('@') && !ccList.includes(effectiveOwner.toLowerCase())) ccList.push(effectiveOwner.toLowerCase());
-    setMailCc(ccList.join(', '));
+    setMailCc(ccList.join('; '));
     const bccList = useDefaultMalgudiRecipients ? [companyEmail] : [];
-    setMailBcc(bccList.join(', '));
+    setMailBcc(bccList.join('; '));
     setMailSubject(subjLine);
     setMailBody([
       'Dear Sir/Ma’am ,',
@@ -2011,9 +2012,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
             method: 'POST',
             headers: { ...authorization, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              to: mailTo.trim(),
-              cc: mailCc.trim(),
-              bcc: mailBcc.trim(),
+              to: mailTo.split(/[;,]/).map((s) => s.trim()).filter(Boolean).join('; '),
+              cc: mailCc.split(/[;,]/).map((s) => s.trim()).filter(Boolean).join('; '),
+              bcc: mailBcc.split(/[;,]/).map((s) => s.trim()).filter(Boolean).join('; '),
               subject: mailSubject,
               htmlBody: buildHtmlEmailBody(),
               fileName,
@@ -4692,11 +4693,11 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                               color: active ? '#1d4ed8' : undefined
                             }}
                             onClick={() => {
-                              const list = mailCc.split(',').map((s) => s.trim()).filter(Boolean);
+                              const list = mailCc.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
                               const next = active
                                 ? list.filter((x) => x.toLowerCase() !== addr)
                                 : [...list, addr];
-                              setMailCc(next.join(', '));
+                              setMailCc(next.join('; '));
                             }}
                           >
                             {active ? '✓ ' : '+ '}{addr.split('@')[0]}
