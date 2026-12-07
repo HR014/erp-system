@@ -337,16 +337,14 @@ const modularCraneSpecs = (craneType) => [
   { key: 'Location', value: 'Indoor' },
   { key: 'Number of CT', value: '1 No.' },
   { key: 'Number of Hoists', value: '1 No.' },
-  { key: 'Long Travel', value: 'Manual Push-Pull / Motorised' },
-  { key: 'Cross Travel', value: 'Manual Push-Pull / Motorised' },
+  { key: 'Cross Travel & Long Travel', value: 'Manual Push-Pull / Motorized' },
   { key: 'Cross Travel & Long Travel Brake Type', value: 'Buffer / Electromagnetic Disc Brake' },
   { key: 'Painting', value: 'RAL 1028 Epoxy Paint' },
   { key: 'MPCB Box', value: '1 No.' },
   { key: 'Power Supply', value: '415 V, 3 Phase, 50 Hz AC' },
   { key: 'Control Voltage', value: '24 V / 110 V AC' },
   { key: 'Qty', value: '1' },
-  ...['Column', 'Cross Support Beam', 'Runway Support Beam', 'Hardware', 'Surface Treatment']
-    .map((key) => ({ key, value: 'Our Scope', group: 'LCS Crane Structure - Malgudi Scope' }))
+  { key: 'Support Structure', value: 'Our Scope / Customer Scope (Existing)' }
 ];
 
 export function buildJibCraneSpecs({ rotation = 'Manual', crossTravel = 'Motorized', capacity = '', span = '', lift = '' } = {}) {
