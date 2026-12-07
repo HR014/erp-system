@@ -1,3 +1,4 @@
+import WorkingCostTable, { eotWorkingRows } from './WorkingCostTable';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   DEFAULT_MASTER_RATES,
@@ -279,6 +280,7 @@ export default function CostingEngine({ onPushToQuotation }) {
       bayLength: inputs.runwayLength,
       qty: inputs.noOfCranes,
       hoistMake: inputs.hoistMake,
+      eotSupply: { includeRail: inputs.supplyRail, includeBusbar: inputs.supplyBusbar, includeGantry: inputs.supplyGantry },
       priceMode: 'single',
       specs: calc.technicalSummary,
       items,
@@ -630,69 +632,12 @@ export default function CostingEngine({ onPushToQuotation }) {
 
           {viewTab === 'summary' && (
             <div style={{ marginTop: '12px' }}>
-              <h4 style={{ margin: '0 0 8px' }}>PRICE – OPTION A : FULL SUPPLY (Hoist Included)</h4>
-              <div className="table-scroll">
-                <table className="quotes-table">
-                  <thead>
-                    <tr>
-                      <th>Sr</th>
-                      <th>Description</th>
-                      <th>Qty</th>
-                      <th>UOM</th>
-                      <th style={{ textAlign: 'right' }}>Rate (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Total (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {calc.optionA.items.map((it, idx) => (
-                      <tr key={idx}>
-                        <td>{idx + 1}</td>
-                        <td>{it.itemName}</td>
-                        <td>{it.quantity}</td>
-                        <td>{it.unit}</td>
-                        <td style={{ textAlign: 'right' }}>{formatINR(it.unitPrice)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatINR(it.quantity * it.unitPrice)}</td>
-                      </tr>
-                    ))}
-                    <tr style={{ fontWeight: 700 }}>
-                      <td colSpan="5" style={{ textAlign: 'right' }}>TOTAL PROJECT COST – OPTION A</td>
-                      <td style={{ textAlign: 'right', color: '#3b82f6' }}>{formatINR(calc.optionA.total)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <h4 style={{ margin: '16px 0 8px' }}>PRICE – OPTION B : CRANE WITHOUT HOIST (Hoist in Customer Scope)</h4>
-              <div className="table-scroll">
-                <table className="quotes-table">
-                  <thead>
-                    <tr>
-                      <th>Sr</th>
-                      <th>Description</th>
-                      <th>Qty</th>
-                      <th>UOM</th>
-                      <th style={{ textAlign: 'right' }}>Rate (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Total (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {calc.optionB.items.map((it, idx) => (
-                      <tr key={idx}>
-                        <td>{idx + 1}</td>
-                        <td>{it.itemName}</td>
-                        <td>{it.quantity}</td>
-                        <td>{it.unit}</td>
-                        <td style={{ textAlign: 'right' }}>{formatINR(it.unitPrice)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatINR(it.quantity * it.unitPrice)}</td>
-                      </tr>
-                    ))}
-                    <tr style={{ fontWeight: 700 }}>
-                      <td colSpan="5" style={{ textAlign: 'right' }}>TOTAL PROJECT COST – OPTION B</td>
-                      <td style={{ textAlign: 'right', color: '#10b981' }}>{formatINR(calc.optionB.total)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <WorkingCostTable title="Option A · Full Supply" rows={eotWorkingRows(calc.optionA.items, {
+                span: inputs.span, hol: calc.hoist.appliedHol, bayLength: inputs.runwayLength
+              })} total={calc.optionA.total} totalLabel="Total Project Cost · Option A" />
+              <WorkingCostTable title="Option B · Hoist in Customer Scope" rows={eotWorkingRows(calc.optionB.items, {
+                span: inputs.span, hol: calc.hoist.appliedHol, bayLength: inputs.runwayLength
+              })} total={calc.optionB.total} totalLabel="Total Project Cost · Option B" />
             </div>
           )}
 

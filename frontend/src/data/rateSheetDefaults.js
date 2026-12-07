@@ -1,5 +1,6 @@
 export const RATE_SHEET_MODULES = [
-  { key: 'EOT_SHARED', label: 'SGEOT & DGEOT (Shared)', matchProducts: ['Single Girder EOT (SGEOT)', 'Double Girder EOT (DGEOT)'] },
+  { key: 'SGEOT', label: 'SGEOT', matchProducts: ['Single Girder EOT (SGEOT)'] },
+  { key: 'DGEOT', label: 'DGEOT', matchProducts: ['Double Girder EOT (DGEOT)'] },
   { key: 'JIB_CRANE', label: 'Jib Crane', matchProducts: ['Jib Crane'] },
   { key: 'GANTRY_CRANE', label: 'Gantry / Goliath Crane', matchProducts: ['Gantry / Goliath Crane'] },
   { key: 'UNDERSLUNG', label: 'Underslung Crane', matchProducts: ['Underslung Crane'] },
@@ -11,31 +12,40 @@ export const RATE_SHEET_MODULES = [
 
 export function getModuleKeyForProduct(productType) {
   const found = RATE_SHEET_MODULES.find((m) => m.matchProducts.includes(productType));
-  return found ? found.key : 'EOT_SHARED';
+  return found ? found.key : 'SGEOT';
 }
 
+const EOT_RATE_ROWS = [
+  { id: 'steelMaterial', name: 'MS Steel Plate Material', unit: '₹/kg', rate: 65 },
+  { id: 'fabricationLabour', name: 'Fabrication Labour', unit: '₹/kg', rate: 25 },
+  { id: 'shotBlasting', name: 'Shot Blasting & Painting', unit: '₹/kg', rate: 8 },
+  { id: 'steelTransport', name: 'Raw Steel Transport', unit: '₹/kg', rate: 2 },
+  { id: 'vfdPanelSg', name: 'VFD Control Panel (SGEOT)', unit: '₹/set', rate: 95000 },
+  { id: 'vfdPanelDg', name: 'VFD Control Panel (Heavy/DGEOT)', unit: '₹/set', rate: 165000 },
+  { id: 'limitsPendant', name: 'Limit Switches & Pendant', unit: '₹/set', rate: 12000 },
+  { id: 'festoonCable', name: 'CT Cable + Festoon Track', unit: '₹/mtr', rate: 5000 },
+  { id: 'currentCollector', name: 'Current Collector Set', unit: '₹/set', rate: 6000 },
+  { id: 'loadCell', name: 'Load Cell with Display', unit: '₹/nos', rate: 75000 },
+  { id: 'rrc', name: 'Radio Remote Control (RRC)', unit: '₹/nos', rate: 45000 },
+  { id: 'antiCollision', name: 'Anti-Collision Device', unit: '₹/nos', rate: 15000 },
+  { id: 'icSgeot', name: 'I&C Charges (SGEOT)', unit: '₹/set', rate: 75000 },
+  { id: 'icDgeot', name: 'I&C Charges (DGEOT)', unit: '₹/set', rate: 125000 },
+  { id: 'transportSite', name: 'Site Transportation', unit: '₹/lot', rate: 30000 }
+];
+
+const eotRateSheet = (moduleKey) => ({
+  title: moduleKey + ' Raw Cost Sheet',
+  inflationPct: 0,
+  rows: EOT_RATE_ROWS
+    .filter(({ id }) => moduleKey === 'DGEOT' ? !['vfdPanelSg', 'icSgeot'].includes(id) : id !== 'icDgeot')
+    .map((row) => moduleKey === 'SGEOT' && row.id === 'vfdPanelDg'
+      ? { ...row, name: 'VFD Control Panel (Heavy SGEOT)' }
+      : { ...row })
+});
+
 export const DEFAULT_RATE_SHEETS = {
-  EOT_SHARED: {
-    title: 'SGEOT & DGEOT Master Raw Cost Sheet',
-    inflationPct: 0,
-    rows: [
-      { id: 'steelMaterial', name: 'MS Steel Plate Material', unit: '₹/kg', rate: 65 },
-      { id: 'fabricationLabour', name: 'Fabrication Labour', unit: '₹/kg', rate: 25 },
-      { id: 'shotBlasting', name: 'Shot Blasting & Painting', unit: '₹/kg', rate: 8 },
-      { id: 'steelTransport', name: 'Raw Steel Transport', unit: '₹/kg', rate: 2 },
-      { id: 'vfdPanelSg', name: 'VFD Control Panel (SGEOT)', unit: '₹/set', rate: 95000 },
-      { id: 'vfdPanelDg', name: 'VFD Control Panel (Heavy/DGEOT)', unit: '₹/set', rate: 165000 },
-      { id: 'limitsPendant', name: 'Limit Switches & Pendant', unit: '₹/set', rate: 12000 },
-      { id: 'festoonCable', name: 'CT Cable + Festoon Track', unit: '₹/mtr', rate: 5000 },
-      { id: 'currentCollector', name: 'Current Collector Set', unit: '₹/set', rate: 6000 },
-      { id: 'loadCell', name: 'Load Cell with Display', unit: '₹/nos', rate: 75000 },
-      { id: 'rrc', name: 'Radio Remote Control (RRC)', unit: '₹/nos', rate: 45000 },
-      { id: 'antiCollision', name: 'Anti-Collision Device', unit: '₹/nos', rate: 15000 },
-      { id: 'icSgeot', name: 'I&C Charges (SGEOT)', unit: '₹/set', rate: 75000 },
-      { id: 'icDgeot', name: 'I&C Charges (DGEOT)', unit: '₹/set', rate: 125000 },
-      { id: 'transportSite', name: 'Site Transportation', unit: '₹/lot', rate: 30000 }
-    ]
-  },
+  SGEOT: eotRateSheet('SGEOT'),
+  DGEOT: eotRateSheet('DGEOT'),
   JIB_CRANE: {
     title: 'Jib Crane Raw Cost Sheet',
     inflationPct: 0,
@@ -108,3 +118,30 @@ export const DEFAULT_RATE_SHEETS = {
     ]
   }
 };
+
+
+export const isEotRateModule = (moduleKey) => moduleKey === 'SGEOT' || moduleKey === 'DGEOT';
+
+export function loadStoredRateSheets() {
+  try {
+    return JSON.parse(localStorage.getItem('erp_rate_sheets')) || {};
+  } catch {
+    return {};
+  }
+}
+
+export function resolveRateSheets(stored = {}) {
+  const resolved = { ...DEFAULT_RATE_SHEETS, ...stored };
+  delete resolved.EOT_SHARED;
+  for (const moduleKey of ['SGEOT', 'DGEOT']) {
+    const defaults = DEFAULT_RATE_SHEETS[moduleKey];
+    const saved = stored[moduleKey] ?? stored.EOT_SHARED;
+    const savedRows = new Map((Array.isArray(saved?.rows) ? saved.rows : []).map((row) => [row.id, row]));
+    resolved[moduleKey] = {
+      ...defaults,
+      inflationPct: saved?.inflationPct ?? defaults.inflationPct,
+      rows: defaults.rows.map((row) => ({ ...row, rate: savedRows.get(row.id)?.rate ?? row.rate }))
+    };
+  }
+  return resolved;
+}

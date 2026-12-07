@@ -1,12 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { KbkStandardRates } from './KbkCostingPanel';
+import { getEotHoistPricing } from '../data/craneTemplates';
+import { getEotPlateDimensions } from '../data/eotCostingMaster';
 import { getQuotationHoistOptions } from '../data/quotationHoists';
 import { parseHoistCapacityTonnes } from '../data/quotationRfq';
 import {
   RATE_SHEET_MODULES,
   DEFAULT_RATE_SHEETS,
-  getModuleKeyForProduct
+  getModuleKeyForProduct,
+  isEotRateModule,
+  loadStoredRateSheets
 } from '../data/rateSheetDefaults';
+
+const inrRate = new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', maximumFractionDigits: 0
+});
 
 export default function RateSheetPanel({
   userSession,
@@ -15,7 +23,10 @@ export default function RateSheetPanel({
   onUpdateRateSheet,
   onApplyNonEotSheet,
   rfqInputs,
-  kbkCosting
+  kbkCosting,
+  eotSummary,
+  eotPlateOverrides,
+  onEotPlateOverridesChange
 }) {
   const [selectedModule, setSelectedModule] = useState(() =>
     getModuleKeyForProduct(activeProductType)
@@ -35,6 +46,25 @@ export default function RateSheetPanel({
   }, [activeProductType]);
 
   const currentSheet = rateSheets[selectedModule] || DEFAULT_RATE_SHEETS[selectedModule];
+
+  const isEotSheet = isEotRateModule(selectedModule);
+  const showEotHoist = isEotSheet && selectedModule === getModuleKeyForProduct(activeProductType);
+  const eotCapacity = parseHoistCapacityTonnes(rfqInputs?.cap);
+  const eotLift = Number(rfqInputs?.hol);
+  const eotSpan = Number(rfqInputs?.span);
+  const isDoubleGirder = activeProductType.includes('DGEOT');
+  const girderPlates = showEotHoist && eotCapacity >= 1 && eotSpan > 0
+    ? getEotPlateDimensions(isDoubleGirder ? 'DG EOT' : 'SG EOT', eotCapacity, eotSpan, eotPlateOverrides)
+    : null;
+  const eotHoist = showEotHoist && eotCapacity >= 1 && eotLift > 0
+    && ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake)
+    ? getEotHoistPricing({
+      isDoubleGirder,
+      capacity: eotCapacity,
+      hol: eotLift,
+      hoistMake: rfqInputs.hoistMake
+    })
+    : null;
 
   const handleRowRateChange = (rowId, newVal) => {
     if (!isAdmin) return;
@@ -74,7 +104,7 @@ export default function RateSheetPanel({
     setSaveNote('');
 
     // Always persist in localStorage
-    const nextAll = { ...rateSheets, [selectedModule]: currentSheet };
+    const nextAll = { ...loadStoredRateSheets(), [selectedModule]: currentSheet };
     localStorage.setItem('erp_rate_sheets', JSON.stringify(nextAll));
 
     try {
@@ -122,6 +152,25 @@ export default function RateSheetPanel({
           ))}
         </select>
       </div>
+
+      {isEotSheet && (
+        <section className="rate-cost-summary" aria-label="EOT Cost Summary">
+          <h4>Cost Summary · {selectedModule}</h4>
+          {showEotHoist && eotSummary ? (
+            <dl>
+              <div><dt>Crane cost per unit</dt><dd>{inrRate.format(eotSummary.rawCraneCost)}</dd></div>
+              <div><dt>Crane selling price per unit</dt><dd>{inrRate.format(eotSummary.craneUnitSellingPrice)}</dd></div>
+              <div><dt>Project total without margin</dt><dd>{inrRate.format(eotSummary.projectCostBeforeMargin)}</dd></div>
+              <div><dt>Margin added ({eotSummary.marginPct}%)</dt><dd>{inrRate.format(eotSummary.marginAmount)}</dd></div>
+              <div><dt>Project total with margin</dt><dd>{inrRate.format(eotSummary.projectCostWithMargin)}</dd></div>
+            </dl>
+          ) : (
+            <p>{showEotHoist
+              ? 'Enter capacity, span, lift, quantity and hoist make to see the estimate.'
+              : 'Select ' + selectedModule + ' in the quotation to see its cost summary.'}</p>
+          )}
+        </section>
+      )}
 
       {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} /> : <>
       {(selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && (() => {
@@ -259,6 +308,45 @@ export default function RateSheetPanel({
         </div>
       </div>
 
+      {showEotHoist && (
+        <fieldset className="rate-cost-summary rate-girder-plates">
+          <legend>Girder plates (mm)</legend>
+          {girderPlates ? (
+            <>
+              <p>{girderPlates.reference
+                ? 'Reference: ' + girderPlates.reference.cap + 'T · span up to ' + girderPlates.reference.spanUpTo + 'm'
+                : 'No matching reference. Enter all six dimensions to use your own plates.'}</p>
+              <div className="rate-girder-grid">
+                {[
+                  ['Top plate', 'topWidth', 'Width', 'topThickness'],
+                  ['Bottom plate', 'bottomWidth', 'Width', 'bottomThickness'],
+                  ['Web plate', 'webHeight', 'Height', 'webThickness']
+                ].map(([label, dimension, dimensionLabel, thickness]) => (
+                  <div className="rate-girder-row" key={dimension}>
+                    <strong>{label}</strong>
+                    {[[dimension, dimensionLabel], [thickness, 'Thickness']].map(([key, name]) => (
+                      <label key={key}>
+                        {name}
+                        <input className="rate-cell-input" type="number" min="0.1" step="any"
+                          aria-label={label + ' ' + name.toLowerCase() + ' (mm)'}
+                          placeholder={String(girderPlates.base[key] ?? '')}
+                          value={eotPlateOverrides[key] ?? girderPlates.base[key] ?? ''}
+                          onChange={(event) => onEotPlateOverridesChange({ ...eotPlateOverrides, [key]: event.target.value })} />
+                      </label>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              {Object.keys(eotPlateOverrides).length > 0 && (
+                <button type="button" className="btn-secondary" onClick={() => onEotPlateOverridesChange({})}>
+                  Reset plate dimensions
+                </button>
+              )}
+            </>
+          ) : <p>Select capacity and span to edit the plate dimensions.</p>}
+        </fieldset>
+      )}
+
       {/* Editable Raw Cost Table */}
       <div className="rate-table-wrap">
         <table className="rate-table">
@@ -270,6 +358,23 @@ export default function RateSheetPanel({
             </tr>
           </thead>
           <tbody>
+            {showEotHoist && (
+              <tr>
+                <td>
+                  <strong>Hoist</strong>
+                  {eotHoist ? (
+                    <>
+                      <div>Model {eotHoist.model || 'unlisted'}</div>
+                      <small>Rate basis: {eotHoist.rateCapacity}T · {eotHoist.rateLift}m HOL</small>
+                    </>
+                  ) : <div>Select capacity, lift and hoist make</div>}
+                </td>
+                <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>₹/nos</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} title="Hoist rate before crane markup">
+                  {eotHoist ? <strong>{inrRate.format(eotHoist.unitPrice)}</strong> : '—'}
+                </td>
+              </tr>
+            )}
             {currentSheet.rows
               .filter((row) => selectedModule !== 'CHAIN_HOIST' || (row.id !== 'cTrack' && row.id !== 'hoistPanel'))
               .map((row) => {
@@ -314,7 +419,7 @@ export default function RateSheetPanel({
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px' }}>
-        {selectedModule !== 'EOT_SHARED' && (
+        {!isEotSheet && (
           <button
             type="button"
             className="submit-btn"

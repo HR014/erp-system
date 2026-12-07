@@ -2183,3 +2183,111 @@ body {
 .kbk-reference-thumbnail { display: block; width: min(100%, 440px); height: auto; margin-top: 10px; }
 .print-kbk-reference-page figure { margin: 10px 0; }
 .print-kbk-reference-page figcaption { margin-top: 6px; font-size: 11px; }
+/* Internal EOT and KBK working sheets */
+.working-cost-table {
+  color: var(--text-primary);
+}
+
+.working-cost-table .working-cost-heading th {
+  color: #fff;
+  background: #496f35;
+  text-align: center;
+}
+
+.working-cost-table .working-cost-columns th {
+  color: #172510;
+  background: #dcebcf;
+}
+
+.working-cost-table tbody td:nth-child(n+3),
+.working-cost-table .working-cost-columns th:nth-child(n+3) {
+  white-space: nowrap;
+  text-align: center;
+}
+
+.working-cost-table tbody td:nth-last-child(-n+2),
+.working-cost-table .working-cost-columns th:nth-last-child(-n+2),
+.working-cost-table .working-cost-total th,
+.working-cost-table .working-cost-total td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.working-cost-table .working-cost-total > * {
+  color: #172510;
+  background: #c7dfa9;
+  font-weight: 700;
+}
+.rate-cost-summary {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.rate-cost-summary h4 {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.rate-cost-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 3px;
+}
+
+.rate-cost-summary dd {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-cost-summary dl > div:nth-child(3),
+.rate-cost-summary dl > div:last-child {
+  margin-top: 3px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 5px;
+}
+
+.rate-cost-summary dl > div:last-child {
+  font-weight: 700;
+}
+
+.rate-cost-summary p {
+  color: var(--text-secondary);
+}
+
+.rate-girder-plates legend {
+  padding-inline: 4px;
+  font-weight: 700;
+}
+
+.rate-girder-grid {
+  display: grid;
+  gap: 5px;
+  margin-block: 5px;
+}
+
+.rate-girder-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+}
+
+.rate-girder-row > strong {
+  align-self: center;
+}
+
+.rate-girder-row input {
+  width: 100%;
+}
+
+.print-tech-page :is(h4, th, td, figcaption) {
+  text-align: left;
+}

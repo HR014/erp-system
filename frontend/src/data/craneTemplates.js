@@ -1,3 +1,5 @@
+import { CARLSTAHL_HOIST_DATA, getEotPlateDimensions, getEotMainPlateWeight } from './eotCostingMaster.js';
+
 const UPPER_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 export function formatDisplayDate(val) {
@@ -131,6 +133,31 @@ export const MOTOR_RATINGS = {
 /**
  * Calculates SGEOT or DGEOT Crane & Project Costing using Malgudi's Excel engineering formulas
  */
+function getMalgudiHoistSpec(isDoubleGirder, capacity) {
+  const table = isDoubleGirder ? MALGUDI_DG_HOIST_SPECS : MALGUDI_SG_HOIST_SPECS;
+  const capacities = Object.keys(table).map(Number).sort((a, b) => a - b);
+  const modelCapacity = capacities.find((value) => value >= capacity) ?? capacities.at(-1);
+  return table[modelCapacity];
+}
+
+export function getEotHoistPricing({ isDoubleGirder, capacity, hol, hoistMake }) {
+  const rateCapacity = [1, 2, 3, 5, 7.5, 10, 15].reduce((nearest, option) =>
+    Math.abs(option - capacity) < Math.abs(nearest - capacity) ? option : nearest
+  );
+  const rateLift = hol <= 6 ? 6 : hol <= 9 ? 9 : 12;
+  const basePrice = HOIST_CATALOG[hoistMake]?.[rateCapacity]?.[rateLift] ?? 466372;
+  const model = hoistMake === 'Carlstahl'
+    ? CARLSTAHL_HOIST_DATA.find((row) => row.capKg === rateCapacity * 1000)?.model
+    : getMalgudiHoistSpec(isDoubleGirder, capacity)?.model;
+
+  return {
+    model,
+    rateCapacity,
+    rateLift,
+    unitPrice: isDoubleGirder ? Math.round(basePrice * 1.65) : basePrice
+  };
+}
+
 export function calculateEotCosting({
   isDoubleGirder = false,
   capacity = 5,
@@ -144,10 +171,13 @@ export function calculateEotCosting({
   busbarMake = 'Silver Line (125A GI Shrouded)',
   includeGantry = false,
   includeRailBusbar = true,
+  includeRail = includeRailBusbar,
+  includeBusbar = includeRailBusbar,
   includeLoadCell = false,
   includeRrc = false,
   includeAntiCollision = false,
   profitMarginPct = 30,
+  plateOverrides = {},
   customSheet = null
 }) {
   const getRate = (id, fallback) => {
@@ -169,7 +199,14 @@ export function calculateEotCosting({
     getRate('steelTransport', 2);
   const singleGirderKgPerMtr = 110 + cap * 14 + sp * 4.5;
   const girderCount = isDoubleGirder ? 2 : 1;
-  const girderWtKg = singleGirderKgPerMtr * sp * girderCount * 1.05; // +5% scrap
+  const nominalGirderWeight = singleGirderKgPerMtr * sp * girderCount;
+  const plates = getEotPlateDimensions(isDoubleGirder ? 'DG EOT' : 'SG EOT', cap, sp, plateOverrides);
+  const plateWeight = getEotMainPlateWeight(plates.dimensions, sp, girderCount);
+  const basePlateWeight = getEotMainPlateWeight(plates.base, sp, girderCount);
+  // Adjust the existing estimate by the change in main plate weight.
+  const girderWtKg = (Number.isFinite(plateWeight)
+    ? (plates.reference ? Math.max(0, nominalGirderWeight + plateWeight - basePlateWeight) : plateWeight)
+    : nominalGirderWeight) * 1.05;
   const girderCost = girderWtKg * steelRatePerKg;
 
   // Maintenance Platform (required on DGEOT, optional short platform on SGEOT)
@@ -179,16 +216,9 @@ export function calculateEotCosting({
   // End Carriage Fabrication
   const endCarriageCost = (30000 + sp * 1100) * (isDoubleGirder ? 1.35 : 1);
 
-  // 2. Hoist Lookup
-  const nearestCap = [1, 2, 3, 5, 7.5, 10, 15].reduce((prev, curr) =>
-    Math.abs(curr - cap) < Math.abs(prev - cap) ? curr : prev
-  );
-  const holBucket = lift <= 6 ? 6 : lift <= 9 ? 9 : 12;
-  const baseHoistPrice = HOIST_CATALOG[hoistMake]?.[nearestCap]?.[holBucket] || 466372;
-  const hoistCost = isDoubleGirder ? Math.round(baseHoistPrice * 1.65) : baseHoistPrice;
-
-  // 3. Wheel Block Lookup
-  const motorSpec = MOTOR_RATINGS[nearestCap] || MOTOR_RATINGS[5];
+  // 2. Hoist lookup and 3. wheel block lookup
+  const { rateCapacity, unitPrice: hoistCost } = getEotHoistPricing({ isDoubleGirder, capacity: cap, hol: lift, hoistMake });
+  const motorSpec = MOTOR_RATINGS[rateCapacity] || MOTOR_RATINGS[5];
   const wbDia = isDoubleGirder ? Math.max(160, motorSpec.wheelDia) : motorSpec.wheelDia;
   const wheelBlockEntry = WHEEL_BLOCK_CATALOG[wbDia] || WHEEL_BLOCK_CATALOG[160];
   const wheelBlockCost = hoistMake === 'Carlstahl' ? wheelBlockEntry.carlstahl : wheelBlockEntry.malgudi;
@@ -216,7 +246,11 @@ export function calculateEotCosting({
     rrcCost +
     antiCollisionCost;
 
-  const craneUnitSellingPrice = Math.round(rawCraneCost * (1 + (Number(profitMarginPct) || 30) / 100));
+  const inputMargin = Number(profitMarginPct);
+  const marginPct = profitMarginPct === '' || profitMarginPct == null || !Number.isFinite(inputMargin)
+    ? 30
+    : inputMargin;
+  const craneUnitSellingPrice = Math.round(rawCraneCost * (1 + marginPct / 100));
   const craneWeightTon = Number(((girderWtKg + platformWtKg + 950) / 1000).toFixed(2));
   const wheelLoadTon = Number(((craneWeightTon * 0.42) + cap * 0.38).toFixed(2));
 
@@ -246,7 +280,9 @@ export function calculateEotCosting({
     });
   }
 
-  if (includeRailBusbar && bay > 0) {
+  const suppliesBusbar = includeBusbar && bay > 0;
+  const suppliesRail = includeRail && bay > 0;
+  if (suppliesBusbar) {
     lineItems.push({
       itemName: `Supply of Shrouded Bus Bar 125A (${busbarMake.split(' ')[0]})`,
       description: `4-Pole GI Shrouded DSL Bus Bar along ${bay}m bay`,
@@ -254,6 +290,8 @@ export function calculateEotCosting({
       unit: 'MTR',
       unitPrice: busbarRate
     });
+  }
+  if (suppliesRail) {
     lineItems.push({
       itemName: `Supply of Runway Rail (${railSection})`,
       description: `Both sides (${runwayRailMtrs} mtrs)`,
@@ -263,9 +301,12 @@ export function calculateEotCosting({
     });
   }
 
+  const installationScope = [...(suppliesBusbar ? ['Bus Bar'] : []), ...(suppliesRail ? ['Rail'] : [])];
   lineItems.push({
     itemName: 'Installation, Testing & Commissioning (I&C)',
-    description: includeRailBusbar ? 'Crane, Bus Bar & Rail erection and load testing' : 'Site erection & commissioning',
+    description: installationScope.length
+      ? ['Crane', ...installationScope].join(' + ') + ' erection and load testing'
+      : 'Site erection & commissioning',
     quantity: craneQty,
     unit: 'SET',
     unitPrice: isDoubleGirder ? getRate('icDgeot', 125000) : getRate('icSgeot', 75000)
@@ -279,10 +320,7 @@ export function calculateEotCosting({
     unitPrice: getRate('transportSite', 30000)
   });
 
-  const malgudiTable = isDoubleGirder ? MALGUDI_DG_HOIST_SPECS : MALGUDI_SG_HOIST_SPECS;
-  const malgudiCaps = Object.keys(malgudiTable).map(Number).sort((a, b) => a - b);
-  const nearestMalgudiCap = malgudiCaps.find((c) => c >= cap) || malgudiCaps[malgudiCaps.length - 1];
-  const malgudiSpec = malgudiTable[nearestMalgudiCap];
+  const malgudiSpec = getMalgudiHoistSpec(isDoubleGirder, cap);
   const isMalgudi = hoistMake !== 'Carlstahl';
 
   const specs = isMalgudi && malgudiSpec
@@ -315,9 +353,22 @@ export function calculateEotCosting({
         { key: 'Safety Features', value: `Limit Switches, EM Disc Brakes, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
       ];
 
+  const otherSupplyCost = lineItems.slice(1).reduce((total, item) => total + item.quantity * item.unitPrice, 0);
+  const craneUnitCost = Math.round(rawCraneCost);
+  const summary = {
+    marginPct,
+    rawCraneCost: craneUnitCost,
+    craneUnitSellingPrice,
+    projectCostBeforeMargin: craneUnitCost * craneQty + otherSupplyCost,
+    marginAmount: (craneUnitSellingPrice - craneUnitCost) * craneQty,
+    projectCostWithMargin: craneUnitSellingPrice * craneQty + otherSupplyCost
+  };
+
   return {
     lineItems,
     specs,
+    summary,
+    plateDimensions: plates.dimensions,
     craneUnitSellingPrice,
     craneWeightTon,
     wheelLoadTon

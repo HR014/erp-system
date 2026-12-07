@@ -217,6 +217,36 @@ function autoWheelBlockSize(capacityMt) {
   return 'Ø250 mm';
 }
 
+export function getEotGirderSection(craneType, capacity, span) {
+  const rows = GIRDER_SIZING_TABLE.filter((row) => row.type === craneType)
+    .sort((first, second) => first.cap - second.cap || first.spanUpTo - second.spanUpTo);
+  const selectedCapacity = (rows.find((row) => row.cap >= capacity) ?? rows.at(-1)).cap;
+  const spanBands = rows.filter((row) => row.cap === selectedCapacity);
+  return spanBands.find((row) => row.spanUpTo >= span) ?? spanBands.at(-1);
+}
+
+export function getEotPlateDimensions(craneType, capacity, span, overrides = {}) {
+  const reference = getEotGirderSection(craneType, capacity, span);
+  const withinReference = reference.cap >= capacity && reference.spanUpTo >= span;
+  const base = withinReference ? {
+    topWidth: reference.flangeW, topThickness: reference.topThk,
+    bottomWidth: reference.flangeW, bottomThickness: reference.botThk,
+    webHeight: reference.webH, webThickness: reference.webThk
+  } : {};
+  const fields = ['topWidth', 'topThickness', 'bottomWidth', 'bottomThickness', 'webHeight', 'webThickness'];
+  const dimensions = Object.fromEntries(fields.map((key) => {
+    const value = Number(overrides[key]);
+    return [key, Number.isFinite(value) && value > 0 ? value : base[key]];
+  }));
+  return { reference: withinReference ? reference : null, base, dimensions };
+}
+
+export function getEotMainPlateWeight(dimensions, span, girderCount) {
+  const { topWidth, topThickness, bottomWidth, bottomThickness, webHeight, webThickness } = dimensions;
+  const area = topWidth * topThickness + bottomWidth * bottomThickness + 2 * webHeight * webThickness;
+  return area * span * DEFAULT_MASTER_RATES.steelDensity * girderCount * 0.001;
+}
+
 export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
   const isDG = inputs.craneType === 'DG EOT';
   const typeLabel = isDG ? 'DG EOT' : 'SG EOT';
@@ -247,14 +277,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
       : autoHoistPrice;
 
   // 2. Girder Section Lookup
-  const girderCandidates = GIRDER_SIZING_TABLE.filter((g) => g.type === typeLabel && g.cap >= cap).sort(
-    (a, b) => a.cap - b.cap || a.spanUpTo - b.spanUpTo
-  );
-  const pickedCap = girderCandidates.length ? girderCandidates[0].cap : (isDG ? 15 : 10);
-  const spanMatches = GIRDER_SIZING_TABLE.filter((g) => g.type === typeLabel && g.cap === pickedCap).sort(
-    (a, b) => a.spanUpTo - b.spanUpTo
-  );
-  const baseGirder = spanMatches.find((g) => g.spanUpTo >= span) || spanMatches[spanMatches.length - 1];
+  const baseGirder = getEotGirderSection(typeLabel, cap, span);
 
   const flangeW = Number(inputs.overrideFlangeW) || baseGirder.flangeW;
   const topThk = Number(inputs.overrideTopThk) || baseGirder.topThk;
@@ -429,11 +452,11 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
     { key: 'Capacity', value: `${cap} T` },
     { key: 'Span', value: `${span} m` },
     { key: 'Height of lift', value: `${pickedHoist.hol} m (standard; required ${reqHol} m)` },
-    { key: 'Runway length / rails', value: `${runwayLen} m runway; ${runwayLen * 2} m rail (${inputs.railSize})` },
+    { key: 'Runway length / rails', value: `${runwayLen} m runway; ${inputs.supplyRail ? `${runwayLen * 2} m rail (${inputs.railSize})` : 'rail not included'}` },
     { key: 'No. of cranes', value: String(qty) },
     { key: 'Hoist make / model', value: `${inputs.hoistMake} – ${pickedHoist.model}` },
     { key: 'Wheel block', value: `${inputs.wheelBlockMake} make, ${wbSize}` },
-    { key: 'Gantry girder / bus bar', value: `${inputs.gantryIsmb} / ${inputs.busbarMake} bus bar` },
+    { key: 'Gantry girder / bus bar', value: [`${inputs.gantryIsmb}`, inputs.supplyBusbar ? inputs.busbarMake + ' bus bar' : 'bus bar not included'].join(' / ') },
     { key: 'Class of duty', value: 'M5 (Class II) As per IS 3177, IS3938 & IS 807' },
     { key: 'Wire rope', value: unisonRef.rope },
     { key: 'No. of falls', value: unisonRef.falls },

@@ -1,3 +1,6 @@
+import { mergeTechnicalBayValues, parseTechnicalBayMatrix } from '../data/technicalBayImport';
+import { parseBayCostingSchedule } from '../data/bayCostingImport';
+import WorkingCostTable, { eotWorkingRows } from './WorkingCostTable';
 import { fitTechnicalAnnexures } from './fitTechnicalAnnexures';
 import HoistExcelImport from './HoistExcelImport';
 import TechnicalAnnexureImage from './TechnicalAnnexureImage';
@@ -9,7 +12,7 @@ import EquipmentDiagram from './EquipmentDiagram';
 import { getQuotationHoistOptions } from '../data/quotationHoists';
 import { computeKbkCostingSheet, DEFAULT_KBK_RATES } from '../data/eotCostingMaster';
 import { emptyRfqInputs, parseHoistCapacityTonnes, readQuotationRfq } from '../data/quotationRfq';
-import { DEFAULT_RATE_SHEETS } from '../data/rateSheetDefaults';
+import { DEFAULT_RATE_SHEETS, getModuleKeyForProduct, loadStoredRateSheets, resolveRateSheets } from '../data/rateSheetDefaults';
 import {
   PRODUCT_TYPES,
   formatDisplayDate,
@@ -32,6 +35,38 @@ import {
   readPaymentTerm,
   FALLBACK_LEADS
 } from '../data/craneTemplates';
+
+const eotScopeItems = [
+  { key: 'includeRail', label: 'Runway Rail', pattern: /^(?:supply of )?(?:runway )?rail\b/i },
+  { key: 'includeBusbar', label: 'DSL Bus Bar', pattern: /^(?:supply of )?(?:(?:shrouded|dsl) )?bus\s*bar\b/i },
+  { key: 'includeGantry', label: 'Gantry Girder', pattern: /^(?:(?:design, manufactur(?:e|ing) (?:and|&) )?supply of )?gantry girder\b/i }
+];
+
+const eotSupplyFromItems = (items = []) => Object.fromEntries(eotScopeItems.map(({ key, pattern }) => [
+  key, items.some((item) => pattern.test(item.itemName || ''))
+]));
+
+function readSavedAreaSections(items) {
+  const sections = new Map();
+  for (const item of items) {
+    const match = /^\[([^\]]+)\]\s+(.+)$/s.exec(item.itemName || '');
+    if (!match) return [];
+    const [, areaName, description] = match;
+    const detail = String(item.description || '');
+    const dimension = (label) => detail.match(new RegExp('(?:^|\\|\\s*)' + label + ':\\s*([^|]+)'))?.[1]?.trim() || '';
+    if (!sections.has(areaName)) sections.set(areaName, { areaName, rows: [] });
+    sections.get(areaName).rows.push({
+      description,
+      qty: item.quantity,
+      uom: item.unit,
+      span: dimension('Span'),
+      liftHeight: dimension('HOL'),
+      bayLength: dimension('Bay'),
+      unitPrice: item.unitPrice
+    });
+  }
+  return [...sections.values()];
+}
 
 const isTechnicalZero = (value) =>
   /^[-+]?0+(?:\.0+)?(?:\s*(?:%|mm|cm|m|mtr|meters?|kg|t|ton|mt|nos?\.?|kw|m\/min))?$/i.test(String(value ?? '').trim());
@@ -122,6 +157,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const [subject, setSubject] = useState(CRANE_TEMPLATES['Single Girder EOT (SGEOT)'].defaultSubject);
   const [specs, setSpecs] = useState(() => CRANE_TEMPLATES['Single Girder EOT (SGEOT)'].specs.map((spec) => ({ ...spec, value: '' })));
   const [additionalTechnicalSheets, setAdditionalTechnicalSheets] = useState([]);
+  const [primaryTechnicalBay, setPrimaryTechnicalBay] = useState('');
+  const [primaryTechnicalTab, setPrimaryTechnicalTab] = useState('');
   const [primaryTechnicalImage, setPrimaryTechnicalImage] = useState('');
   const [includeKbkReferencePhoto, setIncludeKbkReferencePhoto] = useState(false);
   const technicalSheetSequence = useRef(0);
@@ -148,7 +185,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const [calcRail, setCalcRail] = useState('50x40 Square Bar');
   const [calcBusbar, setCalcBusbar] = useState('Silver Line (125A GI Shrouded)');
   const [calcIncludeGantry, setCalcIncludeGantry] = useState(false);
-  const [calcIncludeRailBusbar, setCalcIncludeRailBusbar] = useState(true);
+  const [eotSupply, setEotSupply] = useState({ includeRail: true, includeBusbar: true });
+  const [eotPlateOverrides, setEotPlateOverrides] = useState({});
+  const generatedEotItems = useRef(null);
   const [calcLoadCell, setCalcLoadCell] = useState(false);
   const [calcRrc, setCalcRrc] = useState(false);
   const [calcAntiCollision, setCalcAntiCollision] = useState(false);
@@ -226,14 +265,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     return () => window.removeEventListener('beforeprint', prepare);
   }, []);
   const [showRatePanel, setShowRatePanel] = useState(true);
-  const [rateSheets, setRateSheets] = useState(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem('erp_rate_sheets') || 'null');
-      return cached ? { ...DEFAULT_RATE_SHEETS, ...cached } : DEFAULT_RATE_SHEETS;
-    } catch {
-      return DEFAULT_RATE_SHEETS;
-    }
-  });
+  const [rateSheets, setRateSheets] = useState(() => resolveRateSheets(loadStoredRateSheets()));
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -268,6 +300,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     if (initialWorking.bayLength) setCalcBay(initialWorking.bayLength);
     if (initialWorking.qty) setCalcQty(initialWorking.qty);
     if (initialWorking.hoistMake) setCalcHoistMake(initialWorking.hoistMake);
+    if (initialWorking.eotSupply) {
+      const { includeRail, includeBusbar, includeGantry } = initialWorking.eotSupply;
+      setEotSupply({ includeRail, includeBusbar });
+      setCalcIncludeGantry(includeGantry === true);
+    }
+    setEotPlateOverrides({});
     if (initialWorking.workingRef && !initialWorking.leadMeta) setLeadRef(initialWorking.workingRef);
     if (initialWorking.priceMode === 'multi' && Array.isArray(initialWorking.areaSections)) {
       setPriceMode('multi');
@@ -420,13 +458,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       if (res.ok) {
         const list = await res.json();
         if (Array.isArray(list) && list.length > 0) {
-          const merged = { ...DEFAULT_RATE_SHEETS };
+          const merged = loadStoredRateSheets();
           list.forEach((item) => {
             try {
               merged[item.moduleKey] = JSON.parse(item.ratesJson);
             } catch {}
           });
-          setRateSheets(merged);
+          setRateSheets(resolveRateSheets(merged));
           localStorage.setItem('erp_rate_sheets', JSON.stringify(merged));
         }
       }
@@ -715,12 +753,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const result = calculateEotCosting({
       isDoubleGirder: type.includes('DGEOT'),
       capacity: cap, span, hol, bayLength: bay, qty, hoistMake,
-      gantrySection: calcGantry, railSection: calcRail, busbarMake: calcBusbar,
-      includeGantry: calcIncludeGantry, includeRailBusbar: calcIncludeRailBusbar,
-      includeLoadCell: calcLoadCell, includeRrc: calcRrc, includeAntiCollision: calcAntiCollision,
-      profitMarginPct: calcProfitPct, customSheet: rateSheets.EOT_SHARED
+      ...getEotCostingOptions()
     });
-    setItems(result.lineItems);
+    applyGeneratedEotWorking(result.lineItems);
     return result;
   };
 
@@ -730,6 +765,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setIncludeKbkReferencePhoto(false);
     setPrimaryTechnicalImage('');
     setAdditionalTechnicalSheets([]);
+    setPrimaryTechnicalBay('');
+    setPrimaryTechnicalTab('');
     setProductType(newType);
     setSubject(CRANE_TEMPLATES[newType].defaultSubject);
     setCalcAntiCollision(newType.includes('DGEOT'));
@@ -746,6 +783,30 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setRfqInputs({ ...rfqInputs, [key]: value });
     syncProductSpecsAndItems({ [key]: value });
   };
+
+  function getEotCostingOptions() {
+    return {
+      gantrySection: calcGantry, railSection: calcRail, busbarMake: calcBusbar,
+      includeGantry: calcIncludeGantry, ...eotSupply, plateOverrides: eotPlateOverrides,
+      includeLoadCell: calcLoadCell, includeRrc: calcRrc, includeAntiCollision: calcAntiCollision,
+      profitMarginPct: calcProfitPct, customSheet: rateSheets[getModuleKeyForProduct(productType)]
+    };
+  }
+
+  function specsWithEotScope(current, lineItems) {
+    const scope = eotSupplyFromItems(lineItems);
+    const sections = { includeRail: calcRail, includeBusbar: calcBusbar, includeGantry: calcGantry };
+    const rows = eotScopeItems.map(({ key, label }) => ({
+      key: label, value: scope[key] ? sections[key] : 'Excluded from our supply'
+    }));
+    return [...current.filter((row) => !rows.some(({ key }) => key === row.key)), ...rows];
+  }
+
+  function applyGeneratedEotWorking(lineItems) {
+    generatedEotItems.current = lineItems;
+    setItems(lineItems);
+    setSpecs((current) => specsWithEotScope(current, lineItems));
+  }
 
   const handleRunCostingCalculator = () => {
     const isDG = productType.includes('DGEOT');
@@ -848,6 +909,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const { inputs, rotation, specValues } = readQuotationRfq(lead);
     setRfqInputs(inputs);
     setAdditionalTechnicalSheets([]);
+    setPrimaryTechnicalBay('');
+    setPrimaryTechnicalTab('');
     setPrimaryTechnicalImage('');
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
@@ -960,7 +1023,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   };
 
   const parseTableTextAndHtml = (html, text) => {
-    if (html && html.includes('<table')) {
+    if (!text?.includes('\t') && html && html.includes('<table')) {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const trs = Array.from(doc.querySelectorAll('tr'));
       const htmlRows = trs
@@ -1013,7 +1076,28 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     return { ok: false, rows: [] };
   };
 
+  const applyTechnicalBayTabs = (tabs) => {
+    const [primaryBay, ...remainingBays] = tabs.flatMap(({ name, bays }) => bays.map((bay) => ({
+      ...bay, technicalTab: name || '', kind: 'technical-bay'
+    })));
+    const baySheets = remainingBays.map((bay) => ({ ...bay, editorId: ++technicalSheetSequence.current }));
+    setPrimaryTechnicalBay(primaryBay.title);
+    setPrimaryTechnicalTab(primaryBay.technicalTab);
+    setSpecs(primaryBay.specs);
+    setAdditionalTechnicalSheets((previous) => [...baySheets, ...previous.filter((sheet) => sheet.kind !== 'technical-bay')]);
+  };
+
   const applyParsedTechnicalRows = (rawRows, sourceLabel) => {
+    const bays = parseTechnicalBayMatrix(rawRows);
+    if (bays.length > 0) {
+      applyTechnicalBayTabs([{ bays }]);
+      setStatusMessage({
+        type: 'info',
+        text: 'Imported ' + bays[0].specs.length + ' technical parameters for ' + bays.length + ' bays from ' + sourceLabel + '.'
+      });
+      return;
+    }
+
     const parsedSpecs = [];
     let currentGroup = '';
 
@@ -1062,6 +1146,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       return;
     }
 
+    setPrimaryTechnicalBay('');
+    setPrimaryTechnicalTab('');
+    setAdditionalTechnicalSheets((previous) => previous.filter((sheet) => sheet.kind !== 'technical-bay'));
     setSpecs(parsedSpecs);
     setStatusMessage({
       type: 'info',
@@ -1069,16 +1156,60 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     });
   };
 
+  const readQuotationWorkbook = async (file) => {
+    const book = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    return book.SheetNames.map((name) => {
+      const worksheet = book.Sheets[name];
+      const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+      const technicalRows = rows.map((row) => [...row]);
+      const isBayHeading = (value) => /^(?:bay|area)\s*[-:#]?\s*\d+\b/i.test(String(value));
+      const bayHeading = rows.find((row) => row.filter(isBayHeading).length >= 2);
+      const firstBay = bayHeading?.findIndex(isBayHeading) ?? -1;
+      if (worksheet['!ref'] && firstBay >= 0) {
+        const origin = XLSX.utils.decode_range(worksheet['!ref']).s;
+        // Restore horizontal Excel merges for the technical comparison.
+        for (const { s: start, e: end } of worksheet['!merges'] || []) {
+          if (start.c >= end.c || start.c - origin.c < firstBay) continue;
+          const row = technicalRows[start.r - origin.r];
+          const value = row?.[start.c - origin.c];
+          if (value === '' || value == null) continue;
+          for (let col = start.c + 1; col <= end.c; col += 1) row[col - origin.c] = value;
+        }
+      }
+      return { name, label: file.name + ' · ' + name, rows, technicalRows, bays: parseTechnicalBayMatrix(technicalRows) };
+    });
+  };
+
+  const applyCombinedQuotationWorkbook = (tabs) => {
+    const technicalTabs = tabs.filter((tab) => tab.bays.length > 0);
+    if (!technicalTabs.length) return false;
+    const message = ' Also imported ' + technicalTabs.length + ' technical tab(s).';
+    for (const tab of tabs) {
+      if (technicalTabs.includes(tab)) continue;
+      if (applyParsedCommercialRows(tab.rows, tab.label, true, message)) {
+        applyTechnicalBayTabs(technicalTabs);
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleTechnicalExcelUpload = async (file) => {
     if (!file) return;
     try {
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-      applyParsedTechnicalRows(rawRows, `"${file.name}"`);
+      const tabs = await readQuotationWorkbook(file);
+      if (applyCombinedQuotationWorkbook(tabs)) return;
+      const technicalTabs = tabs.filter((tab) => tab.bays.length > 0);
+      if (technicalTabs.length) {
+        applyTechnicalBayTabs(technicalTabs);
+        const columns = technicalTabs.reduce((sum, tab) => sum + tab.bays.length, 0);
+        setStatusMessage({ type: 'info', text: 'Imported ' + technicalTabs.length + ' technical tab(s) with '
+          + columns + ' bay columns from ' + file.name + '.' });
+        return;
+      }
+      applyParsedTechnicalRows(tabs[0]?.technicalRows || [], tabs[0]?.label || file.name);
     } catch (err) {
-      setStatusMessage({ type: 'danger', text: `Failed to read technical Excel file: ${err?.message || 'Unknown error'}` });
+      setStatusMessage({ type: 'danger', text: 'Failed to read technical Excel file: ' + err.message });
     }
   };
 
@@ -1104,8 +1235,26 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setShowTechPasteBox(true);
   };
 
-  const applyParsedCommercialRows = (rawRows, sourceLabel) => {
+  const applyParsedCommercialRows = (rawRows, sourceLabel, quiet = false, technicalMessage = '') => {
     try {
+      const bayCosting = parseBayCostingSchedule(rawRows);
+      if (bayCosting && !bayCosting.sections.length) {
+        if (!quiet) setStatusMessage({ type: 'danger', text: 'The bay costing table has no readable price amounts.' });
+        return false;
+      }
+      if (bayCosting) {
+        setPriceMode('multi');
+        setAreaSections(bayCosting.sections);
+        setCommercialColumnsMode('full');
+        const lineCount = bayCosting.sections.reduce((sum, section) => sum + section.rows.length, 0);
+        const message = 'Imported ' + bayCosting.sourceRows + ' costing rows across ' + bayCosting.sections.length
+          + ' bays (' + lineCount + ' supply and installation lines) from ' + sourceLabel + '.';
+        setStatusMessage({
+          type: bayCosting.warnings.length ? 'danger' : 'info',
+          text: [message + technicalMessage, ...bayCosting.warnings].join(' ')
+        });
+        return true;
+      }
 
       const cleanNum = (v) => {
         if (typeof v === 'number') return v;
@@ -1200,7 +1349,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
           setAreaSections(validSections);
           setStatusMessage({
             type: 'info',
-            text: `✅ Imported ${validSections.length} Area/Bay section(s) with ${totalRows} line items from ${sourceLabel}.`
+            text: `✅ Imported ${validSections.length} Area/Bay section(s) with ${totalRows} line items from ${sourceLabel}.` + technicalMessage
           });
         } else {
           setPriceMode('single');
@@ -1216,30 +1365,41 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
           }
           setStatusMessage({
             type: 'info',
-            text: `✅ Imported ${totalRows} line item(s) into Single Offer from ${sourceLabel}.`
+            text: `✅ Imported ${totalRows} line item(s) into Single Offer from ${sourceLabel}.` + technicalMessage
           });
         }
-      } else {
+        return true;
+      }
+      if (!quiet) {
         setStatusMessage({
           type: 'danger',
-          text: `Could not detect a commercial table in ${sourceLabel}. Ensure columns include Description/Option and Unit Price/Rate.`
+          text: 'No commercial table found in ' + sourceLabel
+            + '. Use Description and Unit Price, or Bay, Equipment, Supply and Installation.'
         });
       }
+      return false;
     } catch (err) {
-      setStatusMessage({ type: 'danger', text: `Excel import error: ${err.message}` });
+      if (quiet) throw err;
+      setStatusMessage({ type: 'danger', text: 'Excel import error: ' + err.message });
+      return false;
     }
   };
 
   const handleCommercialExcelUpload = async (file) => {
     if (!file) return;
     try {
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-      applyParsedCommercialRows(rawRows, `"${file.name}"`);
+      const tabs = await readQuotationWorkbook(file);
+      if (applyCombinedQuotationWorkbook(tabs)) return;
+      for (const tab of tabs) {
+        if (!tab.bays.length && applyParsedCommercialRows(tab.rows, tab.label, true)) return;
+      }
+      setStatusMessage({
+        type: 'danger',
+        text: 'No commercial price table found in ' + file.name
+          + '. Technical specifications belong under Step 2 → Upload Technical Excel.'
+      });
     } catch (err) {
-      setStatusMessage({ type: 'danger', text: `Excel import error: ${err.message}` });
+      setStatusMessage({ type: 'danger', text: 'Excel import error: ' + err.message });
     }
   };
 
@@ -1408,32 +1568,30 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     if (productType.includes('EOT')) {
       if (cap < 1) {
         return {
-          isKbk: false,
+          isEot: true,
           rows: [],
-          structureWorking: null,
           total: 0,
-          warning: `EOT cranes (${productType}) start from 1T capacity. For ${Math.round(cap * 1000)} Kg (${cap}T), select KBK / LCS Crane or Electric Chain Hoist.`
+          warning: `EOT cranes start from 1T. For ${Math.round(cap * 1000)} kg, select KBK / LCS Crane or Electric Chain Hoist.`
         };
       }
-      const res = calculateEotCosting({
+      const dimensions = { span, hol, bayLength: Number(calcBay) || 0 };
+      const result = calculateEotCosting({
+        ...getEotCostingOptions(),
+        ...dimensions,
+        ...cfg.eotSupply,
         isDoubleGirder: productType.includes('DGEOT'),
         capacity: cap,
-        span,
-        hol,
-        bayLength: bay,
         qty,
         hoistMake: calcHoistMake || 'Malgudi',
-        profitMarginPct: Number(cfg.eotMarginPct) || 25,
-        customSheet: rateSheets.EOT_SHARED
+        profitMarginPct: cfg.eotMarginPct
       });
-      const rows = (res.lineItems || []).map((it) => ({
-        description: it.itemName,
-        qty: it.quantity,
-        uom: it.unit,
-        unitPrice: it.unitPrice
-      }));
-      const total = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
-      return { isKbk: false, rows, structureWorking: null, total, warning: '' };
+      return {
+        isEot: true,
+        lineItems: result.lineItems,
+        rows: eotWorkingRows(result.lineItems, dimensions),
+        summary: result.summary,
+        total: result.summary.projectCostWithMargin
+      };
     }
     const tpl = CRANE_TEMPLATES[productType];
     const rows = (tpl?.defaultItems || []).map((it) => ({
@@ -1456,7 +1614,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       includeTransport: true,
       kbkMarkupPct: 35,
       structureMarginPct: 35,
-      eotMarginPct: calcProfitPct || 25,
+      eotMarginPct: calcProfitPct,
+      eotSupply: { ...eotSupply, includeGantry: calcIncludeGantry },
       kbkPriceOverride: '',
       supportRateOverride: '',
       icOverride: '',
@@ -1914,19 +2073,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       bayLength: calcBay,
       qty: calcQty,
       hoistMake: refQuote.hoistMake || calcHoistMake,
-      gantrySection: calcGantry,
-      railSection: calcRail,
-      busbarMake: calcBusbar,
-      includeGantry: calcIncludeGantry,
-      includeRailBusbar: calcIncludeRailBusbar,
-      includeLoadCell: calcLoadCell,
-      includeRrc: calcRrc,
-      includeAntiCollision: calcAntiCollision,
-      profitMarginPct: calcProfitPct,
-      customSheet: rateSheets.EOT_SHARED
+      ...getEotCostingOptions()
     });
 
     if (refQuote.items && refQuote.items.length > 0) {
+      const { includeRail, includeBusbar, includeGantry } = eotSupplyFromItems(refQuote.items);
+      setEotSupply({ includeRail, includeBusbar });
+      setCalcIncludeGantry(includeGantry);
       setItems(
         refQuote.items.map((it) => ({
           itemName: it.itemName,
@@ -1949,7 +2102,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         updatedItems[0] = { ...updatedItems[0], unitPrice: refQuote.craneUnitPrice };
       }
       setItems(updatedItems);
-      setSpecs(computed.specs);
+      setSpecs(specsWithEotScope(computed.specs, updatedItems));
     }
 
     setCalcCap(refQuote.capacity || calcCap);
@@ -1967,11 +2120,13 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       setStatusMessage({ type: 'danger', text: 'Step 1: Please enter or select a Customer / Company Name before proceeding.' });
       return;
     }
-    setStatusMessage({ type: '', text: '' });
-    setStep((s) => Math.min(4, s + 1));
+    navigateToStep(Math.min(4, step + 1));
   };
 
   const navigateToStep = (targetStep) => {
+    if (step === 2 && targetStep > 2 && pendingEotWorking) {
+      applyGeneratedEotWorking(pendingEotWorking.lineItems);
+    }
     setStatusMessage({ type: '', text: '' });
     if (targetStep < 4) {
       // Clear locked saved record when reversing back to edit so Step 4 PDF reflects live edits
@@ -2012,6 +2167,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       return matchingId ? records.map((entry) => entry.id === quote.id ? quote : entry) : [quote, ...records];
     };
 
+    const pendingEotItems = pendingEotWorking?.lineItems;
     const payload = {
       companyId: userSession.companyId,
       quoteNumber: existing?.quoteNumber || reference,
@@ -2025,7 +2181,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       customerPhone,
       productType,
       subject,
-      technicalSpecsJson: serializeTechnicalSheets(),
+      technicalSpecsJson: serializeTechnicalSheets(pendingEotItems ? specsWithEotScope(specs, pendingEotItems) : specs),
       validityDays: Number(validityDays) || 30,
       packingForwarding: Number(packingForwarding) || 0,
       gstRate: Number(gstRate) || 18,
@@ -2035,7 +2191,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       commercialTerms,
       status: existing?.status || 'DRAFT',
       createdBy: preparedBy || userSession.name,
-      items: effectiveItems.map((it) => ({
+      items: (pendingEotItems || effectiveItems).map((it) => ({
         itemName: it.itemName,
         description: it.description,
         quantity: Number(it.quantity) || 1,
@@ -2083,6 +2239,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         localStorage.setItem(storageKey, JSON.stringify(replaceSaved(cached, saved)));
         saveLocation = 'in this browser';
       }
+      if (pendingEotItems) applyGeneratedEotWorking(pendingEotItems);
       setSavedQuotes((records) => replaceSaved(records, saved));
       setSavedQuoteRecord(saved);
       setCustomQuoteNumber(saved.quoteNumber);
@@ -2167,19 +2324,18 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     restoreCommercialTerms(quote.commercialTerms);
     if (quote.createdBy) setPreparedBy(quote.createdBy);
     loadTechnicalSheets(quote);
-    setPriceMode('single');
-    if (Array.isArray(quote.items)) {
-      setItems(
-        quote.items.map((it) => ({
-          itemName: it.itemName,
-          description: it.description || '',
-          quantity: it.quantity || 1,
-          unit: it.unit || 'NOS',
-          unitPrice: it.unitPrice || 0
-        }))
-      );
-    }
-    else setItems([]);
+    const savedItems = (quote.items || []).map((it) => ({
+      itemName: it.itemName,
+      description: it.description || '',
+      quantity: it.quantity || 1,
+      unit: it.unit || 'NOS',
+      unitPrice: it.unitPrice || 0
+    }));
+    const savedAreas = readSavedAreaSections(savedItems);
+    setPriceMode(savedAreas.length ? 'multi' : 'single');
+    if (savedAreas.length) setAreaSections(savedAreas);
+    generatedEotItems.current = parseTechnicalSheets(quote.technicalSpecsJson).generatedEotItems ? savedItems : null;
+    setItems(savedItems);
     setSavedQuoteRecord(quote);
     setSubTab('builder');
     const savedStep = Number(parseTechnicalSheets(quote.technicalSpecsJson).wizardStep);
@@ -2188,6 +2344,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
   const startNewQuotation = () => {
     setKbkCosting(null);
+    setEotPlateOverrides({});
+    setEotSupply({ includeRail: true, includeBusbar: true });
+    setCalcIncludeGantry(false);
     setRfqDate('');
     setValidityDays(30);
     restoreCommercialTerms(DEFAULT_COMMERCIAL_TERMS);
@@ -2200,6 +2359,8 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setRfqInputs(inputs);
     syncProductSpecsAndItems({ ...inputs, reset: true });
     setAdditionalTechnicalSheets([]);
+    setPrimaryTechnicalBay('');
+    setPrimaryTechnicalTab('');
     setPrimaryTechnicalImage('');
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
@@ -2237,6 +2398,14 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const loadTechnicalSheets = (quote) => {
     const technical = parseTechnicalSheets(quote.technicalSpecsJson);
     setKbkCosting(technical.kbkCosting ?? null);
+    if (resolveSavedProduct(quote)?.includes('EOT')) {
+      const oldScope = quote.items?.length ? eotSupplyFromItems(quote.items)
+        : { includeRail: true, includeBusbar: true, includeGantry: false };
+      const { includeRail, includeBusbar, includeGantry } = { ...oldScope, ...technical.eotSupply };
+      setEotSupply({ includeRail, includeBusbar });
+      setCalcIncludeGantry(includeGantry);
+    }
+    setEotPlateOverrides(technical.eotPlateOverrides || {});
     const template = CRANE_TEMPLATES[resolveSavedProduct(quote)] || CRANE_TEMPLATES['Single Girder EOT (SGEOT)'];
     setSpecs(technical.specs ?? template.specs.map((spec) => ({ ...spec, value: '' })));
     setRfqInputs({ ...emptyRfqInputs(), ...technical.rfqInputs });
@@ -2244,22 +2413,30 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       ...sheet, editorId: ++technicalSheetSequence.current
     })));
     setPrimaryTechnicalImage(technical.primaryTechnicalImage || '');
+    setPrimaryTechnicalBay(technical.primaryTechnicalBay || '');
+    setPrimaryTechnicalTab(technical.primaryTechnicalTab || '');
     setIncludeKbkReferencePhoto(technical.includeKbkReferencePhoto === true);
     setRfqDate(technical.rfqDate || '');
     setShowDiagramInOffer(technical.showDiagramInOffer === true);
     setCommercialColumnsMode(technical.commercialColumnsMode === 'simple' ? 'simple' : 'full');
   };
 
-  const serializeTechnicalSheets = () => JSON.stringify({
-    specs,
+  const serializeTechnicalSheets = (scopeSpecs = specs) => JSON.stringify({
+    specs: scopeSpecs,
     additionalSheets: additionalTechnicalSheets,
     primaryTechnicalImage,
+    ...(primaryTechnicalBay ? { primaryTechnicalBay, primaryTechnicalTab } : {}),
     ...(isModularCrane(productType) && includeKbkReferencePhoto ? { includeKbkReferencePhoto: true } : {}),
     rfqDate,
     showDiagramInOffer,
     rfqInputs,
     wizardStep: step,
     commercialColumnsMode,
+    ...(isEotSelected ? {
+      eotSupply: { ...eotSupply, includeGantry: calcIncludeGantry },
+      eotPlateOverrides,
+      generatedEotItems: priceMode === 'single' && (items === generatedEotItems.current || Boolean(pendingEotWorking))
+    } : {}),
     ...(isModularCrane(productType) && kbkCosting ? { kbkCosting } : {})
   });
 
@@ -2338,6 +2515,14 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   };
 
   const isHoistProduct = productType.includes('Wire Rope Hoist') || productType.includes('Chain Hoist');
+  const liveEotWorking = step === 2 && isEotSelected
+    && Number(calcCap) >= 1 && [calcSpan, calcHol, calcQty].every((value) => Number(value) > 0)
+    && ['Carlstahl', 'Malgudi'].includes(calcHoistMake)
+    ? computeModalWorkingPreview({ eotMarginPct: calcProfitPct, eotSupply })
+    : null;
+  const pendingEotWorking = priceMode === 'single' && (!items.length || items === generatedEotItems.current)
+    ? liveEotWorking
+    : null;
 
   const addHoistTechnicalSheet = () => {
     if (!selectedHoist) return;
@@ -2424,19 +2609,34 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const recordedEnquiryDate = matchingEnquiries.length === 1 ? matchingEnquiries[0].Date : '';
   const enquiryDate = formatAnnexureDate(previewTechnical.rfqDate) || formatAnnexureDate(recordedEnquiryDate);
   const previewTechnicalSheets = [
-    { title: previewData.productType, specs: previewTechnical.specs ?? [], image: previewTechnical.primaryTechnicalImage },
+    { title: previewTechnical.primaryTechnicalBay || previewData.productType, specs: previewTechnical.specs ?? [],
+      image: previewTechnical.primaryTechnicalImage, technicalTab: previewTechnical.primaryTechnicalTab || '',
+      kind: previewTechnical.primaryTechnicalBay ? 'technical-bay' : undefined },
     ...previewTechnical.additionalSheets
   ];
   const resolvedPreviewProduct = resolveSavedProduct(previewData);
   const isHoistPrint = resolvedPreviewProduct.includes('Wire Rope Hoist') || resolvedPreviewProduct.includes('Chain Hoist');
-  const modularRequirements = !isHoistPrint && isModularCrane(resolvedPreviewProduct)
+  const comparedRequirements = isModularCrane(resolvedPreviewProduct)
     ? [previewTechnicalSheets[0], ...previewTechnicalSheets.slice(1).filter((sheet) => sheet.kind === 'modular')]
     : [];
-  const printTechnicalSheets = isHoistPrint
-    ? [previewTechnicalSheets[0]]
-    : modularRequirements.length > 1
+  const importedTechnicalTabs = new Map();
+  if (previewTechnical.primaryTechnicalBay) {
+    for (const sheet of previewTechnicalSheets.filter((entry) => entry.kind === 'technical-bay')) {
+      const title = sheet.technicalTab || previewData.productType;
+      if (!importedTechnicalTabs.has(title)) importedTechnicalTabs.set(title, []);
+      importedTechnicalTabs.get(title).push(sheet);
+    }
+  }
+  const printTechnicalSheets = importedTechnicalTabs.size
     ? [
-        { title: previewData.productType, requirements: modularRequirements },
+        ...Array.from(importedTechnicalTabs, ([title, requirements]) => ({ title, requirements })),
+        ...previewTechnicalSheets.filter((sheet) => sheet.kind !== 'technical-bay')
+      ]
+    : isHoistPrint
+    ? [previewTechnicalSheets[0]]
+    : comparedRequirements.length > 1
+    ? [
+        { title: previewData.productType, requirements: comparedRequirements },
         ...previewTechnicalSheets.slice(1).filter((sheet) => sheet.kind !== 'modular')
       ]
     : previewTechnicalSheets;
@@ -2462,7 +2662,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
             {sheet.requirements ? (
               requirements.map((requirement, index) => (
                 <th scope="col" key={index}>
-                  {index > 0 && requirement.title.trim() ? requirement.title : `Requirement ${index + 1}`}
+                  {(requirement.kind === 'technical-bay' || index > 0) && requirement.title.trim() ? requirement.title : `Requirement ${index + 1}`}
                 </th>
               ))
             ) : (
@@ -2480,7 +2680,15 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               )}
               <tr>
                 <td style={{ width: '38%', fontWeight: 600 }}>{spec.key}</td>
-                {indexed.map((values, column) => <td key={column}>{technicalValue(values.get(key)?.value)}</td>)}
+                {(() => {
+                  const values = indexed.map((column) => technicalValue(column.get(key)?.value));
+                  const cells = sheet.requirements
+                    ? mergeTechnicalBayValues(values)
+                    : values.map((value) => ({ value, colSpan: 1 }));
+                  return cells.map(({ value, colSpan }, column) => (
+                    <td key={column} colSpan={colSpan}>{value}</td>
+                  ));
+                })()}
               </tr>
             </React.Fragment>
           ))}
@@ -2515,6 +2723,15 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const printedSubject = isKbkOffer
     ? (defaultKbkSubject ? kbkSubject : currentSubject)
     : currentSubject;
+
+  const quotedEotScope = isEotSelected && eotSupplyFromItems(priceMode === 'multi'
+    ? areaSections.flatMap((section) => section.rows.map((row) => ({ itemName: row.description })))
+    : previewData.items);
+  const runwayScopeText = quotedEotScope && eotScopeItems.filter(({ key }) => quotedEotScope[key])
+    .map(({ label }) => label).join(', ');
+
+  const enquirySubject = (printedSubject || '').replace(/^offer\b(?:\s+for\b)?[\s:–—-]*/i, '')
+    .replace(/\.+$/, '').trim() || previewData.productType;
 
   const renderQuotationFooter = () => (
     <footer className="quotation-page-footer">
@@ -3296,7 +3513,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                     <label className="form-label">No. of Cranes &amp; Profit %</label>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <input type="number" className="input-field" value={calcQty} min="1" onChange={(e) => updateRfqValue('qty', e.target.value)} />
-                      <input type="number" className="input-field" value={calcProfitPct} onChange={(e) => setCalcProfitPct(e.target.value)} />
+                      <input type="number" className="input-field" aria-label="Crane profit margin (%)" value={calcProfitPct} onChange={(e) => setCalcProfitPct(e.target.value)} />
                     </div>
                   </div>
                 </div>
@@ -3312,7 +3529,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   </div>
                   <div className="form-group">
                     <label className="form-label">Runway Rail</label>
-                    <select className="select-field" value={calcRail} onChange={(e) => setCalcRail(e.target.value)}>
+                    <select className="select-field" value={calcRail} disabled={!eotSupply.includeRail} onChange={(e) => setCalcRail(e.target.value)}>
                       {Object.keys(RAIL_RATES).map((r) => (
                         <option key={r} value={r}>{r} (₹{RAIL_RATES[r]}/m)</option>
                       ))}
@@ -3320,7 +3537,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   </div>
                   <div className="form-group">
                     <label className="form-label">DSL Bus Bar</label>
-                    <select className="select-field" value={calcBusbar} onChange={(e) => setCalcBusbar(e.target.value)}>
+                    <select className="select-field" value={calcBusbar} disabled={!eotSupply.includeBusbar} onChange={(e) => setCalcBusbar(e.target.value)}>
                       {Object.keys(BUSBAR_RATES).map((b) => (
                         <option key={b} value={b}>{b} (₹{BUSBAR_RATES[b]}/m)</option>
                       ))}
@@ -3329,12 +3546,17 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 </div>
 
                 <div className="calc-checks">
-                  <label><input type="checkbox" checked={calcIncludeRailBusbar} onChange={(e) => setCalcIncludeRailBusbar(e.target.checked)} /> Include Rail &amp; Busbar</label>
+                  <label><input type="checkbox" checked={eotSupply.includeRail} onChange={(e) => setEotSupply({ ...eotSupply, includeRail: e.target.checked })} /> Include Runway Rail</label>
+                  <label><input type="checkbox" checked={eotSupply.includeBusbar} onChange={(e) => setEotSupply({ ...eotSupply, includeBusbar: e.target.checked })} /> Include DSL Bus Bar</label>
                   <label><input type="checkbox" checked={calcIncludeGantry} onChange={(e) => setCalcIncludeGantry(e.target.checked)} /> Include Gantry Girder</label>
                   <label><input type="checkbox" checked={calcLoadCell} onChange={(e) => setCalcLoadCell(e.target.checked)} /> Load Cell</label>
                   <label><input type="checkbox" checked={calcRrc} onChange={(e) => setCalcRrc(e.target.checked)} /> Radio Remote</label>
                   <label><input type="checkbox" checked={calcAntiCollision} onChange={(e) => setCalcAntiCollision(e.target.checked)} /> Anti-Collision</label>
                 </div>
+
+                {liveEotWorking && (
+                  <WorkingCostTable title="EOT Working Cost" rows={liveEotWorking.rows} total={liveEotWorking.total} />
+                )}
 
                 {matchingReferences.length > 0 && (
                   <div className="ref-matches-box">
@@ -3375,7 +3597,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
             <div className="info-card">
               <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
-                <h3>Step 2B: ANNEXURE-1 Technical Specifications ({productType})</h3>
+                <h3>Step 2B: ANNEXURE-1 Technical Specifications ({primaryTechnicalBay || productType})</h3>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                   <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                     📊 Upload Technical Excel
@@ -3530,7 +3752,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               {!isHoistProduct && additionalTechnicalSheets.map((sheet, index) => (
                 <section className="info-card" key={sheet.editorId}>
                   <div className="card-head-row">
-                    <h4>Technical Sheet {index + 2}</h4>
+                    <h4>{sheet.technicalTab ? sheet.technicalTab + ' · ' + sheet.title : 'Technical Sheet ' + (index + 2)}</h4>
                     <button type="button" className="btn-secondary" onClick={() =>
                       setAdditionalTechnicalSheets((sheets) => sheets.filter((_, i) => i !== index))
                     }>Remove Sheet</button>
@@ -3624,6 +3846,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               onApplyNonEotSheet={handleApplyNonEotSheet}
               rfqInputs={rfqInputs}
               kbkCosting={kbkCosting}
+              eotSummary={liveEotWorking?.summary}
+              eotPlateOverrides={eotPlateOverrides}
+              onEotPlateOverridesChange={setEotPlateOverrides}
             />
           )}
         </div>
@@ -3854,42 +4079,57 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                       )}
                       </>
                     )}
+                    {preview.isEot && (
+                      <div className="calc-checks">
+                        <label><input type="checkbox" checked={workingModal.eotSupply.includeRail}
+                          onChange={(event) => setWorkingModal({ ...workingModal, eotSupply: { ...workingModal.eotSupply, includeRail: event.target.checked } })} /> Include Runway Rail</label>
+                        <label><input type="checkbox" checked={workingModal.eotSupply.includeBusbar}
+                          onChange={(event) => setWorkingModal({ ...workingModal, eotSupply: { ...workingModal.eotSupply, includeBusbar: event.target.checked } })} /> Include DSL Bus Bar</label>
+                        <label><input type="checkbox" checked={workingModal.eotSupply.includeGantry}
+                          onChange={(event) => setWorkingModal({ ...workingModal, eotSupply: { ...workingModal.eotSupply, includeGantry: event.target.checked } })} /> Include Gantry Girder</label>
+                      </div>
+                    )}
                     {preview.warning && (
                       <div className="alert-box alert-danger" style={{ marginBottom: '10px', fontSize: '12.5px' }}>
                         ⚠️ {preview.warning}
                       </div>
                     )}
 
-                    <div className="table-scroll" style={{ marginBottom: '12px' }}>
-                      <table className="quotes-table">
-                        <thead>
-                          <tr>
-                            <th>Sr</th>
-                            <th>Description</th>
-                            <th>Qty</th>
-                            <th>UOM</th>
-                            <th style={{ textAlign: 'right' }}>Unit Price (₹)</th>
-                            <th style={{ textAlign: 'right' }}>Total (₹)</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {preview.rows.map((r, i) => (
-                            <tr key={i}>
-                              <td>{i + 1}</td>
-                              <td>{r.description}</td>
-                              <td>{r.qty}</td>
-                              <td>{r.uom || 'NOS'}</td>
-                              <td style={{ textAlign: 'right' }}>{formatINR(r.unitPrice)}</td>
-                              <td style={{ textAlign: 'right' }}><strong>{formatINR((r.qty || 0) * (r.unitPrice || 0))}</strong></td>
+                    {preview.isEot || preview.isKbk ? (
+                      <WorkingCostTable title={preview.isEot ? 'EOT Working Cost' : 'KBK / LCS Working Cost'}
+                        rows={preview.rows} total={preview.total} />
+                    ) : (
+                      <div className="table-scroll" style={{ marginBottom: '12px' }}>
+                        <table className="quotes-table">
+                          <thead>
+                            <tr>
+                              <th>Sr</th>
+                              <th>Description</th>
+                              <th>Qty</th>
+                              <th>UOM</th>
+                              <th style={{ textAlign: 'right' }}>Unit Price (₹)</th>
+                              <th style={{ textAlign: 'right' }}>Total (₹)</th>
                             </tr>
-                          ))}
-                          <tr style={{ fontWeight: 700, background: '#f1f5f9' }}>
-                            <td colSpan="5" style={{ textAlign: 'right' }}>Total Basic Cost</td>
-                            <td style={{ textAlign: 'right' }}>{formatINR(preview.total)}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {preview.rows.map((r, i) => (
+                              <tr key={i}>
+                                <td>{i + 1}</td>
+                                <td>{r.description}</td>
+                                <td>{r.qty}</td>
+                                <td>{r.uom || 'NOS'}</td>
+                                <td style={{ textAlign: 'right' }}>{formatINR(r.unitPrice)}</td>
+                                <td style={{ textAlign: 'right' }}><strong>{formatINR((r.qty || 0) * (r.unitPrice || 0))}</strong></td>
+                              </tr>
+                            ))}
+                            <tr style={{ fontWeight: 700, background: '#f1f5f9' }}>
+                              <td colSpan="5" style={{ textAlign: 'right' }}>Total Basic Cost</td>
+                              <td style={{ textAlign: 'right' }}>{formatINR(preview.total)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                       <button type="button" className="btn-secondary" onClick={() => setWorkingModal(null)}>Cancel</button>
@@ -3897,9 +4137,16 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                         type="button"
                         className="submit-btn"
                         style={{ width: 'auto', padding: '8px 18px' }}
+                        disabled={!preview.rows.length}
                         onClick={() => {
                           setPriceMode('single');
-                          setItems(
+                          if (preview.isEot) {
+                            const { includeRail, includeBusbar, includeGantry } = workingModal.eotSupply;
+                            setEotSupply({ includeRail, includeBusbar });
+                            setCalcIncludeGantry(includeGantry);
+                            setCalcProfitPct(workingModal.eotMarginPct);
+                            applyGeneratedEotWorking(preview.lineItems);
+                          } else setItems(
                             preview.rows.map((r) => ({
                               itemName: r.description,
                               description: [
@@ -3930,9 +4177,9 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
             <div className="image-drop-bar" style={{ marginTop: '10px', marginBottom: '12px' }}>
               <div className="image-drop-zone" style={{ flex: 1 }}>
                 <div>
-                  <strong>📊 Import Commercial Excel (.xlsx / .csv)</strong>
+                  <strong>📊 Import Commercial Excel (.xlsx / .xls / .csv)</strong>
                   <div style={{ fontSize: '11px', color: '#64748b' }}>
-                    Auto-parses Multi-Area / Bay-wise sheets (like Ring Rolling / Grinding / Machine Shop)
+                    Supports bay-wise prices, plus technical and costing tabs in one workbook.
                   </div>
                 </div>
                 <label className="btn-secondary" style={{ fontSize: '11.5px', padding: '5px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -4761,9 +5008,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
               <p style={{ fontSize: '12px', marginBottom: '10px', lineHeight: 1.55 }}>
                 Dear Sir,<br />
-                {isKbkOffer
-                  ? <>We thank you for your enquiry for <strong style={{ color: '#1e3a8a' }}>{`Supply of KBK System${kbkOnly ? '' : ' and Support Structure'}${kbkCapLabel ? ` of ${kbkCapLabel} Capacity` : ''}`}</strong>.</>
-                  : <>We thank you for your enquiry for <strong>{previewData.productType}</strong>.</>} Based on the details of your enquiry, we have considered your specific requirements and are pleased to submit our detailed techno-commercial offer as per the enclosed <strong>ANNEXURE-1 (TD)</strong> &amp; <strong>ANNEXURE-STC</strong>.
+                We thank you for your enquiry for <strong>{enquirySubject}</strong>. Based on the details of your enquiry, we have considered your specific requirements and are pleased to submit our detailed techno-commercial offer as per the enclosed <strong>ANNEXURE-1 (TD)</strong> &amp; <strong>ANNEXURE-STC</strong>.
               </p>
 
               {productImageUrl && (
@@ -5045,6 +5290,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
               <div>
                 <h4>OUR SCOPE</h4>
                 <pre className="print-pre">{previewData.supplierScope}</pre>
+                {quotedEotScope && (
+                  <p className="print-pre">
+                    <strong>Runway supply</strong>{' '}
+                    {runwayScopeText || 'Runway rail, DSL bus bar and gantry girder are outside our supply.'}
+                  </p>
+                )}
               </div>
               <div>
                 <h4>NOTE (CUSTOMER SCOPE)</h4>
