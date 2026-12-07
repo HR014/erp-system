@@ -1982,7 +1982,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       margin: 10,
       filename,
       image: { type: 'jpeg', quality: 0.96 },
-      html2canvas: { scale: 2, useCORS: true, windowWidth: 718 },
+      html2canvas: { scale: 2, useCORS: true, windowWidth: 718, backgroundColor: '#ffffff' },
       pagebreak: {
         mode: ['css', 'legacy'],
         before: '.print-page-bordered + .print-page-bordered',

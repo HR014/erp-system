@@ -868,6 +868,11 @@ body {
     padding: 0 !important;
     max-width: 100% !important;
   }
+  .print-sheet,
+  .print-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .print-sheet {
     box-shadow: none !important;
     padding: 0 !important;
@@ -1699,7 +1704,13 @@ body {
 }
 
 /* Match A4 print and the email PDF's 10 mm margins. */
-.quotation-pdf { width: 190mm !important; max-width: 190mm !important; margin: 0 auto !important;
+.quotation-pdf,
+.quotation-pdf * {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.quotation-pdf { width: 190mm !important; max-width: 190mm !important; margin: 0 auto !important; background: #ffffff; color: #0f172a;
   max-width: none;
   width: 100%;
   padding: 0;
