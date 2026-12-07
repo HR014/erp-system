@@ -182,8 +182,51 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
               const drafts = homeStats.quotes.filter((q) => !['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
               const sharedValue = shared.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0);
               const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
+
+              // Detect missing / duplicate / unnumbered quotation numbers
+              const seqCounts = new Map();
+              const unnumbered = [];
+              homeStats.quotes.forEach((q) => {
+                const raw = String(q.quoteNumber || '').trim();
+                const m = raw.match(/^(\d+)/);
+                if (!m) {
+                  unnumbered.push(q.customerName || 'Unnamed');
+                } else {
+                  const num = Number(m[1]);
+                  seqCounts.set(num, (seqCounts.get(num) || 0) + 1);
+                }
+              });
+              const seqNums = Array.from(seqCounts.keys()).sort((a, b) => a - b);
+              const missingSeqs = [];
+              for (let i = 1; i < seqNums.length; i += 1) {
+                for (let n = seqNums[i - 1] + 1; n < seqNums[i]; n += 1) {
+                  missingSeqs.push(n);
+                }
+              }
+              const duplicateSeqs = Array.from(seqCounts.entries()).filter(([, c]) => c > 1).map(([n]) => n);
+              const hasSeqIssue = missingSeqs.length > 0 || duplicateSeqs.length > 0 || unnumbered.length > 0;
+
               return (
                 <>
+                  {hasSeqIssue && (
+                    <div
+                      role="alert"
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '8px',
+                        background: 'rgba(239, 68, 68, 0.08)',
+                        border: '1px solid rgba(239, 68, 68, 0.35)',
+                        color: '#b91c1c',
+                        fontSize: '12.5px',
+                        fontWeight: 600
+                      }}
+                    >
+                      ⚠️ Quotation Number Consistency Alert:{' '}
+                      {missingSeqs.length > 0 && <span>Missing sequence no(s) in between: <strong>{missingSeqs.join(', ')}</strong>. </span>}
+                      {duplicateSeqs.length > 0 && <span>Duplicate sequence no(s): <strong>{duplicateSeqs.join(', ')}</strong>. </span>}
+                      {unnumbered.length > 0 && <span>Unnumbered quote(s): <strong>{unnumbered.join(', ')}</strong>.</span>}
+                    </div>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                     <div
                       className="info-card"
