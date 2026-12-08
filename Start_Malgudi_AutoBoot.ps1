@@ -79,7 +79,7 @@ try {
     }
     Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run'
 
-    $deadline = (Get-Date).AddSeconds(45)
+    $deadline = (Get-Date).AddSeconds(120)
     do {
         $missing = @(3000, 5173, 8080 | Where-Object { -not (Test-Listening $_) })
         if ($missing.Count -eq 0) {

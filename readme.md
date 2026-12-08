@@ -54,3 +54,15 @@ Run `npm run build` from `frontend/` and `mvn test` from `backend/` to check cha
 ## Windows sign-in startup
 
 From the ERP checkout, run `Start_Malgudi_AutoBoot.bat --install "C:\path\to\malgudi-hub"` once to register both applications and start them. The launcher starts BI Hub, the ERP frontend, and the Spring Boot API in the background after Windows sign-in. It uses the existing MySQL and ERP backend configuration. If a service fails to start, check `%LOCALAPPDATA%\Malgudi\Startup` for logs. `Start_Malgudi_ERP.bat` starts both applications manually and opens them in the browser.
+
+> **Note:** The Spring Boot backend needs ~45–60 seconds to initialize (Maven compile + Tomcat startup). The launcher waits up to 120 seconds for ports 3000, 5173, and 8080 to become ready before reporting success. Check `%LOCALAPPDATA%\Malgudi\Startup\startup.log` for service output if a port isn't listening.
+
+## Local backup and handover
+
+Run `Backup_Malgudi.bat` on the office host to create a dated folder under `%LOCALAPPDATA%\Malgudi\Backups`. Use `-HubPath` for a different BI Hub checkout or `-BackupRoot` for a restricted drive or folder. The launcher uses the same datasource environment variables as ERP when they are present. Run it when staff are out of the applications to keep linked ERP and BI Hub records aligned.
+
+Each completed folder contains the ERP MySQL dump, BI Hub data and attachments, any site uploads, and a SHA-256 manifest. A folder ending in `.partial` is an incomplete run. The backup excludes previous Lead Tracker backup copies, external drives, browser-only ERP working sheets and preferences, and installation secrets such as the BI Hub `.env`. Record the installed application versions and keep deployment configuration in a separate protected location. Keep a second copy on a separate encrypted drive so the office host can be replaced after drive failure.
+
+For a restore rehearsal, verify every file against `manifest.json` with `Get-FileHash -Algorithm SHA256`. Restore `erp.sql` into a new empty MySQL schema using the MySQL client, then copy `hub-data` into a separate BI Hub checkout's `backend/data` and `hub-uploads` into its `frontend/shared/uploads` if included. Start the test copies with the restored schema, distinct ports, and outbound notifications disabled. Check companies, quotations, RFQs, leads, projects and attachments. Keep the recovery files and live data intact until the test copies pass.
+
+Before handover, have the office team verify startup after a Windows sign-in, access from another office PC, company and role permissions, navigation between ERP and BI Hub, and the RFQ-to-quotation workflow through PDF export and shared value before GST. Test core workflows with internet disconnected and test internal RFQ email separately. Assign a backup owner and agree a schedule and retention period.
