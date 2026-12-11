@@ -1,3 +1,4 @@
+import { isDirectQuotation, newDirectReference } from './quotationReference';
 import { mergeTechnicalBayValues, parseTechnicalBayMatrix } from '../data/technicalBayImport';
 import { parseBayCostingSchedule } from '../data/bayCostingImport';
 import WorkingCostTable, { eotWorkingRows } from './WorkingCostTable';
@@ -143,6 +144,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const [salesCompanies, setSalesCompanies] = useState([]);
   const [showCompanyPopup, setShowCompanyPopup] = useState(false);
 
+  const directRef = useRef(null);
   const [leadRef, setLeadRef] = useState('');
   const [leadOwner, setLeadOwner] = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -221,6 +223,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const [productImageUrl, setProductImageUrl] = useState('');
   const [commercialScreenshotUrl, setCommercialScreenshotUrl] = useState('');
   const [commercialColumnsMode, setCommercialColumnsMode] = useState('full'); // 'full' | 'simple'
+  const [showHoistTechPasteBox, setShowHoistTechPasteBox] = useState(false);
   const [showTechPasteBox, setShowTechPasteBox] = useState(false);
   const [showCommPasteBox, setShowCommPasteBox] = useState(false);
   const [showScopePasteBox, setShowScopePasteBox] = useState(false);
@@ -307,7 +310,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       setCalcIncludeGantry(includeGantry === true);
     }
     setEotPlateOverrides({});
-    if (initialWorking.workingRef && !initialWorking.leadMeta) setLeadRef(initialWorking.workingRef);
+    if (initialWorking.mode !== "direct" && initialWorking.workingRef && !initialWorking.leadMeta) setLeadRef(initialWorking.workingRef);
     if (initialWorking.priceMode === 'multi' && Array.isArray(initialWorking.areaSections)) {
       setPriceMode('multi');
       setAreaSections(initialWorking.areaSections);
@@ -357,7 +360,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const all = [...savedQuotes.filter((quote) => quote.status === 'SENT'), ...sharedLeadQuotes];
     let best = null;
     let bestNum = -1;
-    all.forEach((q) => {
+    all.filter(q => !isDirectQuotation(q)).forEach((q) => {
       const m = String(q.quoteNumber || '').match(/^(\d+)/);
       const n = m ? Number(m[1]) : 0;
       if (n >= bestNum && n < 100000) {
@@ -370,7 +373,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
   const nextSeqNo = useMemo(() => {
     let maxSeq = 609;
-    [...savedQuotes, ...sharedLeadQuotes].forEach((q) => {
+    [...savedQuotes, ...sharedLeadQuotes].filter(q => !isDirectQuotation(q)).forEach((q) => {
       const m = String(q.quoteNumber || '').match(/^(\d+)/);
       if (m) {
         const n = Number(m[1]);
@@ -423,6 +426,11 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
   useEffect(() => {
     if (isQuoteNoEdited) return;
+    if (quoteMode === 'new' && isDirectQuotation({ leadRef })) {
+      directRef.current ??= newDirectReference();
+      setCustomQuoteNumber(directRef.current);
+      return;
+    }
     const todayIso = new Date().toISOString().slice(0, 10);
     if (quoteMode === 'new') {
       setCustomQuoteNumber(
@@ -449,7 +457,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
         })
       );
     }
-  }, [quoteMode, nextSeqNo, revNo, customerName, productType, calcCap, isQuoteNoEdited]);
+  }, [quoteMode, leadRef, nextSeqNo, revNo, customerName, productType, calcCap, isQuoteNoEdited]);
 
   useEffect(() => {
     if (initialLead && initialLead.customerName) {
@@ -852,6 +860,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   };
 
   const syncLeadTrackerStatus = async (nextStatus, quote) => {
+    if (isDirectQuotation(quote)) return true;
     const quoteNo = quote.quoteNumber;
     const preGstValue = Math.round((Number(quote.subtotal || 0) + Number(quote.packingForwarding || 0)) * 100) / 100;
     const sr = String(leadRef || '').replace(/^LEAD-/i, '').trim();
@@ -1162,34 +1171,65 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setAdditionalTechnicalSheets((previous) => [...baySheets, ...previous.filter((sheet) => sheet.kind !== 'technical-bay')]);
   };
 
-  const applyParsedTechnicalRows = (rawRows, sourceLabel) => {
+  const applyParsedTechnicalRows = (
+    rawRows,
+    sourceLabel,
+    addAsAdditional = false,
+  ) => {
     const bays = parseTechnicalBayMatrix(rawRows);
     if (bays.length > 0) {
+      if (addAsAdditional) {
+        bays.forEach((bay) =>
+          addTechnicalSheets({ ...bay, kind: "technical-bay" }),
+        );
+        setStatusMessage({
+          type: "info",
+          text:
+            "Added " +
+            bays.length +
+            " technical sheet(s) from " +
+            sourceLabel +
+            ".",
+        });
+        return;
+      }
       applyTechnicalBayTabs([{ bays }]);
       setStatusMessage({
-        type: 'info',
-        text: 'Imported ' + bays[0].specs.length + ' technical parameters for ' + bays.length + ' bays from ' + sourceLabel + '.'
+        type: "info",
+        text:
+          "Imported " +
+          bays[0].specs.length +
+          " technical parameters for " +
+          bays.length +
+          " bays from " +
+          sourceLabel +
+          ".",
       });
       return;
     }
 
     const parsedSpecs = [];
-    let currentGroup = '';
+    let currentGroup = "";
 
     for (let i = 0; i < rawRows.length; i += 1) {
-      const row = rawRows[i].map((c) => String(c ?? '').trim());
+      const row = rawRows[i].map((c) => String(c ?? "").trim());
       const nonEmpty = row.filter(Boolean);
       if (nonEmpty.length === 0) continue;
 
       const firstLower = nonEmpty[0].toLowerCase();
-      const secondLower = (nonEmpty[1] || '').toLowerCase();
+      const secondLower = (nonEmpty[1] || "").toLowerCase();
       if (
         /^(sr\.?\s*no\.?|sl\.?\s*no\.?|s\.?\s*no\.?)$/i.test(firstLower) &&
         /parameter|particular|spec|description|item/i.test(secondLower)
       ) {
         continue;
       }
-      if (/^(parameter|particulars|technical\s*specification|description)$/i.test(firstLower) && nonEmpty.length <= 2) {
+      if (
+        /^(parameter|particulars|technical\s*specification|description)$/i.test(
+          firstLower,
+        ) &&
+        nonEmpty.length <= 2
+      ) {
         continue;
       }
       if (/^annexure/i.test(firstLower) && nonEmpty.length === 1) {
@@ -1203,31 +1243,49 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
 
       const hasSrNo = /^\d+(\.\d+)?\.?$/.test(row[0]) && row[1];
       const key = hasSrNo ? row[1] : nonEmpty[0];
-      const value = hasSrNo ? (row[2] || nonEmpty.slice(2).join(' ')) : nonEmpty.slice(1).join(' | ');
+      const value = hasSrNo
+        ? row[2] || nonEmpty.slice(2).join(" ")
+        : nonEmpty.slice(1).join(" | ");
       if (key) {
         parsedSpecs.push({
           key,
-          value: value || 'N/A',
-          ...(currentGroup ? { group: currentGroup } : {})
+          value: value || "N/A",
+          ...(currentGroup ? { group: currentGroup } : {}),
         });
       }
     }
 
     if (parsedSpecs.length === 0) {
       setStatusMessage({
-        type: 'danger',
-        text: `Could not detect technical parameter rows from ${sourceLabel}. Expected columns: Parameter | Value (or Sr No | Parameter | Value).`
+        type: "danger",
+        text: `Could not detect technical parameter rows from ${sourceLabel}. Expected columns: Parameter | Value (or Sr No | Parameter | Value).`,
       });
       return;
     }
 
-    setPrimaryTechnicalBay('');
-    setPrimaryTechnicalTab('');
-    setAdditionalTechnicalSheets((previous) => previous.filter((sheet) => sheet.kind !== 'technical-bay'));
+    if (addAsAdditional) {
+      const title = /clipboard|pasted/i.test(sourceLabel)
+        ? "Pasted Technical Sheet"
+        : sourceLabel
+            .replace(/\s+·\s+.*$/, "")
+            .replace(/\.(xlsx|xls|csv)$/i, "") || "Imported Technical Sheet";
+      addTechnicalSheets({ title, kind: "hoist", specs: parsedSpecs });
+      setStatusMessage({
+        type: "info",
+        text: `✅ Added ${parsedSpecs.length} technical specification row(s) from ${sourceLabel}.`,
+      });
+      return;
+    }
+
+    setPrimaryTechnicalBay("");
+    setPrimaryTechnicalTab("");
+    setAdditionalTechnicalSheets((previous) =>
+      previous.filter((sheet) => sheet.kind !== "technical-bay"),
+    );
     setSpecs(parsedSpecs);
     setStatusMessage({
-      type: 'info',
-      text: `✅ Imported ${parsedSpecs.length} technical specification row(s) from ${sourceLabel}.`
+      type: "info",
+      text: `✅ Imported ${parsedSpecs.length} technical specification row(s) from ${sourceLabel}.`,
     });
   };
 
@@ -1277,14 +1335,64 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
       const technicalTabs = tabs.filter((tab) => tab.bays.length > 0);
       if (technicalTabs.length) {
         applyTechnicalBayTabs(technicalTabs);
-        const columns = technicalTabs.reduce((sum, tab) => sum + tab.bays.length, 0);
-        setStatusMessage({ type: 'info', text: 'Imported ' + technicalTabs.length + ' technical tab(s) with '
-          + columns + ' bay columns from ' + file.name + '.' });
+        const columns = technicalTabs.reduce(
+          (sum, tab) => sum + tab.bays.length,
+          0,
+        );
+        setStatusMessage({
+          type: "info",
+          text:
+            "Imported " +
+            technicalTabs.length +
+            " technical tab(s) with " +
+            columns +
+            " bay columns from " +
+            file.name +
+            ".",
+        });
         return;
       }
-      applyParsedTechnicalRows(tabs[0]?.technicalRows || [], tabs[0]?.label || file.name);
+      applyParsedTechnicalRows(
+        tabs[0]?.technicalRows || [],
+        tabs[0]?.label || file.name,
+      );
     } catch (err) {
-      setStatusMessage({ type: 'danger', text: 'Failed to read technical Excel file: ' + err.message });
+      setStatusMessage({
+        type: "danger",
+        text: "Failed to read technical Excel file: " + err.message,
+      });
+    }
+  };
+
+  const handleHoistTechnicalExcelUpload = async (file) => {
+    if (!file) return;
+    try {
+      const tabs = await readQuotationWorkbook(file);
+      const technicalTabs = tabs.filter((tab) => tab.bays.length > 0);
+      if (technicalTabs.length > 0) {
+        technicalTabs.forEach((tab) =>
+          tab.bays.forEach((bay) =>
+            addTechnicalSheets({
+              ...bay,
+              title: tabs.length > 1 ? `${tab.name} · ${bay.title}` : bay.title,
+              technicalTab: tab.name,
+              kind: "technical-bay",
+            }),
+          ),
+        );
+        setStatusMessage({
+          type: "info",
+          text: "Added technical sheets from " + file.name + ".",
+        });
+        return;
+      }
+      const tab = tabs[0];
+      applyParsedTechnicalRows(tab?.technicalRows || [], file.name, true);
+    } catch (err) {
+      setStatusMessage({
+        type: "danger",
+        text: "Failed to read technical Excel file: " + err.message,
+      });
     }
   };
 
@@ -1293,7 +1401,32 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     if (rawRows.length === 0) return;
     e.preventDefault();
     setShowTechPasteBox(false);
-    applyParsedTechnicalRows(rawRows, 'pasted Excel cells');
+    applyParsedTechnicalRows(rawRows, "pasted Excel cells");
+  };
+
+  const handleHoistTechnicalExcelPaste = (e) => {
+    const rawRows = parseClipboardTableRows(e.clipboardData);
+    if (rawRows.length === 0) return;
+    e.preventDefault();
+    setShowHoistTechPasteBox(false);
+    applyParsedTechnicalRows(rawRows, "pasted Excel cells", true);
+  };
+
+  const handleHoistTechnicalPasteClick = async () => {
+    const { ok, rows } = await readSystemClipboardRows();
+    if (ok && rows.length > 0) {
+      setShowHoistTechPasteBox(false);
+      applyParsedTechnicalRows(rows, "clipboard Excel cells", true);
+      return;
+    }
+    if (ok && rows.length === 0) {
+      setStatusMessage({
+        type: "danger",
+        text: "Clipboard is empty or has no table rows. Copy rows from Excel first, then click Paste Excel.",
+      });
+      return;
+    }
+    setShowHoistTechPasteBox(true);
   };
 
   const handleTechnicalPasteClick = async () => {
@@ -1489,7 +1622,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   const missingQuoteSeqs = useMemo(() => {
     const nums = Array.from(
       new Set(
-        savedQuotes
+        savedQuotes.filter(q => !isDirectQuotation(q))
           .map((q) => {
             const m = String(q.quoteNumber || '').trim().match(/^(\d+)/);
             return m ? Number(m[1]) : null;
@@ -2012,6 +2145,12 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     const baseSeq = seqMatch ? Number(seqMatch[1]) : nextSeqNo;
     const nextRev = revMatch ? Number(revMatch[1]) + 1 : 1;
     setRevNo(nextRev);
+    if (isDirectQuotation(q)) {
+      const base = rawNo.replace(/-R\d+$/i, '');
+      setCustomQuoteNumber((/^DIRECT-/i.test(base) ? base : newDirectReference()) + '-R' + nextRev);
+      setIsQuoteNoEdited(true);
+      return;
+    }
     setIsQuoteNoEdited(false);
     setCustomQuoteNumber(
       formatMalgudiQuoteNo({
@@ -2507,7 +2646,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     setCustomerEmail(quote.customerEmail || '');
     setLeadRef(quote.leadRef || '');
     if (quote.productType) setProductType(resolveSavedProduct(quote));
-    if (quote.subject) setSubject(quote.subject);
+    setSubject(quote.subject ?? '');
     if (quote.quoteNumber) {
       setCustomQuoteNumber(quote.quoteNumber);
       setIsQuoteNoEdited(true);
@@ -2549,6 +2688,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
     restoreCommercialTerms(DEFAULT_COMMERCIAL_TERMS);
     setHoistCapacitySearch('');
     setSavedQuoteRecord(null);
+    directRef.current = null;
     setQuoteMode('new');
     setRevNo(0);
     setIsQuoteNoEdited(false);
@@ -2929,15 +3069,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
   );
 
   const isKbkOffer = isModularCrane(resolveSavedProduct(previewData));
-  const kbkOnly = previewTechnical.kbkCosting?.inputs?.scope === 'kbk';
-  const kbkCapNum = Number(previewTechnical.rfqInputs?.cap ?? calcCap) || 0;
-  const kbkCapLabel = kbkCapNum > 0 ? (kbkCapNum < 1 ? `${Math.round(kbkCapNum * 1000)} KG` : `${kbkCapNum}T`) : '';
-  const kbkSubject = `Offer for supply of KBK System${kbkOnly ? '' : ' and Support Structure'}${kbkCapLabel ? ` of ${kbkCapLabel} Capacity` : ''}`;
-  const currentSubject = String(previewData.subject || '').trim();
-  const defaultKbkSubject = !currentSubject || /^(?:Offer\s+for\s+)?supply\s+of\s+KBK(?:\s*\/\s*LCS)?\s*(?:Crane|System)/i.test(currentSubject);
-  const printedSubject = isKbkOffer
-    ? (defaultKbkSubject ? kbkSubject : currentSubject)
-    : currentSubject;
+  const printedSubject = String(previewData.subject ?? '').trim();
 
   const quotedEotScope = isEotSelected && eotSupplyFromItems(priceMode === 'multi'
     ? areaSections.flatMap((section) => section.rows.map((row) => ({ itemName: row.description })))
@@ -3208,8 +3340,17 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                   className="input-field"
                   value={leadRef}
                   onChange={(e) => setLeadRef(e.target.value)}
-                  placeholder="e.g. LEAD-2928"
+                  placeholder="Lead reference or DIRECT"
                 />
+                {quoteMode === 'new' && !savedQuoteRecord && (!leadRef.trim() || isDirectQuotation({leadRef})) && (
+                  <label className="form-label">
+                    <input type="checkbox" checked={isDirectQuotation({leadRef})}
+                      onChange={event => {
+                        setIsQuoteNoEdited(false);
+                        setLeadRef(event.target.checked ? 'DIRECT' : '');
+                      }} /> Direct sharing (outside quotation numbering)
+                  </label>
+                )}
               </div>
             </div>
 
@@ -4221,13 +4362,62 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
                 <button type="button" className="btn-secondary" style={{ height: '38px', whiteSpace: 'nowrap' }} disabled={!selectedHoist} onClick={() => addHoistTechnicalSheet(false)}>
                   + Add Hoist Technical Sheet
                 </button>
-                {isHoistProduct && (
+                <label
+                      className="btn-secondary"
+                      style={{
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        height: "38px",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      📊 Upload Technical Excel
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        style={{ display: "none" }}
+                        onChange={(event) => {
+                          handleHoistTechnicalExcelUpload(
+                            event.target.files?.[0],
+                          );
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleHoistTechnicalPasteClick}
+                      onPaste={handleHoistTechnicalExcelPaste}
+                      className="btn-secondary"
+                      style={{
+                        fontSize: "12px",
+                        height: "38px",
+                        whiteSpace: "nowrap",
+                      }}
+                      title="Copy rows from Excel and click here to add them as a technical sheet"
+                    >
+                      📋 Paste Excel
+                    </button>
+                    {isHoistProduct && (
                   <button type="button" className="btn-secondary" style={{ height: '38px', whiteSpace: 'nowrap' }} disabled={!selectedHoist} onClick={() => addHoistTechnicalSheet(true)} title="Replace Annexure-1 with this hoist instead of adding an extra sheet">
                     ↻ Replace Annexure-1
                   </button>
                 )}
               </div>
-              {canIncludeHoistPrice && (
+              {showHoistTechPasteBox && (
+                    <textarea
+                      autoFocus
+                      rows={3}
+                      className="input-field"
+                      style={{ marginBottom: "10px", fontSize: "12px" }}
+                      placeholder="Browser blocked direct clipboard read. Press Ctrl+V here to paste your copied Excel table..."
+                      onPaste={handleHoistTechnicalExcelPaste}
+                      onBlur={() => setShowHoistTechPasteBox(false)}
+                    />
+                  )}
+                  {canIncludeHoistPrice && (
                 <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', width: 'auto', cursor: 'pointer', margin: '6px 0' }}>
                   <input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={includeHoistPrice} onChange={(event) => setIncludeHoistPrice(event.target.checked)} />
                   <span>Also add the hoist rate to the price schedule</span>

@@ -1,3 +1,5 @@
+import DashboardInsights from './DashboardInsights';
+import { isDirectQuotation } from './quotationReference';
 import React, { useState, useEffect } from 'react';
 import QuotationBuilder from './QuotationBuilder';
 import { formatDisplayDate } from '../data/craneTemplates';
@@ -9,6 +11,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
   const hubUrl = new URL(window.location.origin);
   hubUrl.port = '4310';
 
+  const [quoteSearch, setQuoteSearch] = useState("");
   const isAdmin = userSession?.role === 'ROLE_ADMIN';
   const [activeModule, setActiveModule] = useState(() =>
     isAdmin && new URLSearchParams(window.location.search).get('view') === 'company-settings'
@@ -275,7 +278,10 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                   rev: revM ? Number(revM[1]) : 0
                 };
               };
-              const sharedAll = homeStats.quotes.filter((q) => ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
+              const numberedQuotes = homeStats.quotes.filter(q => !isDirectQuotation(q));
+              const searchTerm = quoteSearch.trim().toLowerCase();
+              const filteredQuotes = homeStats.quotes.filter(q => [q.quoteNumber,q.customerName,q.productType,q.leadRef].some(value => String(value ?? '').toLowerCase().includes(searchTerm)));
+              const sharedAll = numberedQuotes.filter((q) => ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
               const latestSharedBySeq = new Map();
               const unnumberedShared = [];
               sharedAll.forEach((q) => {
@@ -293,7 +299,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
               });
               const shared = [...Array.from(latestSharedBySeq.values()).map((entry) => entry.q), ...unnumberedShared];
               const latestSharedIds = new Set(shared.map((q) => q.id || q.quoteNumber));
-              const drafts = homeStats.quotes.filter((q) => !['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
+              const drafts = numberedQuotes.filter((q) => !['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
               const sharedValue = shared.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0);
               const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
 
@@ -301,7 +307,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
               const seqRevCounts = new Map();
               const seqNumsSet = new Set();
               const unnumbered = [];
-              homeStats.quotes.forEach((q) => {
+              numberedQuotes.forEach((q) => {
                 const { seq, rev } = parseSeqRev(q.quoteNumber);
                 if (seq == null) {
                   unnumbered.push(q.customerName || 'Unnamed');
@@ -477,7 +483,9 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                   </div>
 
                   <div>
-                    <h4 style={{ margin: '6px 0 8px' }}>Recent Quotations ({homeStats.quotes.length})</h4>
+                    <DashboardInsights shared={shared} latestSharedBySeq={latestSharedBySeq} sharedValue={sharedValue} />
+                    <h4 style={{ margin: '6px 0 8px' }}>Recent Quotations ({filteredQuotes.length})</h4>
+                    <input aria-label="Search quotations" placeholder="Search quotations" value={quoteSearch} onChange={e => setQuoteSearch(e.target.value)} />
                     <div className="table-scroll">
                       <table className="quotes-table">
                         <thead>
@@ -491,8 +499,8 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                           </tr>
                         </thead>
                         <tbody>
-                          {homeStats.quotes.slice(0, 12).map((q, idx) => {
-                            const isSuperseded = ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()) && !latestSharedIds.has(q.id || q.quoteNumber);
+                          {filteredQuotes.slice(0, 12).map((q, idx) => {
+                            const isSuperseded = ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()) && !isDirectQuotation(q) && !latestSharedIds.has(q.id || q.quoteNumber);
                             return (
                               <tr key={q.id || idx} style={isSuperseded ? { opacity: 0.65 } : undefined}>
                                 <td>
@@ -507,7 +515,7 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                               </tr>
                             );
                           })}
-                          {homeStats.quotes.length === 0 && (
+                          {filteredQuotes.length === 0 && (
                             <tr><td colSpan="6" style={{ textAlign: 'center', color: '#64748b' }}>No quotations saved yet.</td></tr>
                           )}
                         </tbody>
