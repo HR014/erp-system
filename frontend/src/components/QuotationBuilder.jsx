@@ -3149,7 +3149,7 @@ export default function QuotationBuilder({ userSession, initialLead, initialWork
             </button>
           )}
           <span className="badge-pill">
-            {leadsSource === 'live' ? '🟢 BI Hub Connected (Port 3000)' : '🟡 BI Hub Standby Leads'}
+            {leadsSource === 'live' ? '🟢 BI Hub Connected (Port 4310)' : '🟡 BI Hub Standby Leads'}
           </span>
         </div>
       </div>
