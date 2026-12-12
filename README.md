@@ -1,5 +1,19 @@
 # HR Groups ERP System
 
+## Open Demo Mode
+
+Run `Start_Demo.bat` on the demo PC. Open [the local sign-in page](http://127.0.0.1:4311/) and choose **Open Demo Mode**. The button uses a local sample administrator. Never use this build for real records or expose it on a public network.
+
+Start both projects on the same computer for this walkthrough.
+
+1. In BI Hub, open the RFQ Sheet and Lead Register. Filter for EOT Crane and check the sample lead details.
+2. In ERP, open Quotation Generator. Select Example Works 1 from BI Hub, choose the sample hoist and open Technical & Costing. Change the scope, calculate the price and save a draft.
+3. Review Saved Quotations and the PDF preview. Customer email delivery is disabled. Use Mark as Shared only with fictional records.
+4. In BI Hub, review Sales and Projects. Open the tracker to compare delivery priorities, then select a project to review equipment and approvals.
+
+The demo has its own local storage. Edits persist between runs. A fresh checkout creates the full example dataset. Existing workspaces keep their saved records. Use a separate fresh folder for a clean presentation. Do not copy office databases, private settings, prices, attachments or exports.
+
+
 Prepare a techno-commercial quotation from a [BI Hub](https://github.com/HR014/BI-Hub) enquiry or a manual entry. The wizard keeps technical specifications, working costs, the customer price schedule and the final offer together.
 
 [Quotation guidebook](GUIDEBOOK.md) · [Installation and troubleshooting](SETUP_GUIDE.md) · [BI Hub handover](https://github.com/HR014/BI-Hub/blob/main/GUIDEBOOK.md)

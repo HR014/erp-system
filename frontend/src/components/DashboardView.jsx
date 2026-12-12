@@ -1,99 +1,149 @@
-import DashboardInsights from './DashboardInsights';
 import { isDirectQuotation } from './quotationReference';
-import React, { useState, useEffect } from 'react';
-import QuotationBuilder from './QuotationBuilder';
-import { formatDisplayDate } from '../data/craneTemplates';
-import CostingEngine from './CostingEngine';
-import AdminApprovalsPanel from './AdminApprovalsPanel';
-import CompanySettings from './CompanySettings';
+import React, { useState, useEffect } from "react";
+import DashboardInsights from "./DashboardInsights";
+import QuotationBuilder from "./QuotationBuilder";
+import { formatDisplayDate } from "../data/craneTemplates";
+import CostingEngine from "./CostingEngine";
+import AdminApprovalsPanel from "./AdminApprovalsPanel";
+import CompanySettings from "./CompanySettings";
 
-export default function DashboardView({ userSession, initialLead, theme = 'dark', onToggleTheme, onLogout, onCompanyProfileChange }) {
+export default function DashboardView({
+  userSession,
+  initialLead,
+  theme = "dark",
+  onToggleTheme,
+  onLogout,
+  onCompanyProfileChange,
+}) {
   const hubUrl = new URL(window.location.origin);
-  hubUrl.port = '4310';
+  hubUrl.port = "4310";
 
   const [quoteSearch, setQuoteSearch] = useState("");
-  const isAdmin = userSession?.role === 'ROLE_ADMIN';
+  const displayName = userSession.name?.trim() || "User";
+  const roleLabel = (userSession.role || "").replace(/^ROLE_/, "").split("_")
+    .map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
+  const isAdmin = userSession?.role === "ROLE_ADMIN";
   const [activeModule, setActiveModule] = useState(() =>
-    isAdmin && new URLSearchParams(window.location.search).get('view') === 'company-settings'
-      ? 'company' : 'quotations');
+    isAdmin &&
+    new URLSearchParams(window.location.search).get("view") ===
+      "company-settings"
+      ? "company"
+      : "quotations",
+  );
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [pendingWorking, setPendingWorking] = useState(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.matchMedia("(max-width: 680px)").matches,
+  );
+
+  useEffect(() => {
+    const compact = window.matchMedia("(max-width: 680px)");
+    const onResize = () => {
+      if (compact.matches) setSidebarCollapsed(true);
+    };
+    compact.addEventListener("change", onResize);
+    return () => compact.removeEventListener("change", onResize);
+  }, []);
 
   const modules = [
-    { id: 'home', label: 'Home & Insights', icon: '🏠' },
-    { id: 'quotations', label: 'Quotation Generator', icon: '📄' },
-    { id: 'costing', label: 'Costing / Working Engine', icon: '🧮' },
-    { id: 'overview', label: 'Session & Architecture', icon: '📊' },
-    ...(isAdmin ? [
-      { id: 'admin', label: 'Admin Approvals', icon: '🛡️', count: pendingApprovalsCount },
-      { id: 'company', label: 'Company Settings', icon: '⚙️' }
-    ] : [])
+    { id: "home", label: "Home & Insights", icon: "🏠" },
+    { id: "quotations", label: "Quotation Generator", icon: "📄" },
+    { id: "costing", label: "Costing / Working Engine", icon: "🧮" },
+    { id: "overview", label: "Session & Architecture", icon: "📊" },
+    ...(isAdmin
+      ? [
+          {
+            id: "admin",
+            label: "Admin Approvals",
+            icon: "🛡️",
+            count: pendingApprovalsCount,
+          },
+          { id: "company", label: "Company Settings", icon: "⚙️" },
+        ]
+      : []),
   ];
 
-  const [homeStats, setHomeStats] = useState({ quotes: [], pendingLeadsList: [], workingsCount: 0 });
+  const [homeStats, setHomeStats] = useState({
+    quotes: [],
+    pendingLeadsList: [],
+    workingsCount: 0,
+  });
   const [showPendingPopup, setShowPendingPopup] = useState(false);
   const [selectedPendingLead, setSelectedPendingLead] = useState(null);
   const [missingQuoteModal, setMissingQuoteModal] = useState(null);
 
-  const MALGUDI_QUOTE_FORMAT_RE = /^\d+(?:-R\d+)?-[A-Za-z0-9\s.&/()-]+-[A-Za-z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2}$/;
+  const MALGUDI_QUOTE_FORMAT_RE =
+    /^\d+(?:-R\d+)?-[A-Za-z0-9\s.&/()-]+-[A-Za-z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2}$/;
 
   const handleUploadMissingQuotation = async (e) => {
     e.preventDefault();
     if (!missingQuoteModal) return;
-    const qNo = String(missingQuoteModal.quoteNumber || '').trim();
+    const qNo = String(missingQuoteModal.quoteNumber || "").trim();
     if (!MALGUDI_QUOTE_FORMAT_RE.test(qNo)) {
       setMissingQuoteModal((m) => ({
         ...m,
-        error: 'Invalid format. Use DemoWorks format: <Seq>-<Customer>-<Product>-<Cap>-<DD-MMM-YY> (e.g. 615-Example-SGEOT-5T-6-Dec-26).'
+        error:
+          "Invalid format. Use DemoWorks format: <Seq>-<Customer>-<Product>-<Cap>-<DD-MMM-YY> (e.g. 615-EXAMPLE-SGEOT-5T-6-Dec-26).",
       }));
       return;
     }
-    if (!String(missingQuoteModal.customerName || '').trim()) {
-      setMissingQuoteModal((m) => ({ ...m, error: 'Customer Name is required.' }));
+    if (!String(missingQuoteModal.customerName || "").trim()) {
+      setMissingQuoteModal((m) => ({
+        ...m,
+        error: "Customer Name is required.",
+      }));
       return;
     }
     try {
       const total = Number(missingQuoteModal.grandTotal || 0);
       const basic = Math.round((total / 1.18) * 100) / 100;
       const authHeaders = userSession?.token
-        ? { Authorization: `Bearer ${userSession.token}`, 'Content-Type': 'application/json' }
-        : { 'Content-Type': 'application/json' };
-      const res = await fetch('/api/quotations', {
-        method: 'POST',
+        ? {
+            Authorization: `Bearer ${userSession.token}`,
+            "Content-Type": "application/json",
+          }
+        : { "Content-Type": "application/json" };
+      const res = await fetch("/api/quotations", {
+        method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
           companyId: userSession.companyId,
           quoteNumber: qNo,
           customerName: missingQuoteModal.customerName.trim(),
-          productType: missingQuoteModal.productType || 'Single Girder EOT (SGEOT)',
-          quoteDate: missingQuoteModal.quoteDate || new Date().toISOString().slice(0, 10),
-          gstType: 'IGST',
+          productType:
+            missingQuoteModal.productType || "Single Girder EOT (SGEOT)",
+          quoteDate:
+            missingQuoteModal.quoteDate ||
+            new Date().toISOString().slice(0, 10),
+          gstType: "IGST",
           gstRate: 18,
-          createdBy: userSession.name || 'Admin',
-          subject: `Offer for supply of ${missingQuoteModal.productType || 'Equipment'}`,
+          createdBy: userSession.name || "Admin",
+          subject: `Offer for supply of ${missingQuoteModal.productType || "Equipment"}`,
           items: [
             {
-              itemName: `Supply of ${missingQuoteModal.productType || 'Equipment'}`,
+              itemName: `Supply of ${missingQuoteModal.productType || "Equipment"}`,
               description: qNo,
               quantity: 1,
-              unit: 'NOS',
-              unitPrice: basic
-            }
-          ]
-        })
+              unit: "NOS",
+              unitPrice: basic,
+            },
+          ],
+        }),
       });
       if (!res.ok) {
-        const errTxt = await res.text().catch(() => '');
+        const errTxt = await res.text().catch(() => "");
         throw new Error(errTxt || `Failed to save quotation (${res.status})`);
       }
       let saved = await res.json();
-      if (saved?.id && saved.status !== 'SENT') {
-        const stRes = await fetch(`/api/quotations/${encodeURIComponent(saved.id)}/status`, {
-          method: 'PATCH',
-          headers: authHeaders,
-          body: JSON.stringify({ status: 'SENT' })
-        });
+      if (saved?.id && saved.status !== "SENT") {
+        const stRes = await fetch(
+          `/api/quotations/${encodeURIComponent(saved.id)}/status`,
+          {
+            method: "PATCH",
+            headers: authHeaders,
+            body: JSON.stringify({ status: "SENT" }),
+          },
+        );
         if (stRes.ok) saved = await stRes.json();
       }
       setHomeStats((prev) => ({ ...prev, quotes: [saved, ...prev.quotes] }));
@@ -104,45 +154,75 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
   };
 
   useEffect(() => {
-    if (activeModule !== 'home') return;
+    if (activeModule !== "home") return;
     let workingsCount = 0;
     try {
-      const w = JSON.parse(localStorage.getItem('erp_costing_workings') || '[]');
+      const w = JSON.parse(
+        localStorage.getItem("erp_costing_workings") || "[]",
+      );
       workingsCount = Array.isArray(w) ? w.length : 0;
     } catch {
       workingsCount = 0;
     }
     const localQuotes = (() => {
       try {
-        const q = JSON.parse(localStorage.getItem(`erp_quotes_${userSession?.companyId}`) || '[]');
+        const q = JSON.parse(
+          localStorage.getItem(`erp_quotes_${userSession?.companyId}`) || "[]",
+        );
         return Array.isArray(q) ? q : [];
       } catch {
         return [];
       }
     })();
 
-    fetch(`/api/quotations?companyId=${encodeURIComponent(userSession?.companyId || '')}`, {
-      headers: { Authorization: `Bearer ${userSession?.token || ''}` }
-    })
+    fetch(
+      `/api/quotations?companyId=${encodeURIComponent(userSession?.companyId || "")}`,
+      {
+        headers: { Authorization: `Bearer ${userSession?.token || ""}` },
+      },
+    )
       .then((r) => (r.ok ? r.json() : localQuotes))
       .then((quotes) => {
         const serverList = Array.isArray(quotes) ? quotes : [];
-        const seen = new Set(serverList.map((q) => String(q.quoteNumber || q.id || '').trim().toUpperCase()));
+        const seen = new Set(
+          serverList.map((q) =>
+            String(q.quoteNumber || q.id || "")
+              .trim()
+              .toUpperCase(),
+          ),
+        );
         const merged = [
           ...serverList,
-          ...localQuotes.filter((q) => !seen.has(String(q.quoteNumber || q.id || '').trim().toUpperCase()))
+          ...localQuotes.filter(
+            (q) =>
+              !seen.has(
+                String(q.quoteNumber || q.id || "")
+                  .trim()
+                  .toUpperCase(),
+              ),
+          ),
         ];
         setHomeStats((prev) => ({ ...prev, quotes: merged, workingsCount }));
       })
-      .catch(() => setHomeStats((prev) => ({ ...prev, quotes: localQuotes, workingsCount })));
+      .catch(() =>
+        setHomeStats((prev) => ({
+          ...prev,
+          quotes: localQuotes,
+          workingsCount,
+        })),
+      );
 
-    fetch(new URL('/api/leads', hubUrl).href, {
-      headers: { 'x-hub-user': 'admin' }
+    fetch(new URL("/api/leads", hubUrl).href, {
+      headers: { "x-hub-user": "admin" },
     })
       .then((r) => (r.ok ? r.json() : []))
       .then((leadsData) => {
-        const arr = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || leadsData?.data || []);
-        const pendingList = arr.filter((l) => /QUOTATION\s*REQ/i.test(String(l['Inquiry Status'] || '')));
+        const arr = Array.isArray(leadsData)
+          ? leadsData
+          : leadsData?.leads || leadsData?.data || [];
+        const pendingList = arr.filter((l) =>
+          /QUOTATION\s*REQ/i.test(String(l["Inquiry Status"] || "")),
+        );
         setHomeStats((prev) => ({ ...prev, pendingLeadsList: pendingList }));
       })
       .catch(() => {});
@@ -150,118 +230,201 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
 
   function openModule(id) {
     setActiveModule(id);
-    if (window.matchMedia('(max-width: 680px)').matches) setSidebarCollapsed(true);
+    if (window.matchMedia("(max-width: 680px)").matches)
+      setSidebarCollapsed(true);
   }
 
   useEffect(() => {
     if (!isAdmin || !userSession?.companyId || !userSession?.userId) return;
     fetch(
       `/api/admin/overview?companyId=${encodeURIComponent(userSession.companyId)}`,
-      { headers: { Authorization: `Bearer ${userSession.token || ''}` } }
+      { headers: { Authorization: `Bearer ${userSession.token || ""}` } },
     )
       .then((r) => r.json())
       .then((data) => {
         if (data?.success) {
-          const pendingU = (data.users || []).filter((u) => u.status === 'PENDING').length;
-          const pendingR = (data.passwordResets || []).filter((p) => p.status === 'PENDING').length;
+          const pendingU = (data.users || []).filter(
+            (u) => u.status === "PENDING",
+          ).length;
+          const pendingR = (data.passwordResets || []).filter(
+            (p) => p.status === "PENDING",
+          ).length;
           setPendingApprovalsCount(pendingU + pendingR);
         }
       })
       .catch(() => {});
-  }, [isAdmin, userSession?.companyId, userSession?.userId, userSession?.token]);
+  }, [
+    isAdmin,
+    userSession?.companyId,
+    userSession?.userId,
+    userSession?.token,
+  ]);
 
   return (
-    <div className={'dashboard-container erp-dashboard' + (sidebarCollapsed ? ' erp-sidebar-collapsed' : '')}>
-      <aside className="erp-sidebar no-print" aria-label="ERP modules"
+    <div
+      className={
+        "dashboard-container erp-dashboard" +
+        (sidebarCollapsed ? " erp-sidebar-collapsed" : "")
+      }
+    >
+      <aside
+        className="erp-sidebar no-print"
+        aria-label="ERP modules"
         onKeyDown={(event) => {
-          if (event.key === 'Escape') setSidebarCollapsed(true);
-        }}>
+          if (event.key === "Escape") setSidebarCollapsed(true);
+        }}
+      >
         <div className="erp-sidebar-header">
           {!sidebarCollapsed && <span>Modules</span>}
-          <button type="button" className="erp-sidebar-toggle" aria-controls="erp-module-nav"
+          <button
+            type="button"
+            className="erp-sidebar-toggle"
+            aria-controls="erp-module-nav"
             aria-expanded={!sidebarCollapsed}
-            title={sidebarCollapsed ? 'Expand modules' : 'Collapse modules'}
-            aria-label={sidebarCollapsed ? 'Expand modules' : 'Collapse modules'}
-            onClick={() => setSidebarCollapsed((value) => !value)}>
-            <span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span>
+            title={sidebarCollapsed ? "Expand modules" : "Collapse modules"}
+            aria-label={
+              sidebarCollapsed ? "Expand modules" : "Collapse modules"
+            }
+            onClick={() => setSidebarCollapsed((value) => !value)}
+          >
+            <span aria-hidden="true">{sidebarCollapsed ? "›" : "‹"}</span>
           </button>
         </div>
-        <nav id="erp-module-nav" className="erp-module-nav" aria-label="ERP navigation">
+        <nav
+          id="erp-module-nav"
+          className="erp-module-nav"
+          aria-label="ERP navigation"
+        >
           {modules.map(({ id, label, icon, count }) => (
-            <button key={id} type="button" className="erp-module-link"
-              aria-current={activeModule === id ? 'page' : undefined}
-              aria-label={count > 0 ? label + ', ' + count + ' pending' : label}
+            <button
+              key={id}
+              type="button"
+              className="erp-module-link"
+              aria-current={activeModule === id ? "page" : undefined}
+              aria-label={count > 0 ? label + ", " + count + " pending" : label}
               title={sidebarCollapsed ? label : undefined}
-              onClick={() => openModule(id)}>
-              <span className="erp-module-icon" aria-hidden="true">{icon}</span>
-              {!sidebarCollapsed && <span className="erp-module-label">{label}</span>}
-              {count > 0 && <span className="erp-module-count" aria-hidden="true">{count}</span>}
+              onClick={() => openModule(id)}
+            >
+              <span className="erp-module-icon" aria-hidden="true">
+                {icon}
+              </span>
+              {!sidebarCollapsed && (
+                <span className="erp-module-label">{label}</span>
+              )}
+              {count > 0 && (
+                <span className="erp-module-count" aria-hidden="true">
+                  {count}
+                </span>
+              )}
             </button>
           ))}
-          <a href={new URL('/leads.html', hubUrl).href} target="_blank" rel="noreferrer"
-            className="erp-module-link erp-module-external" aria-label="Open DemoWorks BI Hub"
-            title={sidebarCollapsed ? 'Open DemoWorks BI Hub' : undefined}>
-            <span className="erp-module-icon" aria-hidden="true">🔗</span>
-            {!sidebarCollapsed && <span className="erp-module-label">Open DemoWorks BI Hub</span>}
+          <a
+            href={new URL("/leads.html", hubUrl).href}
+            target="_blank"
+            rel="noreferrer"
+            className="erp-module-link erp-module-external"
+            aria-label="Open DemoWorks BI Hub"
+            title={sidebarCollapsed ? "Open DemoWorks BI Hub" : undefined}
+          >
+            <span className="erp-module-icon" aria-hidden="true">
+              🔗
+            </span>
+            {!sidebarCollapsed && (
+              <span className="erp-module-label">Open DemoWorks BI Hub</span>
+            )}
           </a>
-          <a href={new URL('/index.html?activity=1', hubUrl).href} target="_blank" rel="noreferrer"
-            className="erp-module-link erp-module-external" aria-label="Open BI Hub Activity Inbox"
-            title={sidebarCollapsed ? 'Activity Inbox' : undefined}>
-            <span className="erp-module-icon" aria-hidden="true">🔔</span>
-            {!sidebarCollapsed && <span className="erp-module-label">Activity Inbox</span>}
+          <a
+            href={new URL("/index.html?activity=1", hubUrl).href}
+            target="_blank"
+            rel="noreferrer"
+            className="erp-module-link erp-module-external"
+            aria-label="Open BI Hub Activity Inbox"
+            title={sidebarCollapsed ? "Activity Inbox" : undefined}
+          >
+            <span className="erp-module-icon" aria-hidden="true">
+              🔔
+            </span>
+            {!sidebarCollapsed && (
+              <span className="erp-module-label">Activity Inbox</span>
+            )}
           </a>
         </nav>
       </aside>
       <main className="erp-dashboard-content">
         <header className="dash-header no-print">
           <div>
-            <span className="brand-badge">ERP Core Platform</span>
+            <span className="brand-badge">Demo Mode · ERP</span>
             <h1 className="dash-title">
-              🏢 {userSession.companyName}{' '}
-              <span style={{ fontSize: '13px', color: '#93c5fd', fontWeight: 'normal' }}>
+              🏢 {userSession.companyName}{" "}
+              <span
+                style={{
+                  fontSize: "13px",
+                  color: "var(--link-ink)",
+                  fontWeight: "normal",
+                }}
+              >
                 [{userSession.companyCode}]
               </span>
             </h1>
           </div>
 
           <div className="dash-user-info">
-            <button type="button" className="theme-toggle-btn" onClick={onToggleTheme}>
-              {theme === 'light' ? '🌙 Night' : '☀️ Day'}
-            </button>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '14px', fontWeight: '600' }}>{userSession.name}</div>
-              <div style={{ fontSize: '12px', color: '#9ca3af' }}>
-                {userSession.role}
+            <div className="erp-profile">
+              <span className="erp-initial" aria-hidden="true">{displayName[0].toUpperCase()}</span>
+              <div>
+                <strong>{displayName}</strong>
+                <small>{roleLabel}</small>
               </div>
             </div>
-            <button className="btn-secondary" onClick={onLogout}>
-              Switch Company / Logout
+            <button type="button" className="theme-toggle-btn" onClick={onToggleTheme}
+              title="Override the automatic theme until 6 AM or 6 PM">
+              {theme === "light" ? "☾ Dark" : "☀ Light"}
+            </button>
+            <button type="button" className="btn-secondary" onClick={onLogout}
+              title="Sign out to choose another company">
+              Switch company / Sign out
             </button>
           </div>
         </header>
 
-        {activeModule === 'home' ? (
-          <div className="info-card" style={{ display: 'grid', gap: '14px' }}>
-            <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '10px' }}>
-              <h3 style={{ margin: 0 }}>🏠 ERP Home &amp; Quotation Insights</h3>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <button type="button" className="submit-btn" style={{ width: 'auto', padding: '8px 16px' }} onClick={() => openModule('quotations')}>
+        {activeModule === "home" ? (
+          <div className="info-card" style={{ display: "grid", gap: "14px" }}>
+            <div
+              className="card-head-row"
+              style={{ flexWrap: "wrap", gap: "10px" }}
+            >
+              <h3 style={{ margin: 0 }}>
+                🏠 ERP Home &amp; Quotation Insights
+              </h3>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="submit-btn"
+                  style={{ width: "auto", padding: "8px 16px" }}
+                  onClick={() => openModule("quotations")}
+                >
                   + Prepare Quotation
                 </button>
-                <button type="button" className="btn-secondary" onClick={() => openModule('costing')}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => openModule("costing")}
+                >
                   🧮 Open Costing Engine
                 </button>
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => setMissingQuoteModal({
-                    quoteNumber: '',
-                    customerName: '',
-                    productType: 'Single Girder EOT (SGEOT)',
-                    quoteDate: new Date().toISOString().slice(0, 10),
-                    grandTotal: '',
-                    error: ''
-                  })}
+                  onClick={() =>
+                    setMissingQuoteModal({
+                      quoteNumber: "",
+                      customerName: "",
+                      productType: "Single Girder EOT (SGEOT)",
+                      quoteDate: new Date().toISOString().slice(0, 10),
+                      grandTotal: "",
+                      error: "",
+                    })
+                  }
                 >
                   📤 Upload Quotation
                 </button>
@@ -270,18 +433,20 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
 
             {(() => {
               const parseSeqRev = (quoteNumber) => {
-                const raw = String(quoteNumber || '').trim();
+                const raw = String(quoteNumber || "").trim();
                 const m = raw.match(/^(\d+)/);
                 const revM = raw.match(/-R(\d+)/i);
                 return {
                   seq: m ? Number(m[1]) : null,
-                  rev: revM ? Number(revM[1]) : 0
+                  rev: revM ? Number(revM[1]) : 0,
                 };
               };
               const numberedQuotes = homeStats.quotes.filter(q => !isDirectQuotation(q));
-              const searchTerm = quoteSearch.trim().toLowerCase();
-              const filteredQuotes = homeStats.quotes.filter(q => [q.quoteNumber,q.customerName,q.productType,q.leadRef].some(value => String(value ?? '').toLowerCase().includes(searchTerm)));
-              const sharedAll = numberedQuotes.filter((q) => ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
+              const sharedAll = numberedQuotes.filter((q) =>
+                ["SENT", "SHARED"].includes(
+                  String(q.status || "").toUpperCase(),
+                ),
+              );
               const latestSharedBySeq = new Map();
               const unnumberedShared = [];
               sharedAll.forEach((q) => {
@@ -293,24 +458,48 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                 const prev = latestSharedBySeq.get(seq);
                 if (!prev) {
                   latestSharedBySeq.set(seq, { q, rev });
-                } else if (rev > prev.rev || (rev === prev.rev && String(q.quoteDate || '') >= String(prev.q.quoteDate || ''))) {
+                } else if (
+                  rev > prev.rev ||
+                  (rev === prev.rev &&
+                    String(q.quoteDate || "") >= String(prev.q.quoteDate || ""))
+                ) {
                   latestSharedBySeq.set(seq, { q, rev });
                 }
               });
-              const shared = [...Array.from(latestSharedBySeq.values()).map((entry) => entry.q), ...unnumberedShared];
-              const latestSharedIds = new Set(shared.map((q) => q.id || q.quoteNumber));
-              const drafts = numberedQuotes.filter((q) => !['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()));
-              const sharedValue = shared.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0);
-              const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
+              const shared = [
+                ...Array.from(latestSharedBySeq.values()).map(
+                  (entry) => entry.q,
+                ),
+                ...unnumberedShared,
+              ];
+              const latestSharedIds = new Set(
+                shared.map((q) => q.id || q.quoteNumber),
+              );
+              const drafts = numberedQuotes.filter(
+                (q) =>
+                  !["SENT", "SHARED"].includes(
+                    String(q.status || "").toUpperCase(),
+                  ),
+              );
+              const sharedValue = shared.reduce(
+                (s, q) => s + (Number(q.grandTotal) || 0),
+                0,
+              );
+              const fmt = (n) =>
+                new Intl.NumberFormat("en-IN", {
+                  style: "currency",
+                  currency: "INR",
+                  maximumFractionDigits: 0,
+                }).format(n || 0);
 
-
+              // Detect missing / true duplicate (same seq & same rev) / unnumbered quotation numbers
               const seqRevCounts = new Map();
               const seqNumsSet = new Set();
               const unnumbered = [];
               numberedQuotes.forEach((q) => {
                 const { seq, rev } = parseSeqRev(q.quoteNumber);
                 if (seq == null) {
-                  unnumbered.push(q.customerName || 'Unnamed');
+                  unnumbered.push(q.customerName || "Unnamed");
                 } else {
                   seqNumsSet.add(seq);
                   const key = `${seq}-R${rev}`;
@@ -324,8 +513,27 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                   missingSeqs.push(n);
                 }
               }
-              const duplicateSeqs = Array.from(seqRevCounts.entries()).filter(([, c]) => c > 1).map(([k]) => k);
-              const hasSeqIssue = missingSeqs.length > 0 || duplicateSeqs.length > 0 || unnumbered.length > 0;
+              const duplicateSeqs = Array.from(seqRevCounts.entries())
+                .filter(([, c]) => c > 1)
+                .map(([k]) => k);
+              const hasSeqIssue =
+                missingSeqs.length > 0 ||
+                duplicateSeqs.length > 0 ||
+                unnumbered.length > 0;
+
+              const searchTerm = quoteSearch.trim().toLowerCase();
+              const filteredQuotes = searchTerm
+                ? homeStats.quotes.filter((q) =>
+                    [
+                      q.quoteNumber,
+                      q.customerName,
+                      q.productType,
+                      q.status,
+                    ].some((field) =>
+                      String(field || "").toLowerCase().includes(searchTerm),
+                    ),
+                  )
+                : homeStats.quotes;
 
               return (
                 <>
@@ -333,51 +541,112 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                     <div
                       role="alert"
                       style={{
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        background: 'rgba(239, 68, 68, 0.08)',
-                        border: '1px solid rgba(239, 68, 68, 0.35)',
-                        color: '#b91c1c',
-                        fontSize: '12.5px',
-                        fontWeight: 600
+                        padding: "10px 14px",
+                        borderRadius: "8px",
+                        background: "rgba(239, 68, 68, 0.08)",
+                        border: "1px solid rgba(239, 68, 68, 0.35)",
+                        color: "#b91c1c",
+                        fontSize: "12.5px",
+                        fontWeight: 600,
                       }}
                     >
-                      ⚠️ Quotation Number Consistency Alert:{' '}
+                      ⚠️ Quotation Number Consistency Alert:{" "}
                       {missingSeqs.length > 0 && (
                         <span>
-                          Missing sequence no(s) in between: <strong>{missingSeqs.join(', ')}</strong>.{' '}
+                          Missing sequence no(s) in between:{" "}
+                          <strong>{missingSeqs.join(", ")}</strong>.{" "}
                           <button
                             type="button"
                             className="btn-secondary"
-                            style={{ marginLeft: '6px', padding: '2px 8px', fontSize: '11.5px', borderColor: 'rgba(239,68,68,0.45)', color: '#b91c1c' }}
-                            onClick={() => setMissingQuoteModal({
-                              quoteNumber: `${missingSeqs[0]}-CUSTOMER-SGEOT-5T-${new Date().getDate()}-${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][new Date().getMonth()]}-${String(new Date().getFullYear()).slice(-2)}`,
-                              customerName: '',
-                              productType: 'Single Girder EOT (SGEOT)',
-                              quoteDate: new Date().toISOString().slice(0, 10),
-                              grandTotal: '',
-                              error: ''
-                            })}
+                            style={{
+                              marginLeft: "6px",
+                              padding: "2px 8px",
+                              fontSize: "11.5px",
+                              borderColor: "rgba(239,68,68,0.45)",
+                              color: "#b91c1c",
+                            }}
+                            onClick={() =>
+                              setMissingQuoteModal({
+                                quoteNumber: `${missingSeqs[0]}-CUSTOMER-SGEOT-5T-${new Date().getDate()}-${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date().getMonth()]}-${String(new Date().getFullYear()).slice(-2)}`,
+                                customerName: "",
+                                productType: "Single Girder EOT (SGEOT)",
+                                quoteDate: new Date()
+                                  .toISOString()
+                                  .slice(0, 10),
+                                grandTotal: "",
+                                error: "",
+                              })
+                            }
                           >
                             📤 Upload Missing Quotation (DemoWorks Format)
-                          </button>{' '}
+                          </button>{" "}
                         </span>
                       )}
-                      {duplicateSeqs.length > 0 && <span>Duplicate sequence no(s): <strong>{duplicateSeqs.join(', ')}</strong>. </span>}
-                      {unnumbered.length > 0 && <span>Unnumbered quote(s): <strong>{unnumbered.join(', ')}</strong>.</span>}
+                      {duplicateSeqs.length > 0 && (
+                        <span>
+                          Duplicate sequence no(s):{" "}
+                          <strong>{duplicateSeqs.join(", ")}</strong>.{" "}
+                        </span>
+                      )}
+                      {unnumbered.length > 0 && (
+                        <span>
+                          Unnumbered quote(s):{" "}
+                          <strong>{unnumbered.join(", ")}</strong>.
+                        </span>
+                      )}
                     </div>
                   )}
 
                   {missingQuoteModal && (
-                    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }} onClick={() => setMissingQuoteModal(null)}>
-                      <div className="info-card" style={{ width: '100%', maxWidth: '520px', margin: 0, padding: '18px' }} onClick={(e) => e.stopPropagation()}>
-                        <div className="card-head-row" style={{ marginBottom: '10px' }}>
-                          <h4 style={{ margin: 0 }}>📤 Upload Missing Quotation (DemoWorks Format Only)</h4>
-                          <button type="button" className="btn-secondary" onClick={() => setMissingQuoteModal(null)}>✕ Close</button>
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      style={{
+                        position: "fixed",
+                        inset: 0,
+                        background: "rgba(15,23,42,0.55)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        zIndex: 1100,
+                        padding: "16px",
+                      }}
+                      onClick={() => setMissingQuoteModal(null)}
+                    >
+                      <div
+                        className="info-card"
+                        style={{
+                          width: "100%",
+                          maxWidth: "520px",
+                          margin: 0,
+                          padding: "18px",
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div
+                          className="card-head-row"
+                          style={{ marginBottom: "10px" }}
+                        >
+                          <h4 style={{ margin: 0 }}>
+                            📤 Upload Missing Quotation (DemoWorks Format Only)
+                          </h4>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setMissingQuoteModal(null)}
+                          >
+                            ✕ Close
+                          </button>
                         </div>
-                        <form onSubmit={handleUploadMissingQuotation} style={{ display: 'grid', gap: '10px' }}>
+                        <form
+                          onSubmit={handleUploadMissingQuotation}
+                          style={{ display: "grid", gap: "10px" }}
+                        >
                           <div>
-                            <label className="form-label">Select Quotation PDF (optional — auto-reads filename in DemoWorks format)</label>
+                            <label className="form-label">
+                              Select Quotation PDF (optional — auto-reads
+                              filename in DemoWorks format)
+                            </label>
                             <input
                               type="file"
                               accept=".pdf"
@@ -385,34 +654,53 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                               onChange={(ev) => {
                                 const f = ev.target.files?.[0];
                                 if (!f) return;
-                                const base = f.name.replace(/\.pdf$/i, '').trim();
-                                const parts = base.split('-');
+                                const base = f.name
+                                  .replace(/\.pdf$/i, "")
+                                  .trim();
+                                const parts = base.split("-");
                                 setMissingQuoteModal((m) => ({
                                   ...m,
                                   quoteNumber: base,
-                                  customerName: m.customerName || (parts[1] || '').trim(),
-                                  error: ''
+                                  customerName:
+                                    m.customerName || (parts[1] || "").trim(),
+                                  error: "",
                                 }));
                               }}
                             />
                           </div>
                           <div>
-                            <label className="form-label">Quotation No (Format: Seq-Customer-Product-Cap-DD-MMM-YY)</label>
+                            <label className="form-label">
+                              Quotation No (Format:
+                              Seq-Customer-Product-Cap-DD-MMM-YY)
+                            </label>
                             <input
                               required
                               className="input-field"
                               value={missingQuoteModal.quoteNumber}
-                              onChange={(ev) => setMissingQuoteModal((m) => ({ ...m, quoteNumber: ev.target.value, error: '' }))}
+                              onChange={(ev) =>
+                                setMissingQuoteModal((m) => ({
+                                  ...m,
+                                  quoteNumber: ev.target.value,
+                                  error: "",
+                                }))
+                              }
                             />
                           </div>
                           <div className="form-row-2">
                             <div>
-                              <label className="form-label">Customer Name</label>
+                              <label className="form-label">
+                                Customer Name
+                              </label>
                               <input
                                 required
                                 className="input-field"
                                 value={missingQuoteModal.customerName}
-                                onChange={(ev) => setMissingQuoteModal((m) => ({ ...m, customerName: ev.target.value }))}
+                                onChange={(ev) =>
+                                  setMissingQuoteModal((m) => ({
+                                    ...m,
+                                    customerName: ev.target.value,
+                                  }))
+                                }
                               />
                             </div>
                             <div>
@@ -420,72 +708,229 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                               <input
                                 className="input-field"
                                 value={missingQuoteModal.productType}
-                                onChange={(ev) => setMissingQuoteModal((m) => ({ ...m, productType: ev.target.value }))}
+                                onChange={(ev) =>
+                                  setMissingQuoteModal((m) => ({
+                                    ...m,
+                                    productType: ev.target.value,
+                                  }))
+                                }
                               />
                             </div>
                           </div>
                           <div className="form-row-2">
                             <div>
-                              <label className="form-label">Quotation Date</label>
+                              <label className="form-label">
+                                Quotation Date
+                              </label>
                               <input
                                 type="date"
                                 className="input-field"
                                 value={missingQuoteModal.quoteDate}
-                                onChange={(ev) => setMissingQuoteModal((m) => ({ ...m, quoteDate: ev.target.value }))}
+                                onChange={(ev) =>
+                                  setMissingQuoteModal((m) => ({
+                                    ...m,
+                                    quoteDate: ev.target.value,
+                                  }))
+                                }
                               />
                             </div>
                             <div>
-                              <label className="form-label">Total Value Incl. GST (₹)</label>
+                              <label className="form-label">
+                                Total Value Incl. GST (₹)
+                              </label>
                               <input
                                 type="number"
                                 step="0.01"
                                 className="input-field"
                                 value={missingQuoteModal.grandTotal}
-                                onChange={(ev) => setMissingQuoteModal((m) => ({ ...m, grandTotal: ev.target.value }))}
+                                onChange={(ev) =>
+                                  setMissingQuoteModal((m) => ({
+                                    ...m,
+                                    grandTotal: ev.target.value,
+                                  }))
+                                }
                               />
                             </div>
                           </div>
                           {missingQuoteModal.error && (
-                            <div style={{ color: '#ef4444', fontSize: '12px', fontWeight: 600 }}>{missingQuoteModal.error}</div>
+                            <div
+                              style={{
+                                color: "#ef4444",
+                                fontSize: "12px",
+                                fontWeight: 600,
+                              }}
+                            >
+                              {missingQuoteModal.error}
+                            </div>
                           )}
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                            <button type="button" className="btn-secondary" onClick={() => setMissingQuoteModal(null)}>Cancel</button>
-                            <button type="submit" className="submit-btn" style={{ width: 'auto', padding: '8px 16px' }}>Save Missing Quotation</button>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "flex-end",
+                              gap: "8px",
+                            }}
+                          >
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => setMissingQuoteModal(null)}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="submit-btn"
+                              style={{ width: "auto", padding: "8px 16px" }}
+                            >
+                              Save Missing Quotation
+                            </button>
                           </div>
                         </form>
                       </div>
                     </div>
                   )}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns:
+                        "repeat(auto-fit, minmax(170px, 1fr))",
+                      gap: "10px",
+                    }}
+                  >
                     <div
                       className="info-card"
                       role="button"
                       tabIndex={0}
                       onClick={() => setShowPendingPopup(true)}
-                      style={{ margin: 0, padding: '12px', cursor: 'pointer', borderColor: 'rgba(217, 119, 6, 0.4)' }}
+                      style={{
+                        margin: 0,
+                        padding: "12px",
+                        cursor: "pointer",
+                        borderColor: "rgba(217, 119, 6, 0.4)",
+                      }}
                       title="Click to view pending quotations"
                     >
-                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Pending Quotations (BI Hub) ↗</div>
-                      <strong style={{ fontSize: '22px', color: '#d97706' }}>{homeStats.pendingLeadsList.length}</strong>
+                      <div
+                        style={{
+                          fontSize: "11.5px",
+                          color: "var(--muted-ink)",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Pending Quotations (BI Hub) ↗
+                      </div>
+                      <strong style={{ fontSize: "22px", color: "#d97706" }}>
+                        {homeStats.pendingLeadsList.length}
+                      </strong>
                     </div>
-                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
-                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Quotations Shared</div>
-                      <strong style={{ fontSize: '22px', color: '#16a34a' }}>{shared.length}</strong>
+                    <div
+                      className="info-card"
+                      style={{ margin: 0, padding: "12px" }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "11.5px",
+                          color: "var(--muted-ink)",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Quotations Shared
+                      </div>
+                      <strong style={{ fontSize: "22px", color: "#16a34a" }}>
+                        {shared.length}
+                      </strong>
                     </div>
-                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
-                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Shared Value (Incl. GST)</div>
-                      <strong style={{ fontSize: '18px', color: '#1d4ed8' }}>{fmt(sharedValue)}</strong>
+                    <div
+                      className="info-card"
+                      style={{ margin: 0, padding: "12px" }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "11.5px",
+                          color: "var(--muted-ink)",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Shared Value (Incl. GST)
+                      </div>
+                      <strong style={{ fontSize: "18px", color: "#1d4ed8" }}>
+                        {fmt(sharedValue)}
+                      </strong>
                     </div>
-                    <div className="info-card" style={{ margin: 0, padding: '12px' }}>
-                      <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Drafts / Saved Workings</div>
-                      <strong style={{ fontSize: '22px', color: '#0f172a' }}>{drafts.length} / {homeStats.workingsCount}</strong>
+                    <div
+                      className="info-card"
+                      style={{ margin: 0, padding: "12px" }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "11.5px",
+                          color: "var(--muted-ink)",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Drafts / Saved Workings
+                      </div>
+                      <strong style={{ fontSize: "22px", color: "#0f172a" }}>
+                        {drafts.length} / {homeStats.workingsCount}
+                      </strong>
                     </div>
                   </div>
 
+                  <DashboardInsights
+                    shared={shared}
+                    latestSharedBySeq={latestSharedBySeq}
+                    sharedValue={sharedValue}
+                    pendingLeadsList={homeStats.pendingLeadsList}
+                    fmt={fmt}
+                  />
+
                   <div>
-                    <DashboardInsights shared={shared} latestSharedBySeq={latestSharedBySeq} sharedValue={sharedValue} />
-                    <h4 style={{ margin: '6px 0 8px' }}>Recent Quotations ({filteredQuotes.length})</h4>
-                    <input aria-label="Search quotations" placeholder="Search quotations" value={quoteSearch} onChange={e => setQuoteSearch(e.target.value)} />
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "8px",
+                        margin: "6px 0 8px",
+                      }}
+                    >
+                      <h4 style={{ margin: 0 }}>
+                        Recent Quotations ({filteredQuotes.length}
+                        {searchTerm ? ` of ${homeStats.quotes.length}` : ""})
+                      </h4>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "6px",
+                          alignItems: "center",
+                        }}
+                      >
+                        <input
+                          type="text"
+                          className="input-field"
+                          placeholder="Search quote no, customer, product..."
+                          value={quoteSearch}
+                          onChange={(e) => setQuoteSearch(e.target.value)}
+                          style={{
+                            width: "240px",
+                            padding: "6px 10px",
+                            fontSize: "12.5px",
+                          }}
+                        />
+                        {quoteSearch && (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: "6px 10px", fontSize: "12px" }}
+                            onClick={() => setQuoteSearch("")}
+                          >
+                            ✕ Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
                     <div className="table-scroll">
                       <table className="quotes-table">
                         <thead>
@@ -493,30 +938,65 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                             <th>Quote No</th>
                             <th>Customer</th>
                             <th>Product</th>
-                            <th style={{ textAlign: 'right' }}>Total (₹)</th>
+                            <th style={{ textAlign: "right" }}>Total (₹)</th>
                             <th>Status</th>
                             <th>Date</th>
                           </tr>
                         </thead>
                         <tbody>
                           {filteredQuotes.slice(0, 12).map((q, idx) => {
-                            const isSuperseded = ['SENT', 'SHARED'].includes(String(q.status || '').toUpperCase()) && !isDirectQuotation(q) && !latestSharedIds.has(q.id || q.quoteNumber);
+                            const isSuperseded =
+                              ["SENT", "SHARED"].includes(
+                                String(q.status || "").toUpperCase(),
+                              ) && !isDirectQuotation(q) && !latestSharedIds.has(q.id || q.quoteNumber);
                             return (
-                              <tr key={q.id || idx} style={isSuperseded ? { opacity: 0.65 } : undefined}>
+                              <tr
+                                key={q.id || idx}
+                                style={
+                                  isSuperseded ? { opacity: 0.65 } : undefined
+                                }
+                              >
                                 <td>
                                   <strong>{q.quoteNumber}</strong>
-                                  {isSuperseded && <span style={{ marginLeft: '6px', fontSize: '10.5px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(148,163,184,0.2)', color: '#64748b' }}>Revised (Excluded)</span>}
+                                  {isSuperseded && (
+                                    <span
+                                      style={{
+                                        marginLeft: "6px",
+                                        fontSize: "10.5px",
+                                        padding: "1px 6px",
+                                        borderRadius: "999px",
+                                        background: "rgba(148,163,184,0.2)",
+                                        color: "var(--muted-ink)",
+                                      }}
+                                    >
+                                      Revised (Excluded)
+                                    </span>
+                                  )}
                                 </td>
                                 <td>{q.customerName}</td>
                                 <td>{q.productType}</td>
-                                <td style={{ textAlign: 'right' }}>{fmt(q.grandTotal)}</td>
-                                <td>{q.status || 'DRAFT'}</td>
+                                <td style={{ textAlign: "right" }}>
+                                  {fmt(q.grandTotal)}
+                                </td>
+                                <td>{q.status || "DRAFT"}</td>
                                 <td>{formatDisplayDate(q.quoteDate)}</td>
                               </tr>
                             );
                           })}
                           {filteredQuotes.length === 0 && (
-                            <tr><td colSpan="6" style={{ textAlign: 'center', color: '#64748b' }}>No quotations saved yet.</td></tr>
+                            <tr>
+                              <td
+                                colSpan="6"
+                                style={{
+                                  textAlign: "center",
+                                  color: "var(--muted-ink)",
+                                }}
+                              >
+                                {searchTerm
+                                  ? "No matching quotations found."
+                                  : "No quotations saved yet."}
+                              </td>
+                            </tr>
                           )}
                         </tbody>
                       </table>
@@ -528,52 +1008,119 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                       role="dialog"
                       aria-modal="true"
                       style={{
-                        position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px'
+                        position: "fixed",
+                        inset: 0,
+                        background: "rgba(15, 23, 42, 0.55)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        zIndex: 1000,
+                        padding: "16px",
                       }}
                       onClick={() => setShowPendingPopup(false)}
                     >
                       <div
                         className="info-card"
-                        style={{ width: '100%', maxWidth: '680px', maxHeight: '80vh', overflowY: 'auto', margin: 0, padding: '16px' }}
+                        style={{
+                          width: "100%",
+                          maxWidth: "680px",
+                          maxHeight: "80vh",
+                          overflowY: "auto",
+                          margin: 0,
+                          padding: "16px",
+                        }}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="card-head-row" style={{ marginBottom: '10px' }}>
-                          <h4 style={{ margin: 0 }}>📋 Pending Quotations ({homeStats.pendingLeadsList.length})</h4>
-                          <button type="button" className="btn-secondary" onClick={() => setShowPendingPopup(false)}>✕ Close</button>
+                        <div
+                          className="card-head-row"
+                          style={{ marginBottom: "10px" }}
+                        >
+                          <h4 style={{ margin: 0 }}>
+                            📋 Pending Quotations (
+                            {homeStats.pendingLeadsList.length})
+                          </h4>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setShowPendingPopup(false)}
+                          >
+                            ✕ Close
+                          </button>
                         </div>
                         {homeStats.pendingLeadsList.length === 0 ? (
-                          <p style={{ color: '#64748b', fontSize: '13px' }}>No pending QUOTATION REQ. enquiries found.</p>
+                          <p style={{ color: "var(--muted-ink)", fontSize: "13px" }}>
+                            No pending QUOTATION REQ. enquiries found.
+                          </p>
                         ) : (
-                          <div style={{ display: 'grid', gap: '8px' }}>
+                          <div style={{ display: "grid", gap: "8px" }}>
                             {homeStats.pendingLeadsList.map((lead, idx) => (
                               <div
                                 key={idx}
-                                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 10px', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '12.5px' }}
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  gap: "10px",
+                                  padding: "8px 10px",
+                                  border: "1px solid #e2e8f0",
+                                  borderRadius: "8px",
+                                  fontSize: "12.5px",
+                                }}
                               >
                                 <div>
-                                  <strong>SR #{lead['Sr No'] || lead['SR NO'] || '-'}</strong> — {lead['Company Name'] || lead['Company'] || 'Customer'}
-                                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                                    {lead['Product Type'] || 'Crane'}{lead['Capacity/Specs'] ? ` · ${lead['Capacity/Specs']}` : ''}{lead.Date ? ` · ${formatDisplayDate(lead.Date)}` : ''}
+                                  <strong>
+                                    SR #{lead["Sr No"] || lead["SR NO"] || "-"}
+                                  </strong>{" "}
+                                  —{" "}
+                                  {lead["Company Name"] ||
+                                    lead["Company"] ||
+                                    "Customer"}
+                                  <div
+                                    style={{
+                                      fontSize: "11.5px",
+                                      color: "var(--muted-ink)",
+                                    }}
+                                  >
+                                    {lead["Product Type"] || "Crane"}
+                                    {lead["Capacity/Specs"]
+                                      ? ` · ${lead["Capacity/Specs"]}`
+                                      : ""}
+                                    {lead.Date
+                                      ? ` · ${formatDisplayDate(lead.Date)}`
+                                      : ""}
                                   </div>
                                 </div>
                                 <button
                                   type="button"
                                   className="submit-btn"
-                                  style={{ width: 'auto', padding: '6px 12px', fontSize: '12px', whiteSpace: 'nowrap' }}
+                                  style={{
+                                    width: "auto",
+                                    padding: "6px 12px",
+                                    fontSize: "12px",
+                                    whiteSpace: "nowrap",
+                                  }}
                                   onClick={() => {
                                     setSelectedPendingLead({
-                                      leadRef: `LEAD-${lead['Sr No'] || lead['SR NO'] || ''}`,
-                                      customerName: lead['Company Name'] || lead['Company'] || '',
-                                      contactPerson: lead['Contact Person'] || '',
-                                      location: lead.Location || '',
-                                      state: lead.State || 'Maharashtra',
-                                      productType: lead['Product Type'] || 'EOT Crane',
-                                      remarks: lead.Remarks || lead['Capacity/Specs'] || '',
-                                      expectedValue: lead['Expected Order Value'] || 0
+                                      leadRef: `LEAD-${lead["Sr No"] || lead["SR NO"] || ""}`,
+                                      customerName:
+                                        lead["Company Name"] ||
+                                        lead["Company"] ||
+                                        "",
+                                      contactPerson:
+                                        lead["Contact Person"] || "",
+                                      location: lead.Location || "",
+                                      state: lead.State || "Maharashtra",
+                                      productType:
+                                        lead["Product Type"] || "EOT Crane",
+                                      remarks:
+                                        lead.Remarks ||
+                                        lead["Capacity/Specs"] ||
+                                        "",
+                                      expectedValue:
+                                        lead["Expected Order Value"] || 0,
                                     });
                                     setShowPendingPopup(false);
-                                    openModule('quotations');
+                                    openModule("quotations");
                                   }}
                                 >
                                   Prepare →
@@ -589,19 +1136,26 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
               );
             })()}
           </div>
-        ) : activeModule === 'quotations' ? (
-          <QuotationBuilder userSession={userSession} initialLead={selectedPendingLead || initialLead} initialWorking={pendingWorking} />
-        ) : activeModule === 'costing' ? (
+        ) : activeModule === "quotations" ? (
+          <QuotationBuilder
+            userSession={userSession}
+            initialLead={selectedPendingLead || initialLead}
+            initialWorking={pendingWorking}
+          />
+        ) : activeModule === "costing" ? (
           <CostingEngine
             onPushToQuotation={(working) => {
               setPendingWorking({ ...working, _ts: Date.now() });
-              setActiveModule('quotations');
+              setActiveModule("quotations");
             }}
           />
-        ) : activeModule === 'company' && isAdmin ? (
-          <CompanySettings userSession={userSession} onCompanyProfileChange={onCompanyProfileChange}
-            onSwitchCompany={onLogout} />
-        ) : activeModule === 'admin' && isAdmin ? (
+        ) : activeModule === "company" && isAdmin ? (
+          <CompanySettings
+            userSession={userSession}
+            onCompanyProfileChange={onCompanyProfileChange}
+            onSwitchCompany={onLogout}
+          />
+        ) : activeModule === "admin" && isAdmin ? (
           <AdminApprovalsPanel
             userSession={userSession}
             onPendingCountChange={setPendingApprovalsCount}
@@ -621,11 +1175,16 @@ export default function DashboardView({ userSession, initialLead, theme = 'dark'
                 </li>
                 <li className="info-item">
                   <span className="info-label">Assigned Role</span>
-                  <span className="info-val" style={{ color: '#60a5fa' }}>{userSession.role}</span>
+                  <span className="info-val" style={{ color: "var(--link-ink)" }}>
+                    {userSession.role}
+                  </span>
                 </li>
                 <li className="info-item">
                   <span className="info-label">Auth Token</span>
-                  <span className="info-val" style={{ fontFamily: 'monospace', fontSize: '11px' }}>
+                  <span
+                    className="info-val"
+                    style={{ fontFamily: "monospace", fontSize: "11px" }}
+                  >
                     {userSession.token.slice(0, 20)}...
                   </span>
                 </li>

@@ -35,7 +35,8 @@ export const DEFAULT_MASTER_RATES = {
 };
 
 export const GIRDER_SIZING_TABLE = [
-  { type: 'SG EOT', cap: 1, spanUpTo: 7, flangeW: 350, topThk: 8, botThk: 12, webH: 450, webThk: 6 }
+  { type: 'SG EOT', cap: 1, spanUpTo: 7, flangeW: 350, topThk: 8, botThk: 12, webH: 450, webThk: 6 },
+  { type: 'DG EOT', cap: 10, spanUpTo: 30, flangeW: 350, topThk: 8, botThk: 12, webH: 450, webThk: 6 }
 ];
 
 export const CARLSTAHL_HOIST_DATA = [

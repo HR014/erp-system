@@ -25,6 +25,12 @@ export default function RateSheetPanel({
   rfqInputs,
   kbkCosting,
   eotSummary,
+  includedComponents,
+  onComponentChange,
+  panelChoice,
+  selectedPanel,
+  onPanelChange,
+  manualSchedule,
   eotPlateOverrides,
   onEotPlateOverridesChange
 }) {
@@ -42,7 +48,7 @@ export default function RateSheetPanel({
 
   const isAdmin = (userSession?.role || '').toUpperCase().includes('ADMIN');
 
-
+  // Auto-switch right-side sheet when product type changes on the left
   useEffect(() => {
     setSelectedModule(getModuleKeyForProduct(activeProductType));
   }, [activeProductType]);
@@ -51,6 +57,8 @@ export default function RateSheetPanel({
 
   const isEotSheet = isEotRateModule(selectedModule);
   const showEotHoist = isEotSheet && selectedModule === getModuleKeyForProduct(activeProductType);
+  const panelPicker = showEotHoist && includedComponents;
+  const panelRows = currentSheet.rows.filter(row => ['vfdPanelSg', 'vfdPanelDg'].includes(row.id));
   const eotCapacity = parseHoistCapacityTonnes(rfqInputs?.cap);
   const eotLift = Number(rfqInputs?.hol);
   const eotSpan = Number(rfqInputs?.span);
@@ -105,7 +113,7 @@ export default function RateSheetPanel({
     setIsSaving(true);
     setSaveNote('');
 
-
+    // Always persist in localStorage
     const nextAll = { ...loadStoredRateSheets(), [selectedModule]: currentSheet };
     localStorage.setItem('erp_rate_sheets', JSON.stringify(nextAll));
 
@@ -241,7 +249,7 @@ export default function RateSheetPanel({
                 {make === 'Carlstahl' && <option value="electric6">Motorized / Power Trolley (6-Way)</option>}
               </select>
               ) : (
-                <span style={{ fontSize: '11.5px', color: '#500', fontWeight: 600 }}>In-built Motorized Trolley (Markup %)</span>
+                <span style={{ fontSize: '11.5px', color: '#475569', fontWeight: 600 }}>In-built Motorized Trolley (Markup %)</span>
               )}
               <input
                 type="number"
@@ -261,7 +269,7 @@ export default function RateSheetPanel({
                   <span style={{ fontSize: '11px', color: '#475569' }}>
                     Base ({picked.baseLift}m): {fmt(picked.baseRate)} + Extra ({Math.max(0, hol - picked.baseLift)}m × {fmt(picked.perMtr)}/m)
                   </span>
-                  <span style={{ fontSize: '11px', color: '#500' }}>{fmt(baseUnitRate)}</span>
+                  <span style={{ fontSize: '11px', color: '#475569' }}>{fmt(baseUnitRate)}</span>
                 </>
               )}
               {isWire && (
@@ -298,7 +306,7 @@ export default function RateSheetPanel({
       })()}
       {/* Inflation Adjustment Bar */}
       <div className="inflation-box">
-        <div style={{ fontSize: '11px', fontWeight: 700, color: '#93c5fd', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--link-ink)', marginBottom: '6px' }}>
           INFLATION / ESCALATION ADJUSTER (Current: {currentSheet.inflationPct || 0}%)
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -363,6 +371,23 @@ export default function RateSheetPanel({
       )}
 
       {/* Editable Raw Cost Table */}
+      {showEotHoist && includedComponents && (
+        <div className="scope-hint">
+          <strong>Quotation scope</strong>
+          <span>Tick items to include in the estimate. Save Draft keeps these choices for this quotation.</span>
+          <label>VFD control panel · one per crane
+            <select className="input-field" aria-label="VFD control panel" value={panelChoice}
+              onChange={event => onPanelChange(event.target.value)}>
+              {panelChoice === 'none' && <option value="none">Excluded in saved draft</option>}
+              <option value="auto">Auto · {isDoubleGirder || eotCapacity >= 7.5 ? 'Heavy' : 'Standard'}</option>
+              {panelRows.map(row => <option key={row.id} value={row.id}>
+                {row.id === 'vfdPanelSg' ? 'Standard' : 'Heavy'} · {inrRate.format(row.rate)}
+              </option>)}
+            </select>
+          </label>
+          {manualSchedule && <strong>Manual schedule retained. Calculate Price replaces single-offer rows. Review imported bay prices separately.</strong>}
+        </div>
+      )}
       <div className="rate-table-wrap">
         <table className="rate-table">
           <thead>
@@ -391,6 +416,7 @@ export default function RateSheetPanel({
               </tr>
             )}
             {currentSheet.rows
+              .filter(row => !panelPicker || !panelRows.includes(row) || row.id === selectedPanel)
               .filter((row) => (selectedModule !== 'CHAIN_HOIST' || (row.id !== 'cTrack' && row.id !== 'hoistPanel'))
                 && (selectedModule !== 'WIRE_ROPE_HOIST' || (row.id !== 'trolleyDrive' && row.id !== 'cTrack')))
               .map((row) => {
@@ -410,8 +436,16 @@ export default function RateSheetPanel({
               }
               return (
                 <tr key={row.id}>
-                  <td>{displayName}</td>
-                  <td style={{ color: '#9ca3af', fontSize: '11px' }}>{row.unit}</td>
+                  <td>{panelPicker && row.id === selectedPanel ? (
+                    <strong>{displayName} · 1 per crane</strong>
+                  ) : showEotHoist && includedComponents && Object.hasOwn(includedComponents, row.id) ? (
+                    <label className="rate-scope">
+                      <input type="checkbox" checked={includedComponents[row.id]}
+                        onChange={event => onComponentChange(row.id, event.target.checked)} />
+                      {displayName}
+                    </label>
+                  ) : displayName}</td>
+                  <td style={{ color: 'var(--muted-ink)', fontSize: '11px' }}>{row.unit}</td>
                   <td style={{ textAlign: 'right' }}>
                     <input
                       type="number"

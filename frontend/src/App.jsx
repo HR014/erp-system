@@ -31,16 +31,15 @@ const normalizeCompanyName = (name, companyCode) => {
 export default function App() {
   const [session, setSession] = useState(null);
   const [initialLead, setInitialLead] = useState(() => getLeadFromUrl());
-  const [theme, setTheme] = useState(() => localStorage.getItem('erp_theme') || 'dark');
-
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('erp_theme', theme);
-  }, [theme]);
+    const syncTheme = () => setTheme(document.documentElement.dataset.theme);
+    window.addEventListener('clockthemechange', syncTheme);
+    syncTheme();
+    return () => window.removeEventListener('clockthemechange', syncTheme);
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  const toggleTheme = window.toggleClockTheme;
 
   useEffect(() => {
     const saved = sessionStorage.getItem('erp_session');
@@ -84,7 +83,7 @@ export default function App() {
           return { ...current, companyName: normalizedName, companyProfile: { ...profile, name: normalizedName } };
         });
       } catch {
-
+        // The signed-in session retains its last known profile when the API is unavailable.
       }
     }
 

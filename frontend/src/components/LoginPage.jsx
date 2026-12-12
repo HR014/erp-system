@@ -87,12 +87,12 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
     setSuccessMessage('');
   };
 
-  const handleLogin = async (e) => {
+  const handleLogin = async (e, demo = false) => {
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
 
-    if (!loginId.trim() || !password) {
+    if (!demo && (!loginId.trim() || !password)) {
       setErrorMessage('Please enter both Login ID and password.');
       return;
     }
@@ -103,9 +103,9 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: selectedCompanyId ? Number(selectedCompanyId) : null,
-          loginId: loginId.trim(),
-          password
+          companyId: demo ? companies.find(c=>c.code==='DEMO-CRANES')?.id : selectedCompanyId ? Number(selectedCompanyId) : null,
+          loginId: demo ? 'admin' : loginId.trim(),
+          password: demo ? 'demo-local-only' : password
         })
       });
       const data = await response.json();
@@ -269,6 +269,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
           </p>
         </div>
 
+        <button type="button" className="btn btn-primary" style={{width:'100%',marginBottom:14}} disabled={isLoading || !companies.some(c=>c.code==='DEMO-CRANES')} onClick={event=>handleLogin(event,true)}>Open Demo Mode</button>
         {/* Sign In / Sign Up / Forgot / Register Company Switcher */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
           <button

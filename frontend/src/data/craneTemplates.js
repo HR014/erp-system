@@ -94,11 +94,16 @@ export const HOIST_CATALOG = {
   }
 };
 
-export const MALGUDI_SG_HOIST_SPECS = {};
+// Illustrative catalog only. Never use these rows for engineering or purchasing.
+const demoCatalog = series => Object.fromEntries([1,2,3,5,7.5,10,15].map(cap => [cap, {
+  model: 'DEMO-' + series + '-' + cap, wheelDia:160, hoistSpeed:'Sample', hoistKw:'Sample',
+  rope:'Sample', falls:'Sample', ltKw:'Sample', ctKw:'Sample', ctSpeed:'Sample', ctWheel:'Sample'
+}]));
+export const MALGUDI_SG_HOIST_SPECS = demoCatalog('SG');
 
-export const MALGUDI_DG_HOIST_SPECS = {};
+export const MALGUDI_DG_HOIST_SPECS = demoCatalog('DG');
 
-export const MOTOR_RATINGS = {};
+export const MOTOR_RATINGS = demoCatalog('Motor');
 
 
 function getMalgudiHoistSpec(isDoubleGirder, capacity) {
@@ -126,6 +131,12 @@ export function getEotHoistPricing({ isDoubleGirder, capacity, hol, hoistMake })
   };
 }
 
+export function eotPanelChoice(isDoubleGirder, capacity, choice) {
+  if (choice === 'none' || choice === 'vfdPanelDg') return choice;
+  if (choice === 'vfdPanelSg' && !isDoubleGirder) return choice;
+  return isDoubleGirder || Number(capacity) >= 7.5 ? 'vfdPanelDg' : 'vfdPanelSg';
+}
+
 export function calculateEotCosting({
   isDoubleGirder = false,
   capacity = 5,
@@ -141,6 +152,12 @@ export function calculateEotCosting({
   includeRailBusbar = true,
   includeRail = includeRailBusbar,
   includeBusbar = includeRailBusbar,
+  panelChoice = 'auto',
+  limitsPendant = true,
+  festoonCable = true,
+  currentCollector = true,
+  installation = true,
+  transportSite = true,
   includeLoadCell = false,
   includeRrc = false,
   includeAntiCollision = false,
@@ -159,46 +176,47 @@ export function calculateEotCosting({
   const bay = Number(bayLength) || 0;
   const craneQty = Number(qty) || 1;
 
-
+  // 1. Girder Steel Weight estimation (based on DemoWorks Admin Rate Sheet)
   const steelRatePerKg =
-    getRate('steelMaterial', 65) +
-    getRate('fabricationLabour', 25) +
-    getRate('shotBlasting', 8) +
-    getRate('steelTransport', 2);
+    getRate('steelMaterial', 100) +
+    getRate('fabricationLabour', 100) +
+    getRate('shotBlasting', 100) +
+    getRate('steelTransport', 100);
   const singleGirderKgPerMtr = 110 + cap * 14 + sp * 4.5;
   const girderCount = isDoubleGirder ? 2 : 1;
   const nominalGirderWeight = singleGirderKgPerMtr * sp * girderCount;
   const plates = getEotPlateDimensions(isDoubleGirder ? 'DG EOT' : 'SG EOT', cap, sp, plateOverrides);
   const plateWeight = getEotMainPlateWeight(plates.dimensions, sp, girderCount);
   const basePlateWeight = getEotMainPlateWeight(plates.base, sp, girderCount);
-
+  // Adjust the existing estimate by the change in main plate weight.
   const girderWtKg = (Number.isFinite(plateWeight)
     ? (plates.reference ? Math.max(0, nominalGirderWeight + plateWeight - basePlateWeight) : plateWeight)
     : nominalGirderWeight) * 1.05;
   const girderCost = girderWtKg * steelRatePerKg;
 
-
+  // Maintenance Platform (required on DGEOT, optional short platform on SGEOT)
   const platformWtKg = isDoubleGirder ? sp * 75 * 1.05 : 367.5;
   const platformCost = platformWtKg * steelRatePerKg;
 
+  // End Carriage Fabrication
+  const endCarriageCost = (800 + sp * 50) * (isDoubleGirder ? 1.35 : 1);
 
-  const endCarriageCost = (500 + sp * 1100) * (isDoubleGirder ? 1.35 : 1);
-
-
+  // 2. Hoist lookup and 3. wheel block lookup
   const { rateCapacity, unitPrice: hoistCost } = getEotHoistPricing({ isDoubleGirder, capacity: cap, hol: lift, hoistMake });
   const motorSpec = MOTOR_RATINGS[rateCapacity] || MOTOR_RATINGS[5];
   const wbDia = isDoubleGirder ? Math.max(160, motorSpec.wheelDia) : motorSpec.wheelDia;
   const wheelBlockEntry = WHEEL_BLOCK_CATALOG[wbDia] || WHEEL_BLOCK_CATALOG[160];
   const wheelBlockCost = hoistMake === 'Carlstahl' ? wheelBlockEntry.carlstahl : wheelBlockEntry.DemoWorks;
 
-
-  const vfdPanelCost = cap >= 7.5 || isDoubleGirder ? getRate('vfdPanelDg', 500) : getRate('vfdPanelSg', 500);
-  const limitsPendantCost = getRate('limitsPendant', 500);
-  const festoonCableCost = sp * getRate('festoonCable', 500);
-  const currentCollectorCost = getRate('currentCollector', 500);
-  const loadCellCost = includeLoadCell ? getRate('loadCell', 500) : 0;
-  const rrcCost = includeRrc ? getRate('rrc', 500) : 0;
-  const antiCollisionCost = includeAntiCollision ? getRate('antiCollision', 500) : 0;
+  // 4. Electricals, VFD Panel & Safety (pulled from Admin Rate Sheet)
+  const panel = eotPanelChoice(isDoubleGirder, cap, panelChoice);
+  const vfdPanelCost = panel === 'none' ? 0 : getRate(panel, panel === 'vfdPanelDg' ? 5500 : 3500);
+  const limitsPendantCost = limitsPendant ? getRate('limitsPendant', 100) : 0;
+  const festoonCableCost = festoonCable ? sp * getRate('festoonCable', 100) : 0;
+  const currentCollectorCost = currentCollector ? getRate('currentCollector', 100) : 0;
+  const loadCellCost = includeLoadCell ? getRate('loadCell', 100) : 0;
+  const rrcCost = includeRrc ? getRate('rrc', 100) : 0;
+  const antiCollisionCost = includeAntiCollision ? getRate('antiCollision', 100) : 0;
 
   const rawCraneCost =
     girderCost +
@@ -222,16 +240,16 @@ export function calculateEotCosting({
   const craneWeightTon = Number(((girderWtKg + platformWtKg + 950) / 1000).toFixed(2));
   const wheelLoadTon = Number(((craneWeightTon * 0.42) + cap * 0.38).toFixed(2));
 
-
+  // 5. Runway / Gantry / Busbar / Rail / I&C
   const runwayRailMtrs = bay * 2;
-  const gantryRate = GANTRY_ISMB_RATES[gantrySection] || 500;
-  const railRate = RAIL_RATES[railSection] || 1900;
-  const busbarRate = BUSBAR_RATES[busbarMake] || 1800;
+  const gantryRate = GANTRY_ISMB_RATES[gantrySection] || 100;
+  const railRate = RAIL_RATES[railSection] || 100;
+  const busbarRate = BUSBAR_RATES[busbarMake] || 100;
 
   const lineItems = [
     {
       itemName: `Design, Manufacturing and Supply of ${isDoubleGirder ? 'Double' : 'Single'} Girder EOT Crane (${cap}T)`,
-      description: `Span: ${sp}m | HOL: ${lift}m | ${hoistMake} Hoist | Class 2m/M5 | Fuji/Schneider VFD`,
+      description: `Span: ${sp}m | HOL: ${lift}m | ${hoistMake} Hoist | Class 2m/M5${panel === "none" ? "" : " | Fuji/Schneider VFD"}`,
       quantity: craneQty,
       unit: 'NOS',
       unitPrice: craneUnitSellingPrice
@@ -270,22 +288,22 @@ export function calculateEotCosting({
   }
 
   const installationScope = [...(suppliesBusbar ? ['Bus Bar'] : []), ...(suppliesRail ? ['Rail'] : [])];
-  lineItems.push({
+  if (installation) lineItems.push({
     itemName: 'Installation, Testing & Commissioning (I&C)',
     description: installationScope.length
       ? ['Crane', ...installationScope].join(' + ') + ' erection and load testing'
       : 'Site erection & commissioning',
     quantity: craneQty,
     unit: 'SET',
-    unitPrice: isDoubleGirder ? getRate('icDgeot', 500) : getRate('icSgeot', 500)
+    unitPrice: isDoubleGirder ? getRate('icDgeot', 100) : getRate('icSgeot', 100)
   });
 
-  lineItems.push({
+  if (transportSite) lineItems.push({
     itemName: 'Transportation Charges',
     description: 'Ex-Works Bhosari Pune to Customer Site',
     quantity: 1,
     unit: 'LOT',
-    unitPrice: getRate('transportSite', 500)
+    unitPrice: getRate('transportSite', 100)
   });
 
   const malgudiSpec = getMalgudiHoistSpec(isDoubleGirder, cap);
@@ -300,12 +318,12 @@ export function calculateEotCosting({
         { key: 'Hoist Make & Model', value: `DemoWorks Make (${malgudiSpec.model})` },
         { key: 'Main Hoist Speed & Motor', value: `${malgudiSpec.hoistSpeed} | ${malgudiSpec.hoistKw} (NORD / IC Bauer Make)` },
         { key: 'Wire Rope & Falls', value: `${malgudiSpec.rope} (Usha Martin Make, IWRC 1960 N/Sq.mm) | ${malgudiSpec.falls}` },
-        { key: 'Cross Travel (CT)', value: `${malgudiSpec.ctSpeed} | ${malgudiSpec.ctKw} | ${malgudiSpec.ctWheel} | VFD Control` },
-        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | VFD Control` },
+        { key: 'Cross Travel (CT)', value: `${malgudiSpec.ctSpeed} | ${malgudiSpec.ctKw} | ${malgudiSpec.ctWheel}${panel === 'none' ? '' : ' | VFD Control'}` },
+        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel${panel === 'none' ? '' : ' | VFD Control'}` },
         { key: 'Power & Control Supply', value: '415 V ± 10%, 3 Phase AC, 50 Hz | Control Voltage: 110V AC' },
         { key: 'Brake, Hook & Bearings', value: 'DC Electromagnetic Disc Brake | Single Shank Swiveling Hook (Moozumder & Moozumder) | FAG / ARB / NBC Bearings' },
         { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
-        { key: 'Safety Features', value: `Rotary & Gravity Hoist Limit Switch, Lever Type CT Limit Switch, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+        { key: 'Safety Features', value: `${limitsPendant ? 'Rotary & Gravity Hoist Limit Switch, Lever Type CT Limit Switch, ' : ''}LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
       ]
     : [
         { key: 'Crane Type', value: `${isDoubleGirder ? 'DG EOT' : 'SG EOT'} CRANE OF ${cap} MT` },
@@ -315,15 +333,16 @@ export function calculateEotCosting({
         { key: 'Hoist Make', value: 'Carl Stahl Craftsman (German Make)' },
         { key: 'Hoist Speed & Motor', value: `${motorSpec.hoistSpeed} | ${motorSpec.hoistKw}` },
         { key: 'Rope Dia & Falls', value: `${motorSpec.rope} | 4/1 Reeving` },
-        { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw} | Fuji VFD | Festoon Cable` },
-        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | Fuji VFD` },
+        { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw}${panel === 'none' ? '' : ' | Fuji VFD'}${festoonCable ? ' | Festoon Cable' : ''}` },
+        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel${panel === 'none' ? '' : ' | Fuji VFD'}` },
         { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
-        { key: 'Safety Features', value: `Limit Switches, EM Disc Brakes, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+        { key: 'Safety Features', value: `${limitsPendant ? 'Limit Switches, EM Disc Brakes, ' : 'EM Disc Brakes, '}LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
       ];
 
   const otherSupplyCost = lineItems.slice(1).reduce((total, item) => total + item.quantity * item.unitPrice, 0);
   const craneUnitCost = Math.round(rawCraneCost);
   const summary = {
+    panel, vfdPanelCost,
     marginPct,
     rawCraneCost: craneUnitCost,
     craneUnitSellingPrice,
