@@ -10,3 +10,13 @@ backend/target/
 
 # Spring Boot configuration with local secrets
 backend/src/main/resources/application.properties
+
+# Local dependencies, generated bundles and operational exports
+node_modules/
+/frontend/dist/
+/.env
+**/.env.local
+**/backups/
+**/uploads/
+*.sql.gz
+*.dump

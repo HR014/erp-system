@@ -118,31 +118,52 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
   const carlLift = meters > 0 ? meters : 3;
   const carlCalc = (base) => (base != null ? Math.round(base + Math.max(0, carlLift - 3) * (ePrice?.perMtr || 0)) : null);
 
+  const dSeriesOptions = craftsmanChain
+    .filter((model) => model.kg === kg && /^CA/.test(model.model))
+    .map(({ model, configuration, lift: standardLift, specs }) =>
+      chain('D Series / ' + configuration, model, standardLift, '', null, specs));
+
+  const eSeriesSpecVariants = craftsmanChain
+    .filter((model) => model.kg === kg && !/^CA/.test(model.model))
+    .map(({ model, configuration, lift: standardLift, specs }) => {
+      const isVfd = /VFD/i.test(configuration);
+      const base = ePrice ? (isVfd ? (ePrice.power4 ?? ePrice.hook) : ePrice.hook) : null;
+      return chain('E Series / ' + configuration, model, standardLift, isVfd ? 'Electric / Power trolley (VFD)' : 'Hook / Trolley (Contactor)', base != null ? carlCalc(base) : null, specs, ePrice ? {
+        baseLift: 3,
+        baseRate: base,
+        perMtr: ePrice.perMtr
+      } : {});
+    });
+
   const options = make === 'Carlstahl'
     ? (ePrice
         ? [
-            ['Hook mounted (2-Way Pendant)', ePrice.hook],
-            ...(ePrice.singleHole ? [
-              ['LCS Single Hole (2-Way Pendant)', ePrice.eye],
-              ...(ePrice.eye4 != null ? [['LCS Single Hole (4-Way Pendant)', ePrice.eye4]] : []),
-              ...(ePrice.eye6 != null ? [['LCS Single Hole (6-Way Pendant)', ePrice.eye6]] : [])
-            ] : []),
-            ...(ePrice.doubleHole ? [
-              ['LCS Double Hole (2-Way Pendant)', ePrice.eye],
-              ...(ePrice.eye4 != null ? [['LCS Double Hole (4-Way Pendant)', ePrice.eye4]] : []),
-              ...(ePrice.eye6 != null ? [['LCS Double Hole (6-Way Pendant)', ePrice.eye6]] : [])
-            ] : []),
-            ['Manual / Geared trolley (2-Way Pendant)', ePrice.manual],
-            ['Electric / Power trolley (4-Way Pendant)', ePrice.power4],
-            ...(ePrice.power6 != null ? [['Electric / Power trolley (6-Way Pendant)', ePrice.power6]] : [])
-          ].map(([mounting, base]) => {
-            const matchedSpec = craftsmanChain.find((m) => m.kg === kg);
-            return chain('E Series', ePrice.model, 3, mounting, carlCalc(base), matchedSpec?.specs || {}, {
-              baseLift: 3,
-              baseRate: base,
-              perMtr: ePrice.perMtr
-            });
-          })
+            ...[
+              ['Hook mounted (2-Way Pendant)', ePrice.hook],
+              ...(ePrice.singleHole ? [
+                ['LCS Single Hole (2-Way Pendant)', ePrice.eye],
+                ...(ePrice.eye4 != null ? [['LCS Single Hole (4-Way Pendant)', ePrice.eye4]] : []),
+                ...(ePrice.eye6 != null ? [['LCS Single Hole (6-Way Pendant)', ePrice.eye6]] : [])
+              ] : []),
+              ...(ePrice.doubleHole ? [
+                ['LCS Double Hole (2-Way Pendant)', ePrice.eye],
+                ...(ePrice.eye4 != null ? [['LCS Double Hole (4-Way Pendant)', ePrice.eye4]] : []),
+                ...(ePrice.eye6 != null ? [['LCS Double Hole (6-Way Pendant)', ePrice.eye6]] : [])
+              ] : []),
+              ['Manual / Geared trolley (2-Way Pendant)', ePrice.manual],
+              ['Electric / Power trolley (4-Way Pendant)', ePrice.power4],
+              ...(ePrice.power6 != null ? [['Electric / Power trolley (6-Way Pendant)', ePrice.power6]] : [])
+            ].map(([mounting, base]) => {
+              const matchedSpec = craftsmanChain.find((m) => m.kg === kg && !/^CA/.test(m.model)) || craftsmanChain.find((m) => m.kg === kg);
+              return chain('E Series', ePrice.model, 3, mounting, carlCalc(base), matchedSpec?.specs || {}, {
+                baseLift: 3,
+                baseRate: base,
+                perMtr: ePrice.perMtr
+              });
+            }),
+            ...eSeriesSpecVariants,
+            ...dSeriesOptions
+          ]
         : craftsmanChain.filter((model) => model.kg === kg).map(({ model, configuration, lift: standardLift, specs }) =>
             chain((/^CA/.test(model) ? 'D Series / ' : 'E Series / ') + configuration, model, standardLift, '', null, specs)))
     : [

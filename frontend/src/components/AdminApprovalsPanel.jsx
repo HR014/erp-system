@@ -6,6 +6,7 @@ const EMPTY_USER = { name: '', loginId: '', email: '', password: '', role: 'ROLE
 
 const ROLE_OPTIONS = [
   { value: 'ROLE_SALES', label: 'Sales Executive' },
+  { value: 'ROLE_SERVICE', label: 'Service Team' },
   { value: 'ROLE_OPERATIONS_MANAGER', label: 'Operations Manager' },
   { value: 'ROLE_DESIGN', label: 'Design / Engineering' },
   { value: 'ROLE_ACCOUNTS', label: 'Accounts' },
@@ -239,7 +240,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                       <button
                         type="button"
                         className="btn-secondary"
-                        style={{ padding: '5px 12px', fontSize: '12px', color: '#f87171', borderColor: '#ef4444' }}
+                        style={{ padding: '5px 12px', fontSize: '12px', color: 'var(--negative-ink)', borderColor: '#ef4444' }}
                         onClick={() => handleUserAction(u.id, 'reject')}
                       >
                         ✕ Reject
@@ -298,7 +299,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                       <button
                         type="button"
                         className="btn-secondary"
-                        style={{ padding: '5px 12px', fontSize: '12px', color: '#f87171', borderColor: '#ef4444' }}
+                        style={{ padding: '5px 12px', fontSize: '12px', color: 'var(--negative-ink)', borderColor: '#ef4444' }}
                         onClick={() => handleResetAction(r.id, 'reject')}
                       >
                         ✕ Reject

@@ -29,6 +29,19 @@ public class QuotationService {
         return quotationRepository.findByCompanyIdOrderByIdDesc(companyId);
     }
 
+    public boolean isServiceQuotation(Quotation q) {
+        if (q == null) return false;
+        return "SERVICE".equalsIgnoreCase(q.getQuotationCategory()) || "Service".equalsIgnoreCase(q.getProductType());
+    }
+
+    public List<Quotation> getQuotationsForUser(Long companyId, String role) {
+        List<Quotation> all = quotationRepository.findByCompanyIdOrderByIdDesc(companyId);
+        if ("ROLE_SERVICE".equalsIgnoreCase(role)) {
+            return all.stream().filter(this::isServiceQuotation).toList();
+        }
+        return all;
+    }
+
     public Quotation getQuotationById(Long id, Long companyId) {
         return quotationRepository.findByIdAndCompanyId(id, companyId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found."));
@@ -43,12 +56,19 @@ public class QuotationService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "HR Groups has disabled ERP access for this company.");
         }
 
-        long count = quotationRepository.countByCompanyId(company.getId()) + 1;
-        long seqNo = 609 + count;
+        boolean isService = "SERVICE".equalsIgnoreCase(req.getQuotationCategory())
+                || "Service".equalsIgnoreCase(req.getProductType());
+        String category = isService ? "SERVICE" : "SALES";
+
+        List<Quotation> existing = quotationRepository.findByCompanyIdOrderByIdDesc(company.getId());
+        long categoryCount = existing.stream()
+                .filter(q -> isService == isServiceQuotation(q))
+                .count() + 1;
+        long seqNo = (isService ? 301 : 609) + categoryCount;
         int year = LocalDate.now().getYear();
         String quoteNumber = (req.getQuoteNumber() != null && !req.getQuoteNumber().trim().isEmpty())
                 ? req.getQuoteNumber().trim()
-                : String.format("%d-%s-%d", seqNo, company.getCode(), year);
+                : String.format("%d-%s-%s-%d", seqNo, company.getCode(), isService ? "SVC" : "SALES", year);
 
         Quotation quotation = quotationRepository
                 .findFirstByCompanyIdAndQuoteNumberIgnoreCaseOrderByIdDesc(company.getId(), quoteNumber)
@@ -70,6 +90,7 @@ public class QuotationService {
         quotation.setCustomerEmail(req.getCustomerEmail());
         quotation.setCustomerPhone(req.getCustomerPhone());
 
+        quotation.setQuotationCategory(category);
         quotation.setProductType(req.getProductType());
         quotation.setSubject(req.getSubject());
         quotation.setTechnicalSpecsJson(req.getTechnicalSpecsJson());
@@ -102,8 +123,13 @@ public class QuotationService {
         }
 
         double packing = req.getPackingForwarding() != null ? req.getPackingForwarding() : 0.0;
+        double discountPercent = req.getDiscountPercent() != null ? Math.max(0.0, req.getDiscountPercent()) : 0.0;
+        double discountAmount = req.getDiscountAmount() != null
+                ? Math.max(0.0, req.getDiscountAmount())
+                : Math.round(subtotal * (discountPercent / 100.0) * 100.0) / 100.0;
+        double markupPercent = req.getMarkupPercent() != null ? Math.max(0.0, req.getMarkupPercent()) : 0.0;
         double gstRate = req.getGstRate() != null ? req.getGstRate() : 18.0;
-        double taxableAmount = subtotal + packing;
+        double taxableAmount = Math.max(0.0, subtotal - discountAmount + packing);
         double gstAmount = Math.round(taxableAmount * (gstRate / 100.0) * 100.0) / 100.0;
         double grandTotal = taxableAmount + gstAmount;
 
@@ -115,6 +141,9 @@ public class QuotationService {
         }
 
         quotation.setSubtotal(subtotal);
+        quotation.setDiscountPercent(discountPercent);
+        quotation.setDiscountAmount(discountAmount);
+        quotation.setMarkupPercent(markupPercent);
         quotation.setPackingForwarding(packing);
         quotation.setGstRate(gstRate);
         quotation.setGstType(gstType);

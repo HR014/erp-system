@@ -40,19 +40,29 @@ public class QuotationController {
 
     @GetMapping
     public List<Quotation> listByCompany(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        return quotationService.getQuotationsByCompany(companyId(authorization));
+        var session = authService.requireTenantSession(authorization);
+        return quotationService.getQuotationsForUser(session.getCompany().getId(), session.getRole());
     }
 
     @GetMapping("/{id}")
     public Quotation getOne(@PathVariable Long id,
                             @RequestHeader(value = "Authorization", required = false) String authorization) {
-        return quotationService.getQuotationById(id, companyId(authorization));
+        var session = authService.requireTenantSession(authorization);
+        Quotation q = quotationService.getQuotationById(id, session.getCompany().getId());
+        if ("ROLE_SERVICE".equalsIgnoreCase(session.getRole()) && !quotationService.isServiceQuotation(q)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Service team can only view Service quotations.");
+        }
+        return q;
     }
 
     @PostMapping
     public ResponseEntity<Quotation> create(@RequestBody QuotationRequest request,
                                             @RequestHeader(value = "Authorization", required = false) String authorization) {
-        request.setCompanyId(companyId(authorization));
+        var session = authService.requireTenantSession(authorization);
+        request.setCompanyId(session.getCompany().getId());
+        if ("ROLE_SERVICE".equalsIgnoreCase(session.getRole())) {
+            request.setQuotationCategory("SERVICE");
+        }
         return ResponseEntity.ok(quotationService.createQuotation(request));
     }
 

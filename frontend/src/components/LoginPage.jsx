@@ -269,7 +269,8 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
           </p>
         </div>
 
-        {/* Sign In / Sign Up / Forgot / Register Company Switcher */}
+        {['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="http://127.0.0.1:4311/" target="_blank" rel="noopener noreferrer" style={{display:'block', textAlign:'center', marginBottom:14}}>Demo Mode ↗</a>}
+          {/* Sign In / Sign Up / Forgot / Register Company Switcher */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
           <button
             type="button"
@@ -300,7 +301,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
             style={{
               background: 'rgba(16,185,129,0.16)',
               border: '1px solid #10b981',
-              color: '#34d399',
+              color: 'var(--positive-ink)',
               marginBottom: '14px'
             }}
           >
@@ -319,7 +320,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#60a5fa',
+                  color: 'var(--link-ink)',
                   fontSize: '12px',
                   cursor: 'pointer',
                   padding: 0
@@ -374,7 +375,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: '#fbbf24',
+                    color: 'var(--notice-ink)',
                     fontSize: '12px',
                     cursor: 'pointer',
                     padding: 0
@@ -453,6 +454,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
                 onChange={(e) => setRequestedRole(e.target.value)}
               >
                 <option value="ROLE_SALES">Sales Executive</option>
+                <option value="ROLE_SERVICE">Service Team</option>
                 <option value="ROLE_OPERATIONS_MANAGER">Operations Manager</option>
                 <option value="ROLE_DESIGN">Design / Engineering</option>
                 <option value="ROLE_ACCOUNTS">Accounts</option>

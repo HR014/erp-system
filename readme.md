@@ -1,6 +1,21 @@
 # HR Groups ERP System
 
+## Service quotations · December 2026
+
+[Service RFQ walkthrough](docs/SERVICE.md) covers upload, attachment retry, manual entry, pricing, draft recovery and sharing checks. Use **Services → Upload RFQ** in BI Hub and select **Prepare quotation** on the saved row. In ERP choose **Service** for manual work. The customer sheet leads directly to Commercials and the final offer. Review service-specific payment, delivery, warranty and scope wording before issue. Equipment quotations retain their technical sheets.
+
 ERP prepares and saves techno-commercial crane quotations from a [Malgudi BI Hub](https://github.com/HR014/BI-Hub) enquiry or a manual entry.
+
+[Operator guidebook](GUIDEBOOK.md) · [Developer walkthrough](docs/DAY_WISE_LEARNING_GUIDE.md) · [Database setup](database/README.md) · [Backup and recovery](#local-backup-and-handover)
+
+## Daily use
+
+Open [ERP](http://localhost:5173/) on the host or launch **Sales → ERP System** from [BI Hub](http://localhost:3000/). Check the company before selecting a lead. The quotation wizard covers customer details, technical sheets and costing, commercial terms, then PDF review. Reopen a saved offer to continue work on it.
+
+- **Display** — Light mode runs from 6 AM until 6 PM by the local device clock. Dark mode runs overnight. The header switch overrides the schedule until the next change.
+- **Account** — The header groups the user name and role. **Switch company / Sign out** returns to sign-in. Save work first.
+- **Small screens** — The sidebar collapses on narrow screens. Use the arrow to expand it. Review the final A4 document in print preview.
+- **Products** — BI Hub groups SGEOT and DGEOT under EOT Crane for reports. Choose the actual girder type in ERP for its technical and costing inputs.
 
 ## Technology stack
 
@@ -39,7 +54,7 @@ To provision an owner on a fresh installation, provide `ERP_OWNER_LOGIN` and `ER
 2. **Step 1 — RFQ & Customer Sheet**: Select a BI Hub enquiry (or fetch by SR No.), choose the equipment type (including Electric Chain Hoist, Electric Wire Rope Hoist, Goods Lift, SGEOT, DGEOT, KBK / LCS), and keep capacity synced between `Capacity / SWL (Tons)` and `Quotation Subject Line`. Click **💾 Save Draft** at any point to save in-between progress.
 3. **Step 2 — Technical Specifications**: Edit technical parameters (with updated Malgudi Make `UMH-H-ND / ICB` & `UMH-T-ND / ICB` specs for SGEOT/DGEOT, single consolidated hoist sheet, and KBK mandatory fields), upload a technical Excel (`.xlsx`/`.csv`), or click **📋 Paste Excel** to extract copied Excel rows directly.
 4. **Step 3 — Commercial Schedule, Scope & STC**: Import or **📋 Paste Commercial Excel** (auto-detecting Single Offer vs. Multi-Area/Bay-wise, supporting `Quotation | Qty | Unit | Rate each | Rate Total` and `Sr. No. | Description | Amount (₹)` column modes), paste **Scope of Supply** directly from Excel (`Our Scope | Customer Scope`), and review GST & terms.
-5. **Step 4 — Final Quotation & PDF**: Preview/print the A4 quotation with highlighted technical headers, footer emails (`mallesh@malgudicranes.com`, `ravikumar@malgudicranes.com`, `sales@malgudicranes.com`), and Outlook draft / **Mark as Shared** BI Hub sync.
+5. **Step 4 — Final Quotation & PDF**. Check the subject, company branding, technical annexures, totals and footer. Review the PDF before sending. Use **Mark as Shared** after sending to update the linked BI Hub lead.
 
 > **Network Access:** Configured for **Office WiFi / Local LAN** (`localhost` and private RFC-1918 LAN IPs) without public internet/tunnel exposure.
 
@@ -66,3 +81,10 @@ Each completed folder contains the ERP MySQL dump, BI Hub data and attachments, 
 For a restore rehearsal, verify every file against `manifest.json` with `Get-FileHash -Algorithm SHA256`. Restore `erp.sql` into a new empty MySQL schema using the MySQL client, then copy `hub-data` into a separate BI Hub checkout's `backend/data` and `hub-uploads` into its `frontend/shared/uploads` if included. Start the test copies with the restored schema, distinct ports, and outbound notifications disabled. Check companies, quotations, RFQs, leads, projects and attachments. Keep the recovery files and live data intact until the test copies pass.
 
 Before handover, have the office team verify startup after a Windows sign-in, access from another office PC, company and role permissions, navigation between ERP and BI Hub, and the RFQ-to-quotation workflow through PDF export and shared value before GST. Test core workflows with internet disconnected and test internal RFQ email separately. Assign a backup owner and agree a schedule and retention period.
+
+---
+
+## 🧩 Architecture & GitHub Code vs. Company Data
+
+- **Separate Repo from BI Hub**: ERP runs as an independent **Spring Boot + MySQL + React** service (`erp-system/`) paired with **BI Hub** (`malgudi-hub/`) over REST APIs. Separating them keeps BI Hub lightweight for any company while allowing organizations to opt into ERP for engineering costing, rate sheets, and multi-page A4 quotation generation.
+- **GitHub Feature Development**: `.gitignore` excludes `application.properties`, `frontend/dist/`, `.env`, `**/backups/`, `**/uploads/`, and SQL dumps. Code and feature updates can be pushed/pulled via GitHub (`origin/main`) from any machine, while live MySQL `erp_db` data, credentials, and company uploads remain strictly on the office host.

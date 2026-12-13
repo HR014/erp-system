@@ -17,7 +17,7 @@ import java.util.Set;
 @Service
 public class UserService {
     private static final Set<String> SUPPORTED_ROLES = Set.of(
-            "ROLE_SALES", "ROLE_OPERATIONS_MANAGER", "ROLE_DESIGN", "ROLE_ACCOUNTS", "ROLE_ADMIN");
+            "ROLE_SALES", "ROLE_SERVICE", "ROLE_OPERATIONS_MANAGER", "ROLE_DESIGN", "ROLE_ACCOUNTS", "ROLE_ADMIN");
 
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;

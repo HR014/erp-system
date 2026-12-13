@@ -295,7 +295,7 @@ export default function CostingEngine({ onPushToQuotation }) {
         <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h3 style={{ margin: 0 }}>🧮 Malgudi Costing &amp; Working Engine (EOT &amp; KBK)</h3>
-            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--muted-ink)', marginTop: '3px' }}>
               Work out Direct Costing (without RFQ) or fetch an RFQ from BI Hub, save by Reference No., and push directly to Quotation Generator.
             </div>
           </div>
@@ -781,7 +781,7 @@ export default function CostingEngine({ onPushToQuotation }) {
             <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
               <div>
                 <h3 style={{ margin: 0 }}>🚝 KBK / LCS Rail System Costing Generator</h3>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                <div style={{ fontSize: '12px', color: 'var(--muted-ink)' }}>
                   Configure Bays, Capacity (Tons or blank if N/A), Support Structure scope &amp; Transportation, then push to Quotation.
                 </div>
               </div>

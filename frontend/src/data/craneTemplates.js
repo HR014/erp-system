@@ -32,7 +32,9 @@ export const PRODUCT_TYPES = [
   'Electric Wire Rope Hoist',
   'Electric Chain Hoist',
   'KBK / LCS Crane',
-  'Goods Lift'
+  'Goods Lift',
+  'Service',
+  'Other / Custom Requirement'
 ];
 
 // Official Malgudi Cranes & Equipments Pvt. Ltd. Costing Catalogs (from SGEOT/DGEOT Excel)
@@ -158,6 +160,13 @@ export function getEotHoistPricing({ isDoubleGirder, capacity, hol, hoistMake })
   };
 }
 
+// An omitted panel choice follows capacity. A deliberate exclusion is stored as "none".
+export function eotPanelChoice(isDoubleGirder, capacity, choice) {
+  if (choice === 'none' || choice === 'vfdPanelDg') return choice;
+  if (choice === 'vfdPanelSg' && !isDoubleGirder) return choice;
+  return isDoubleGirder || Number(capacity) >= 7.5 ? 'vfdPanelDg' : 'vfdPanelSg';
+}
+
 export function calculateEotCosting({
   isDoubleGirder = false,
   capacity = 5,
@@ -173,6 +182,12 @@ export function calculateEotCosting({
   includeRailBusbar = true,
   includeRail = includeRailBusbar,
   includeBusbar = includeRailBusbar,
+  panelChoice = 'auto',
+  limitsPendant = true,
+  festoonCable = true,
+  currentCollector = true,
+  installation = true,
+  transportSite = true,
   includeLoadCell = false,
   includeRrc = false,
   includeAntiCollision = false,
@@ -224,10 +239,11 @@ export function calculateEotCosting({
   const wheelBlockCost = hoistMake === 'Carlstahl' ? wheelBlockEntry.carlstahl : wheelBlockEntry.malgudi;
 
   // 4. Electricals, VFD Panel & Safety (pulled from Admin Rate Sheet)
-  const vfdPanelCost = cap >= 7.5 || isDoubleGirder ? getRate('vfdPanelDg', 165000) : getRate('vfdPanelSg', 95000);
-  const limitsPendantCost = getRate('limitsPendant', 12000);
-  const festoonCableCost = sp * getRate('festoonCable', 5000);
-  const currentCollectorCost = getRate('currentCollector', 6000);
+  const panel = eotPanelChoice(isDoubleGirder, cap, panelChoice);
+  const vfdPanelCost = panel === 'none' ? 0 : getRate(panel, panel === 'vfdPanelDg' ? 165000 : 95000);
+  const limitsPendantCost = limitsPendant ? getRate('limitsPendant', 12000) : 0;
+  const festoonCableCost = festoonCable ? sp * getRate('festoonCable', 5000) : 0;
+  const currentCollectorCost = currentCollector ? getRate('currentCollector', 6000) : 0;
   const loadCellCost = includeLoadCell ? getRate('loadCell', 75000) : 0;
   const rrcCost = includeRrc ? getRate('rrc', 45000) : 0;
   const antiCollisionCost = includeAntiCollision ? getRate('antiCollision', 15000) : 0;
@@ -263,7 +279,7 @@ export function calculateEotCosting({
   const lineItems = [
     {
       itemName: `Design, Manufacturing and Supply of ${isDoubleGirder ? 'Double' : 'Single'} Girder EOT Crane (${cap}T)`,
-      description: `Span: ${sp}m | HOL: ${lift}m | ${hoistMake} Hoist | Class 2m/M5 | Fuji/Schneider VFD`,
+      description: `Span: ${sp}m | HOL: ${lift}m | ${hoistMake} Hoist | Class 2m/M5${panel === "none" ? "" : " | Fuji/Schneider VFD"}`,
       quantity: craneQty,
       unit: 'NOS',
       unitPrice: craneUnitSellingPrice
@@ -302,7 +318,7 @@ export function calculateEotCosting({
   }
 
   const installationScope = [...(suppliesBusbar ? ['Bus Bar'] : []), ...(suppliesRail ? ['Rail'] : [])];
-  lineItems.push({
+  if (installation) lineItems.push({
     itemName: 'Installation, Testing & Commissioning (I&C)',
     description: installationScope.length
       ? ['Crane', ...installationScope].join(' + ') + ' erection and load testing'
@@ -312,7 +328,7 @@ export function calculateEotCosting({
     unitPrice: isDoubleGirder ? getRate('icDgeot', 125000) : getRate('icSgeot', 75000)
   });
 
-  lineItems.push({
+  if (transportSite) lineItems.push({
     itemName: 'Transportation Charges',
     description: 'Ex-Works Bhosari Pune to Customer Site',
     quantity: 1,
@@ -332,12 +348,12 @@ export function calculateEotCosting({
         { key: 'Hoist Make & Model', value: `Malgudi Make (${malgudiSpec.model})` },
         { key: 'Main Hoist Speed & Motor', value: `${malgudiSpec.hoistSpeed} | ${malgudiSpec.hoistKw} (NORD / IC Bauer Make)` },
         { key: 'Wire Rope & Falls', value: `${malgudiSpec.rope} (Usha Martin Make, IWRC 1960 N/Sq.mm) | ${malgudiSpec.falls}` },
-        { key: 'Cross Travel (CT)', value: `${malgudiSpec.ctSpeed} | ${malgudiSpec.ctKw} | ${malgudiSpec.ctWheel} | VFD Control` },
-        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | VFD Control` },
+        { key: 'Cross Travel (CT)', value: `${malgudiSpec.ctSpeed} | ${malgudiSpec.ctKw} | ${malgudiSpec.ctWheel}${panel === 'none' ? '' : ' | VFD Control'}` },
+        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel${panel === 'none' ? '' : ' | VFD Control'}` },
         { key: 'Power & Control Supply', value: '415 V ± 10%, 3 Phase AC, 50 Hz | Control Voltage: 110V AC' },
         { key: 'Brake, Hook & Bearings', value: 'DC Electromagnetic Disc Brake | Single Shank Swiveling Hook (Moozumder & Moozumder) | FAG / ARB / NBC Bearings' },
         { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
-        { key: 'Safety Features', value: `Rotary & Gravity Hoist Limit Switch, Lever Type CT Limit Switch, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+        { key: 'Safety Features', value: `${limitsPendant ? 'Rotary & Gravity Hoist Limit Switch, Lever Type CT Limit Switch, ' : ''}LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
       ]
     : [
         { key: 'Crane Type', value: `${isDoubleGirder ? 'DG EOT' : 'SG EOT'} CRANE OF ${cap} MT` },
@@ -347,15 +363,16 @@ export function calculateEotCosting({
         { key: 'Hoist Make', value: 'Carl Stahl Craftsman (German Make)' },
         { key: 'Hoist Speed & Motor', value: `${motorSpec.hoistSpeed} | ${motorSpec.hoistKw}` },
         { key: 'Rope Dia & Falls', value: `${motorSpec.rope} | 4/1 Reeving` },
-        { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw} | Fuji VFD | Festoon Cable` },
-        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel | Fuji VFD` },
+        { key: 'Cross Travel (CT)', value: `5~20 m/min | ${motorSpec.ctKw}${panel === 'none' ? '' : ' | Fuji VFD'}${festoonCable ? ' | Festoon Cable' : ''}` },
+        { key: 'Long Travel (LT)', value: `5~15 m/min | ${motorSpec.ltKw} | Ø${wbDia}mm Wheel${panel === 'none' ? '' : ' | Fuji VFD'}` },
         { key: 'Est. Crane Weight & Wheel Load', value: `Approx. ${craneWeightTon} T | Wheel Load: ${wheelLoadTon} T` },
-        { key: 'Safety Features', value: `Limit Switches, EM Disc Brakes, LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
+        { key: 'Safety Features', value: `${limitsPendant ? 'Limit Switches, EM Disc Brakes, ' : 'EM Disc Brakes, '}LT Hooter/Flasher${includeAntiCollision ? ', Anti-Collision' : ''}${includeLoadCell ? ', Load Cell' : ''}${includeRrc ? ', Radio Remote' : ''}` }
       ];
 
   const otherSupplyCost = lineItems.slice(1).reduce((total, item) => total + item.quantity * item.unitPrice, 0);
   const craneUnitCost = Math.round(rawCraneCost);
   const summary = {
+    panel, vfdPanelCost,
     marginPct,
     rawCraneCost: craneUnitCost,
     craneUnitSellingPrice,
@@ -530,6 +547,23 @@ export const CRANE_TEMPLATES = {
     defaultItems: [
       { itemName: 'Design, Manufacturing & Supply of Goods Lift', description: 'Guide mast, cage, hoist drive & floor interlocks', quantity: 1, unit: 'SET', unitPrice: 980000 },
       { itemName: 'Installation & Commissioning', description: 'Erection & safety testing', quantity: 1, unit: 'JOB', unitPrice: 95000 }
+    ]
+  },
+  'Service': {
+    defaultSubject: 'Service quotation',
+    specs: [],
+    defaultItems: [{ itemName: 'Service charges', description: '', quantity: 1, unit: 'JOB', unitPrice: 0 }]
+  },
+  'Other / Custom Requirement': {
+    defaultSubject: 'Offer for supply of Custom Material Handling / Spares',
+    specs: [
+      { key: 'Item / Equipment', value: '' },
+      { key: 'Technical Specification', value: '' },
+      { key: 'Quantity / Scope', value: '' },
+      { key: 'Special Notes', value: '' }
+    ],
+    defaultItems: [
+      { itemName: 'Supply of Custom Equipment / Spares', description: 'As per technical specification', quantity: 1, unit: 'NOS', unitPrice: 0 }
     ]
   }
 };
@@ -898,7 +932,65 @@ export const PRODUCT_SHORT_CODES = {
   'Electric Wire Rope Hoist': 'WRH',
   'Electric Chain Hoist': 'CH',
   'KBK / LCS Crane': 'KBK',
-  'Goods Lift': 'GL'
+  'Goods Lift': 'GL',
+  'Service': 'SVC',
+  'Other / Custom Requirement': 'MISC'
+};
+
+export const SERVICE_QUOTATION_FORMATS = {
+  CUSTOM: {
+    code: 'SVC',
+    label: 'General Service / Repair',
+    subject: 'Offer for Crane Servicing & Repair Works',
+    supplierScope: '1. Site inspection, fault diagnosis & skilled service technician deputation.\n2. Functional testing & operational safety verification post work completion.',
+    customerScope: '1. Safe crane access, power isolation (LOTO) & work permit at site.\n2. Scissor lift / scaffolding if required above 6m working height.',
+    paymentTerm: '100% within 15 days after service completion & submission of service report.',
+    deliveryTerm: 'Technician deputation within 3–5 working days from PO.',
+    items: [{ itemName: 'Service & Technician Charges', description: 'On-site inspection, servicing and testing charges', quantity: 1, unit: 'JOB', unitPrice: 0 }]
+  },
+  AMC: {
+    code: 'AMC',
+    label: 'Annual Maintenance Contract (AMC)',
+    subject: 'Offer for Annual Maintenance Contract (AMC) of EOT Cranes & Hoists',
+    supplierScope: '1. Scheduled preventive maintenance visits (Quarterly / Monthly as agreed) covering mechanical, structural, electrical & safety checks.\n2. Priority breakdown visit support during contract period.\n3. Detailed inspection & health check report after every visit.',
+    customerScope: '1. Crane downtime & safe access permit during scheduled PM visits.\n2. Consumables, lubricants & replacement spares (if outside non-comprehensive AMC scope).',
+    paymentTerm: '50% Advance along with PO, balance 50% after 6 months / quarterly pro-rata.',
+    deliveryTerm: 'Contract effective immediately upon PO receipt for 12 months.',
+    items: [{ itemName: 'Annual Maintenance Contract (AMC) — Preventive Visits', description: 'Quarterly preventive maintenance visits (4 visits/year) for EOT Crane / Hoist including mechanical & electrical check', quantity: 1, unit: 'YEAR', unitPrice: 0 }]
+  },
+  INSTALLATION: {
+    code: 'INST',
+    label: 'Installation & Commissioning',
+    subject: 'Offer for Erection, Installation & Commissioning of Crane / Hoist',
+    supplierScope: '1. Unloading coordination, mechanical assembly, girder/hoist erection & electrical wiring.\n2. Alignment, limit switch setting, no-load & load test commissioning.\n3. Handover & operator safety briefing.',
+    customerScope: '1. Hydra / Mobile crane, forklift & scaffolding at site for erection.\n2. Test weights for load testing & 3-phase 415V power supply up to DSL/isolator.',
+    paymentTerm: '50% Advance with PO, 50% upon successful commissioning & handover.',
+    deliveryTerm: 'Mobilisation within 5–7 working days from site readiness confirmation.',
+    items: [
+      { itemName: 'Mechanical Erection & Alignment Charges', description: 'Erection, alignment and assembly of crane/hoist at site', quantity: 1, unit: 'JOB', unitPrice: 0 },
+      { itemName: 'Electrical Wiring, Testing & Commissioning', description: 'Panel termination, limit switches, no-load & load test commissioning', quantity: 1, unit: 'JOB', unitPrice: 0 }
+    ]
+  },
+  HEALTH_CHECKUP: {
+    code: 'HC',
+    label: 'Health Checkup & Safety Audit',
+    subject: 'Offer for Crane Health Checkup, Safety Inspection & Audit',
+    supplierScope: '1. Comprehensive mechanical, electrical & structural health audit as per IS 3177 / IS 807.\n2. Wire rope, brake liner, hook wear, wheel alignment & earthing checks.\n3. Detailed Health Checkup Report with repair/spares recommendations.',
+    customerScope: '1. Crane availability for inspection (2–4 hours per crane) & LOTO permit.\n2. Safe height access equipment where required.',
+    paymentTerm: '100% within 15 days after submission of Health Checkup Report.',
+    deliveryTerm: 'Site inspection within 3–5 working days from PO.',
+    items: [{ itemName: 'Crane Health Checkup & Safety Audit', description: 'Complete mechanical, electrical, structural & safety inspection with detailed diagnostic report', quantity: 1, unit: 'CRANE', unitPrice: 0 }]
+  },
+  SPARES: {
+    code: 'SPARES',
+    label: 'Genuine Spares Supply',
+    subject: 'Offer for Supply of Genuine Crane & Hoist Spares',
+    supplierScope: '1. Supply of OEM / genuine tested spares as per price schedule.\n2. Standard packing & dispatch documentation.',
+    customerScope: '1. Unloading at site & installation (unless erection is separately ordered).\n2. Confirmation of crane serial no. / hoist model before dispatch.',
+    paymentTerm: '100% Against Proforma Invoice prior to dispatch.',
+    deliveryTerm: 'Ex-Works Pune, within 1–2 weeks from PO & advance.',
+    items: [{ itemName: 'Supply of Genuine Crane / Hoist Spares', description: 'OEM replacement spare part', quantity: 1, unit: 'NOS', unitPrice: 0 }]
+  }
 };
 
 export function formatMalgudiQuoteNo({
@@ -907,7 +999,8 @@ export function formatMalgudiQuoteNo({
   customerName = '',
   productType = 'Single Girder EOT (SGEOT)',
   capacity = '',
-  dateStr = ''
+  dateStr = '',
+  serviceFormat = ''
 }) {
   const cleanCust = (customerName || 'CUSTOMER')
     .toUpperCase()
@@ -918,10 +1011,12 @@ export function formatMalgudiQuoteNo({
     .slice(0, 2)
     .join(' ') || 'CUSTOMER';
 
-  const prodCode = PRODUCT_SHORT_CODES[productType] || 'EOT';
+  const isSvc = productType === 'Service';
+  const svcCode = isSvc && serviceFormat && SERVICE_QUOTATION_FORMATS[serviceFormat]?.code;
+  const prodCode = svcCode || PRODUCT_SHORT_CODES[productType] || 'EOT';
   const capVal = Number(capacity);
-  const capLabel = capVal > 0 ? (capVal < 1 ? `${Math.round(capVal * 1000)}KG` : `${capVal}T`)
-    : capacity === 0 || capacity === '0' ? 'NA' : '';
+  const capLabel = isSvc ? '' : (capVal > 0 ? (capVal < 1 ? `${Math.round(capVal * 1000)}KG` : `${capVal}T`)
+    : capacity === 0 || capacity === '0' ? 'NA' : '');
 
   const d = dateStr ? new Date(dateStr) : new Date();
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

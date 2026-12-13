@@ -14,10 +14,14 @@ public class QuotationRequest {
     private String customerState;
     private String customerEmail;
     private String customerPhone;
+    private String quotationCategory = "SALES";
     private String productType;
     private String subject;
     private String technicalSpecsJson;
     private Integer validityDays = 30;
+    private Double discountPercent = 0.0;
+    private Double discountAmount = 0.0;
+    private Double markupPercent = 0.0;
     private Double packingForwarding = 0.0;
     private Double gstRate = 18.0;
     private String gstType;
@@ -93,4 +97,12 @@ public class QuotationRequest {
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
     public List<QuotationItemDto> getItems() { return items; }
     public void setItems(List<QuotationItemDto> items) { this.items = items; }
+    public String getQuotationCategory() { return quotationCategory; }
+    public void setQuotationCategory(String quotationCategory) { this.quotationCategory = quotationCategory; }
+    public Double getDiscountPercent() { return discountPercent; }
+    public void setDiscountPercent(Double discountPercent) { this.discountPercent = discountPercent; }
+    public Double getDiscountAmount() { return discountAmount; }
+    public void setDiscountAmount(Double discountAmount) { this.discountAmount = discountAmount; }
+    public Double getMarkupPercent() { return markupPercent; }
+    public void setMarkupPercent(Double markupPercent) { this.markupPercent = markupPercent; }
 }

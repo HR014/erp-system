@@ -48,6 +48,7 @@ public class Quotation {
     private String customerPhone;
 
     // Product & Subject
+    private String quotationCategory = "SALES"; // SALES or SERVICE
     private String productType;
     private String subject;
 
@@ -57,6 +58,9 @@ public class Quotation {
 
     // Commercials
     private Double subtotal = 0.0;
+    private Double discountPercent = 0.0;
+    private Double discountAmount = 0.0;
+    private Double markupPercent = 0.0;
     private Double packingForwarding = 0.0;
     private Double gstRate = 18.0;
     private String gstType = "IGST"; // CGST+SGST or IGST
@@ -316,5 +320,37 @@ public class Quotation {
 
     public void setItems(List<QuotationItem> items) {
         this.items = items;
+    }
+
+    public String getQuotationCategory() {
+        return quotationCategory;
+    }
+
+    public void setQuotationCategory(String quotationCategory) {
+        this.quotationCategory = quotationCategory;
+    }
+
+    public Double getDiscountPercent() {
+        return discountPercent;
+    }
+
+    public void setDiscountPercent(Double discountPercent) {
+        this.discountPercent = discountPercent;
+    }
+
+    public Double getDiscountAmount() {
+        return discountAmount;
+    }
+
+    public void setDiscountAmount(Double discountAmount) {
+        this.discountAmount = discountAmount;
+    }
+
+    public Double getMarkupPercent() {
+        return markupPercent;
+    }
+
+    public void setMarkupPercent(Double markupPercent) {
+        this.markupPercent = markupPercent;
     }
 }
