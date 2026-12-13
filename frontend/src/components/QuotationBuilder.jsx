@@ -9278,11 +9278,10 @@ export default function QuotationBuilder({
                       <pre className="print-pre">
                         {previewData.supplierScope}
                       </pre>
-                      {quotedEotScope && (
+                      {runwayScopeText && (
                         <p className="print-pre">
-                          <strong>Runway supply</strong>{" "}
-                          {runwayScopeText ||
-                            "Runway rail, DSL bus bar and gantry girder are outside our supply."}
+                          <strong>Runway supply (Included):</strong>{" "}
+                          {runwayScopeText}
                         </p>
                       )}
                     </div>
