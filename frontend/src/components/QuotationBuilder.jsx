@@ -4521,6 +4521,12 @@ export default function QuotationBuilder({
                   DG EOT)
                 </label>
                 <input
+                  type="search"
+                  name="erp_revise_quote_search"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  readOnly
+                  onFocus={(e) => e.target.removeAttribute("readOnly")}
                   className="input-field"
                   value={reviseSearch}
                   onChange={(e) => setReviseSearch(e.target.value)}
@@ -8010,17 +8016,32 @@ export default function QuotationBuilder({
                     />
                     <button
                       type="button"
-                      className="btn-outline"
-                      style={{ whiteSpace: "nowrap", padding: "8px 10px", fontSize: "0.75rem" }}
+                      className="btn-secondary"
+                      style={{ whiteSpace: "nowrap", padding: "8px 12px", fontSize: "0.78rem" }}
                       onClick={() => {
                         const m = Number(markupPercent) || 0;
-                        if (m <= 0) return;
-                        setItems((prev) =>
-                          prev.map((it) => ({
-                            ...it,
-                            unitPrice: Math.round((Number(it.unitPrice) || 0) * (1 + m / 100)),
-                          })),
-                        );
+                        if (m <= 0) {
+                          setStatusMessage({ type: "warning", text: "Enter a Markup % greater than 0 before clicking Apply." });
+                          return;
+                        }
+                        if (priceMode === "area") {
+                          setAreaSections((prev) =>
+                            prev.map((sec) => ({
+                              ...sec,
+                              rows: (sec.rows || []).map((r) => ({
+                                ...r,
+                                unitPrice: Math.round((Number(r.unitPrice) || 0) * (1 + m / 100)),
+                              })),
+                            })),
+                          );
+                        } else {
+                          setItems((prev) =>
+                            prev.map((it) => ({
+                              ...it,
+                              unitPrice: Math.round((Number(it.unitPrice) || 0) * (1 + m / 100)),
+                            })),
+                          );
+                        }
                         setStatusMessage({ type: "success", text: `Applied ${m}% markup to line items.` });
                       }}
                     >

@@ -917,6 +917,11 @@ export default function DashboardView({
                         <input
                           type="text"
                           className="input-field"
+                          name="erp_dash_quote_search"
+                          autoComplete="new-password"
+                          data-lpignore="true"
+                          readOnly
+                          onFocus={(e) => e.target.removeAttribute("readOnly")}
                           placeholder="Search quote no, customer, product..."
                           value={quoteSearch}
                           onChange={(e) => setQuoteSearch(e.target.value)}
