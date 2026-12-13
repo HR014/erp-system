@@ -500,10 +500,10 @@ export default function QuotationBuilder({
 
   const isServiceRole = userSession?.role === "ROLE_SERVICE";
   useEffect(() => {
-    if (isServiceRole && productType !== "Service" && quoteMode === "new" && !editingQuoteId) {
+    if (isServiceRole && productType !== "Service" && quoteMode === "new") {
       setProductType("Service");
     }
-  }, [isServiceRole, productType, quoteMode, editingQuoteId]);
+  }, [isServiceRole, productType, quoteMode]);
   const isServiceQuoteRecord = (q) =>
     String(q?.quotationCategory || "").toUpperCase() === "SERVICE" ||
     /^services?$/i.test(String(q?.productType || "").trim());
