@@ -88,3 +88,19 @@ Before handover, have the office team verify startup after a Windows sign-in, ac
 
 - **Separate Repo from BI Hub**: ERP runs as an independent **Spring Boot + MySQL + React** service (`erp-system/`) paired with **BI Hub** (`malgudi-hub/`) over REST APIs. Separating them keeps BI Hub lightweight for any company while allowing organizations to opt into ERP for engineering costing, rate sheets, and multi-page A4 quotation generation.
 - **GitHub Feature Development**: `.gitignore` excludes `application.properties`, `frontend/dist/`, `.env`, `**/backups/`, `**/uploads/`, and SQL dumps. Code and feature updates can be pushed/pulled via GitHub (`origin/main`) from any machine, while live MySQL `erp_db` data, credentials, and company uploads remain strictly on the office host.
+
+---
+
+## ⚙️ Service Quotations (302+), Standard Formats, Discount/Markup & Remote Outlook (Dec 2026)
+
+- **Separate Service Quotation Sequence (`302+`) & `ROLE_SERVICE` Isolation**:
+  - Service quotations use an independent sequence starting at **302** (`302-<CUSTOMER>-<AMC|INST|HC|SPARES|SVC>-<DD-MMM-YY>`), completely separate from Sales quotations (`610+`).
+  - Users with `ROLE_SERVICE` (**Service Team**) only see Service quotations across the backend (`QuotationController` / `QuotationService`), Dashboard, and Quotation Builder.
+- **Standard Service Quotation Formats (`SERVICE_QUOTATION_FORMATS`)**:
+  - Pre-configured templates for **AMC**, **Installation & Commissioning**, **Health Checkup & Safety Audit**, **Genuine Spares Supply**, and **General Service / Repair** (auto-populating Subject, Scope of Service, Customer Scope, Payment/Delivery Terms, and Line Items).
+- **Commercial Discount (%) & Markup (%)**:
+  - **Discount (%)** defaults to `0` and deducts from subtotal before GST (`subtotal - discountAmount + packingForwarding`).
+  - **Markup (%)** includes an **Apply** button supporting both **Single Offer** and **Multi-Area / Bay-wise** line items.
+- **Client-PC Outlook Drafts & Scope Fixes**:
+  - Local Outlook COM auto-attach (`POST /api/quotations/open-outlook-draft`) runs only on the host PC (`localhost` / `127.0.0.1`); remote office PCs download the PDF locally and open `mailto:` on their own PC.
+  - The `Runway supply (Included)` line only prints when Runway rail, DSL bus bar, or Gantry girder is actually included in the quoted items.

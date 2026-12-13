@@ -66,3 +66,17 @@ The device clock controls both applications. Light mode starts at 06:00 and dark
 | An old layout remains | Save work and use Ctrl + F5. On a phone, reload the page. |
 
 Use fictional data for testing. Keep backups, account details, attachments, customer documents and pricing on protected storage. Follow the README restore rehearsal before relying on a backup.
+
+---
+
+## Service Quotations, Discount/Markup & Remote Outlook Behavior
+
+1. **Service Sequence (`302+`) vs. Sales Sequence (`610+`)**:
+   - `Quotation.quotationCategory` (`SERVICE` or `SALES`) separates numbering in `QuotationService.java` and `QuotationBuilder.jsx`.
+   - `ROLE_SERVICE` accounts are filtered server-side in `QuotationController.java` so Service Team members only view and create Service quotations.
+2. **Service Templates (`craneTemplates.js`)**:
+   - `SERVICE_QUOTATION_FORMATS` provides ready-to-print commercial and scope templates for **AMC**, **Installation**, **Health Checkup**, and **Spares**.
+3. **Discount & Markup (`QuotationBuilder.jsx` + `QuotationService.java`)**:
+   - `discountPercent` defaults to `0`; `markupPercent` can be applied across Single Offer or Multi-Area line items via **Apply**.
+4. **Remote PC Outlook Handling**:
+   - Loopback requests (`localhost` / `127.0.0.1`) may use `/api/quotations/open-outlook-draft`; remote PCs download the PDF in their browser and open `mailto:` on their own machine.
