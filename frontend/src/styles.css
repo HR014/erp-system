@@ -661,13 +661,17 @@ body {
 
 .totals-panel {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 20px;
   padding-top: 16px;
   border-top: 1px solid #1f2937;
+  align-items: start;
+}
+.totals-panel > * {
+  min-width: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .totals-panel {
     grid-template-columns: 1fr;
   }
@@ -675,7 +679,7 @@ body {
 
 .totals-inputs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 12px;
 }
 

@@ -7982,33 +7982,36 @@ export default function QuotationBuilder({
             <div className="totals-panel">
               <div className="totals-inputs">
                 <div className="form-group">
-                  <label className="form-label">Discount (%) &amp; Markup (%)</label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: "6px", alignItems: "center" }}>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="any"
-                      className="input-field"
-                      title="Discount % (0 by default)"
-                      placeholder="Disc %"
-                      value={discountPercent}
-                      onChange={(e) => setDiscountPercent(e.target.value)}
-                    />
+                  <label className="form-label">Discount (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    className="input-field"
+                    title="Discount % (0 by default)"
+                    placeholder="0"
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Markup (%)</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(68px, 1fr) auto", gap: "6px", alignItems: "center" }}>
                     <input
                       type="number"
                       min="0"
                       step="any"
                       className="input-field"
                       title="Markup %"
-                      placeholder="Markup %"
+                      placeholder="0"
                       value={markupPercent}
                       onChange={(e) => setMarkupPercent(e.target.value)}
                     />
                     <button
                       type="button"
                       className="btn-outline"
-                      style={{ whiteSpace: "nowrap", padding: "6px 8px", fontSize: "0.75rem" }}
+                      style={{ whiteSpace: "nowrap", padding: "8px 10px", fontSize: "0.75rem" }}
                       onClick={() => {
                         const m = Number(markupPercent) || 0;
                         if (m <= 0) return;
@@ -8021,7 +8024,7 @@ export default function QuotationBuilder({
                         setStatusMessage({ type: "success", text: `Applied ${m}% markup to line items.` });
                       }}
                     >
-                      Apply Markup
+                      Apply
                     </button>
                   </div>
                 </div>
