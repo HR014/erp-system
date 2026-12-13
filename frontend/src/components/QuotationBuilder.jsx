@@ -1280,21 +1280,28 @@ export default function QuotationBuilder({
     const quoteNo = quote.quoteNumber;
     const preGstValue =
       Math.round(
-        (Number(quote.subtotal || 0) + Number(quote.packingForwarding || 0)) *
-          100,
+        Math.max(
+          0,
+          Number(quote.subtotal || 0) -
+            Number(quote.discountAmount || 0) +
+            Number(quote.packingForwarding || 0),
+        ) * 100,
       ) / 100;
-    const sr = String(leadRef || "")
-      .replace(/^LEAD-/i, "")
-      .trim();
-    const ref = /^[0-9]+$/.test(sr) ? sr : "";
+    const refTokens = String(leadRef || "")
+      .split(/[,;]+/)
+      .map((t) => t.replace(/^LEAD-/i, "").trim())
+      .filter((t) => /^[0-9]+$/.test(t));
+    const ref = refTokens[0] || "";
     // Lead serials repeat by financial year. Match the stored service RFQ ID first.
     const stableId = quote.productType === "Service" && ref ? serviceLeadId : "";
+    const normCust = String(customerName || "").trim().toUpperCase();
     const linkedLead = stableId ? leads.find(row => row.id === stableId) :
       leadsSource === "live"
         ? leads.find((lead) =>
             ref
               ? getLeadSr(lead) === ref
-              : String(lead["Quotation No"] || "").trim() === quoteNo,
+              : String(lead["Quotation No"] || "").trim() === quoteNo ||
+                (normCust && String(lead["Company Name"] || "").trim().toUpperCase() === normCust),
           )
         : null;
     const currentStatus = String(linkedLead?.["Inquiry Status"] || "")
@@ -1343,14 +1350,38 @@ export default function QuotationBuilder({
         };
 
     try {
-      const response = await fetch(url, {
+      let response = await fetch(url, {
         method: leadId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      if (!leadId && response.status === 409) {
+        const dupInfo = await response.json().catch(() => ({}));
+        if (dupInfo?.existingSr) {
+          response = await fetch(
+            `${hubApi}/leads/${encodeURIComponent(dupInfo.existingSr)}?year=all`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(statusFields),
+            },
+          );
+        }
+      }
       if (!response.ok) return false;
       const { lead } = await response.json();
       if (!lead) return false;
+      if (refTokens.length > 1) {
+        await Promise.allSettled(
+          refTokens.slice(1).map((extraSr) =>
+            fetch(`${hubApi}/leads/${encodeURIComponent(extraSr)}?year=all`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(statusFields),
+            }),
+          ),
+        );
+      }
       if (productType === "Service") setServiceLeadId(lead.id || "");
       if (lead.Sr) setLeadRef(`LEAD-${lead.Sr}`);
       setLeads((previous) =>
