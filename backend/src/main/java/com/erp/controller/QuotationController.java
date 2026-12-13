@@ -82,8 +82,14 @@ public class QuotationController {
 
     @PostMapping("/open-outlook-draft")
     public ResponseEntity<Map<String, String>> openOutlookDraft(@RequestBody Map<String, String> payload,
-            @RequestHeader(value = "Authorization", required = false) String authorization) {
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         companyId(authorization);
+        String remoteAddr = httpRequest != null ? httpRequest.getRemoteAddr() : "";
+        boolean isLoopback = "127.0.0.1".equals(remoteAddr) || "0:0:0:0:0:0:0:1".equals(remoteAddr) || "::1".equals(remoteAddr);
+        if (!isLoopback) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Remote PCs should open Outlook locally via mailto."));
+        }
         try {
             String to = payload.getOrDefault("to", "");
             String cc = payload.getOrDefault("cc", "");

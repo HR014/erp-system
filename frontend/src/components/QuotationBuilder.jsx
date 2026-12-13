@@ -3134,15 +3134,16 @@ export default function QuotationBuilder({
       if (!quote) return;
 
       const fileName = `${quote.quoteNumber || "Quotation"}.pdf`;
+      const isHostPc = ["localhost", "127.0.0.1"].includes(window.location.hostname);
       let pdfBase64 = "";
-      if (printSheetRef.current) {
+      if (isHostPc && printSheetRef.current) {
         pdfBase64 = await buildQuotationPdf(
           printSheetRef.current,
           fileName,
         ).outputPdf("datauristring");
       }
 
-      if (pdfBase64) {
+      if (isHostPc && pdfBase64) {
         try {
           const res = await fetch("/api/quotations/open-outlook-draft", {
             method: "POST",
@@ -3190,6 +3191,10 @@ export default function QuotationBuilder({
       params.set("body", mailBody);
       const toAddr = encodeURIComponent(mailTo.trim());
       window.location.href = `mailto:${toAddr}?${params.toString().replace(/\+/g, "%20")}`;
+      setStatusMessage({
+        type: "info",
+        text: "PDF downloaded & Outlook draft opened on your PC. Attach the downloaded PDF, send, and click Mark as Shared.",
+      });
     } finally {
       setIsPreparingEmail(false);
     }
