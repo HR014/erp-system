@@ -10,6 +10,7 @@ const carlstahlESeries = [
   { kg: 250, model: 'ES 2X', perMtr: 3090, singleHole: true, doubleHole: true, hook: 95151, eye: 92505, eye4: 106942.5, eye6: 116203.5, manual: 101104, power4: 144984, power6: 152260 },
   { kg: 500, model: 'ES 3', perMtr: 3090, singleHole: true, doubleHole: true, hook: 100443, eye: 97797, eye4: 112234.5, eye6: 121495.5, manual: 106396.5, power4: 150276, power6: 157552.5 },
   { kg: 1000, model: 'ES 4', perMtr: 3090, singleHole: false, doubleHole: true, hook: 161679, eye: 161679, eye4: 176389.5, eye6: 185829, manual: 177177, power4: 220888.5, power6: 228301.5 },
+  { kg: 1000, model: 'ES 4e', perMtr: 3090, singleHole: false, doubleHole: true, hook: 161679, eye: 161679, eye4: 176389.5, eye6: 185829, manual: 177177, power4: 220888.5, power6: 228301.5 },
   { kg: 1600, model: 'ES 5', perMtr: 3090, singleHole: false, doubleHole: true, hook: 188643, eye: 188643, eye4: 203353.5, eye6: 212793, manual: 206955, power4: 247852.5, power6: 255265.5 },
   { kg: 2000, model: 'ES 4', perMtr: 6090, singleHole: false, doubleHole: true, hook: 180547, eye: 180547, eye4: 195268, eye6: 204707.5, manual: 196055.5, power4: 239756.5, power6: 247169.5 },
   { kg: 2500, model: 'ES 5-I', perMtr: 6720, singleHole: false, doubleHole: true, hook: 262122, eye: 262122, manual: 262122, power4: 321321, power6: 328744.5 },
@@ -114,9 +115,10 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
     };
   };
 
-  const ePrice = carlstahlESeries.find((e) => e.kg === kg);
+  const ePriceList = carlstahlESeries.filter((e) => e.kg === kg);
+  const ePrice = ePriceList[0];
   const carlLift = meters > 0 ? meters : 3;
-  const carlCalc = (base) => (base != null ? Math.round(base + Math.max(0, carlLift - 3) * (ePrice?.perMtr || 0)) : null);
+  const carlCalc = (base, priceRow = ePrice) => (base != null ? Math.round(base + Math.max(0, carlLift - 3) * (priceRow?.perMtr || 0)) : null);
 
   const dSeriesOptions = craftsmanChain
     .filter((model) => model.kg === kg && /^CA/.test(model.model))
@@ -136,31 +138,35 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
     });
 
   const options = make === 'Carlstahl'
-    ? (ePrice
+    ? (ePriceList.length
         ? [
-            ...[
-              ['Hook mounted (2-Way Pendant)', ePrice.hook],
-              ...(ePrice.singleHole ? [
-                ['LCS Single Hole (2-Way Pendant)', ePrice.eye],
-                ...(ePrice.eye4 != null ? [['LCS Single Hole (4-Way Pendant)', ePrice.eye4]] : []),
-                ...(ePrice.eye6 != null ? [['LCS Single Hole (6-Way Pendant)', ePrice.eye6]] : [])
+            ...ePriceList.flatMap((ep) => [
+              ['Hook mounted (2-Way Pendant)', ep.hook],
+              ...(ep.singleHole ? [
+                ['LCS Single Hole (2-Way Pendant)', ep.eye],
+                ...(ep.eye4 != null ? [['LCS Single Hole (4-Way Pendant)', ep.eye4]] : []),
+                ...(ep.eye6 != null ? [['LCS Single Hole (6-Way Pendant)', ep.eye6]] : [])
               ] : []),
-              ...(ePrice.doubleHole ? [
-                ['LCS Double Hole (2-Way Pendant)', ePrice.eye],
-                ...(ePrice.eye4 != null ? [['LCS Double Hole (4-Way Pendant)', ePrice.eye4]] : []),
-                ...(ePrice.eye6 != null ? [['LCS Double Hole (6-Way Pendant)', ePrice.eye6]] : [])
+              ...(ep.doubleHole ? [
+                ['LCS Double Hole (2-Way Pendant)', ep.eye],
+                ...(ep.eye4 != null ? [['LCS Double Hole (4-Way Pendant)', ep.eye4]] : []),
+                ...(ep.eye6 != null ? [['LCS Double Hole (6-Way Pendant)', ep.eye6]] : [])
               ] : []),
-              ['Manual / Geared trolley (2-Way Pendant)', ePrice.manual],
-              ['Electric / Power trolley (4-Way Pendant)', ePrice.power4],
-              ...(ePrice.power6 != null ? [['Electric / Power trolley (6-Way Pendant)', ePrice.power6]] : [])
+              ['Manual / Geared trolley (2-Way Pendant)', ep.manual],
+              ['Electric / Power trolley (4-Way Pendant)', ep.power4],
+              ...(ep.power6 != null ? [['Electric / Power trolley (6-Way Pendant)', ep.power6]] : [])
             ].map(([mounting, base]) => {
-              const matchedSpec = craftsmanChain.find((m) => m.kg === kg && !/^CA/.test(m.model)) || craftsmanChain.find((m) => m.kg === kg);
-              return chain('E Series', ePrice.model, 3, mounting, carlCalc(base), matchedSpec?.specs || {}, {
+              const modelToken = ep.model.replace(/\s+/g, '').toLowerCase();
+              const matchedSpec =
+                craftsmanChain.find((m) => m.kg === kg && m.model.toLowerCase().startsWith(modelToken)) ||
+                craftsmanChain.find((m) => m.kg === kg && !/^CA/.test(m.model)) ||
+                craftsmanChain.find((m) => m.kg === kg);
+              return chain('E Series', ep.model, 3, mounting, carlCalc(base, ep), matchedSpec?.specs || {}, {
                 baseLift: 3,
                 baseRate: base,
-                perMtr: ePrice.perMtr
+                perMtr: ep.perMtr
               });
-            }),
+            })),
             ...eSeriesSpecVariants,
             ...dSeriesOptions
           ]
