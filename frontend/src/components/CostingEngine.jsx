@@ -239,7 +239,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
       workingRef,
       customerName: inputs.customerName,
       leadMeta: workMode === 'rfq' ? linkedLeadMeta : null,
-      productType: 'KBK / LCS Crane',
+      productType: 'LCS Crane',
       capacity: Number(firstBay.capacityTon) || 1,
       span: Number(firstBay.span) || 6,
       hol: Number(firstBay.liftHeight) || 3,
@@ -249,7 +249,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
       priceMode: 'multi',
       areaSections: kbkCalc.bays.map((b) => ({ areaName: b.areaName, rows: b.rows })),
       specs: kbkCalc.techSpecs,
-      subject: `Offer for supply of KBK / LCS Rail System${Number(firstBay.capacityTon) > 0 ? ` of ${firstBay.capacityTon}T Capacity` : ''}`
+      subject: `Offer for supply of LCS Rail System${Number(firstBay.capacityTon) > 0 ? ` of ${firstBay.capacityTon}T Capacity` : ''}`
     });
   };
 
@@ -299,7 +299,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
       <div className="info-card" style={{ marginBottom: '14px' }}>
         <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ margin: 0 }}>🧮 Malgudi Costing &amp; Working Engine (EOT &amp; KBK)</h3>
+            <h3 style={{ margin: 0 }}>🧮 Malgudi Costing &amp; Working Engine (EOT &amp; LCS)</h3>
             <div style={{ fontSize: '12px', color: 'var(--muted-ink)', marginTop: '3px' }}>
               Work out Direct Costing (without RFQ) or fetch an RFQ from BI Hub, save by Reference No., and push directly to Quotation Generator.
             </div>
@@ -318,7 +318,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
                 className={`mode-pill ${productFamily === 'KBK' ? 'active' : ''}`}
                 onClick={() => setProductFamily('KBK')}
               >
-                🚝 KBK / LCS Rail
+                🚝 LCS Rail
               </button>
             </div>
             <div className="quote-mode-toggle">
@@ -791,7 +791,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
           <div className="info-card">
             <div className="card-head-row" style={{ flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
               <div>
-                <h3 style={{ margin: 0 }}>🚝 KBK / LCS Rail System Costing Generator</h3>
+                <h3 style={{ margin: 0 }}>🚝 LCS Rail System Costing Generator</h3>
                 <div style={{ fontSize: '12px', color: 'var(--muted-ink)' }}>
                   Configure Bays, Capacity (Tons or blank if N/A), Support Structure scope &amp; Transportation, then push to Quotation.
                 </div>
@@ -837,7 +837,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
                   style={{ width: 'auto', padding: '9px 18px' }}
                   onClick={pushKbkToQuotation}
                 >
-                  🚀 Push KBK Working to Quotation
+                  🚀 Push LCS Working to Quotation
                 </button>
               </div>
             </div>
@@ -926,18 +926,18 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
 
                     <div className="form-row-3" style={{ marginBottom: '8px' }}>
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">KBK Markup Mode</label>
+                        <label className="form-label">LCS Markup Mode</label>
                         <select className="select-field" value={bay.kbkMarkupMode || 'pct'} onChange={(e) => updateBay('kbkMarkupMode', e.target.value)}>
                           <option value="pct">% Percentage</option>
                           <option value="fixed">Fixed (₹)</option>
                         </select>
                       </div>
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">{bay.kbkMarkupMode === 'fixed' ? 'KBK Fixed Markup (₹)' : 'KBK Markup (%)'}</label>
+                        <label className="form-label">{bay.kbkMarkupMode === 'fixed' ? 'LCS Fixed Markup (₹)' : 'LCS Markup (%)'}</label>
                         <input type="number" className="input-field" value={bay.profitMarginPct ?? 35} onChange={(e) => updateBay('profitMarginPct', e.target.value)} />
                       </div>
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">KBK Discount (%)</label>
+                        <label className="form-label">LCS Discount (%)</label>
                         <input type="number" min="0" max="100" className="input-field" value={bay.kbkDiscountPct ?? 0} onChange={(e) => updateBay('kbkDiscountPct', e.target.value)} />
                       </div>
                     </div>
@@ -964,7 +964,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
 
                     <div className="form-row-3" style={{ marginBottom: 0 }}>
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label">KBK System Rate Override (₹)</label>
+                        <label className="form-label">LCS System Rate Override (₹)</label>
                         <input type="number" className="input-field" value={bay.kbkPriceOverride} onChange={(e) => updateBay('kbkPriceOverride', e.target.value)} placeholder="Auto" />
                       </div>
                       <div className="form-group" style={{ marginBottom: 0 }}>
@@ -985,7 +985,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
           {/* Final KBK Costing Sheet Preview (Exact Green Excel Format) */}
           <div className="info-card">
             <div className="card-head-row" style={{ marginBottom: '10px' }}>
-              <h3 style={{ margin: 0 }}>📄 KBK Final Costing Sheet (Ref: {workingRef})</h3>
+              <h3 style={{ margin: 0 }}>📄 LCS Final Costing Sheet (Ref: {workingRef})</h3>
               <strong style={{ fontSize: '15px', color: '#3b82f6' }}>
                 Combined Total: {formatINR(kbkCalc.grandProjectTotal)}
               </strong>

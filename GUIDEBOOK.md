@@ -31,7 +31,7 @@ The header shows your name and role. Save your draft before choosing **Switch co
 ## 3. Complete the wizard
 
 1. **RFQ & Customer Sheet** — Review the subject and address. Confirm capacity, lift, span, quantity and make against the enquiry. Leave missing requirements blank. In technical fields marked for N/A, zero means not applicable.
-2. **Technical & Costing** — Choose SGEOT for a single girder or DGEOT for a double girder. Check rail and busbar requirements separately. For light crane systems use KBK / LCS. Add technical sheets for additional equipment and the hoist. Check the model and capacity before accepting imported values. One metric tonne equals 1,000 kg.
+2. **Technical & Costing** — Choose SGEOT for a single girder or DGEOT for a double girder. Check rail and busbar requirements separately. For light crane systems use LCS Crane. Add technical sheets for additional equipment and the hoist. Check the model and capacity before accepting imported values. One metric tonne equals 1,000 kg.
 3. **Commercials & STC** — Review imported lines bay by bay. Compare quantities, unit rates and totals with the source. Check the scope of supply, customer responsibilities, taxes, payment terms and delivery. Keep internal working costs out of the customer document.
 4. **Final Quotation** — Check the subject, offer reference, enquiry date, letterhead, images, annexures and footer in the PDF. Compare the basic value and grand total with the commercial schedule. Save the draft and reopen it before sending.
 

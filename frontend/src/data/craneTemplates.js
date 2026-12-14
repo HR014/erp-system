@@ -36,7 +36,7 @@ export const PRODUCT_TYPES = [
   'Underslung Crane',
   'Electric Wire Rope Hoist',
   'Electric Chain Hoist',
-  'KBK / LCS Crane',
+  'LCS Crane',
   'Goods Lift',
   'Service',
   'Other / Custom Requirement'
@@ -431,7 +431,7 @@ export function calculateEotCosting({
   };
 }
 
-export const isModularCrane = (type) => type === 'KBK / LCS Crane';
+export const isModularCrane = (type) => type === 'LCS Crane' || type === 'KBK / LCS Crane';
 
 const modularCraneSpecs = (craneType) => [
   { key: 'Type of Crane', value: craneType },
@@ -568,11 +568,11 @@ export const CRANE_TEMPLATES = {
       { itemName: 'Supply of Electric Chain Hoist (1T, 6m Lift)', description: 'With load chain, chain bag, pendant & motorized/manual trolley', quantity: 1, unit: 'NOS', unitPrice: 125000 }
     ]
   },
-  'KBK / LCS Crane': {
-    defaultSubject: 'Supply of KBK System and Support Structure',
-    specs: modularCraneSpecs('KBK Rail System'),
+  'LCS Crane': {
+    defaultSubject: 'Supply of LCS System and Support Structure',
+    specs: modularCraneSpecs('LCS Rail System'),
     defaultItems: [
-      { itemName: 'Supply of KBK / LCS Crane', description: '', quantity: 1, unit: 'SET', unitPrice: 0 }
+      { itemName: 'Supply of LCS Crane', description: '', quantity: 1, unit: 'SET', unitPrice: 0 }
     ]
   },
   'Goods Lift': {
@@ -970,7 +970,7 @@ export const PRODUCT_SHORT_CODES = {
   'Underslung Crane': 'UC',
   'Electric Wire Rope Hoist': 'WRH',
   'Electric Chain Hoist': 'CH',
-  'KBK / LCS Crane': 'KBK',
+  'LCS Crane': 'LCS',
   'Goods Lift': 'GL',
   'Service': 'SVC',
   'Other / Custom Requirement': 'MISC'
@@ -1196,7 +1196,7 @@ export function normalizeProductCategory(rawProductType, fallbackText = '') {
     { tag: 'Underslung', full: 'Underslung Crane', re: /UNDERSLUNG/i },
     { tag: 'WRH', full: 'Electric Wire Rope Hoist', re: /\bWRH\b|WIRE\s*ROPE\s*HOIST/i },
     { tag: 'ECH', full: 'Electric Chain Hoist', re: /\bECH\b|\bCH\b|CHAIN\s*HOIST/i },
-    { tag: 'KBK', full: 'KBK / LCS Crane', re: /\bKBK\b|\bLCS\b/i },
+    { tag: 'LCS', full: 'LCS Crane', re: /\bKBK\b|\bLCS\b/i },
     { tag: 'Goods Lift', full: 'Goods Lift', re: /\bGL\b|GOODS\s*LIFT/i },
     { tag: 'Service', full: 'Service', re: /\b(SVC|AMC|INST|HC|SPARES)\b|SERVICE/i },
   ];

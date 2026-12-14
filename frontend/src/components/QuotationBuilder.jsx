@@ -460,7 +460,7 @@ export default function QuotationBuilder({
   const [galleryImageUrl, setGalleryImageUrl] = useState(defaultGallery);
   const [galleryCaption, setGalleryCaption] = useState(
     isMalgudi
-      ? "Our Manufacturing Portfolio — EOT Cranes (Single & Double Girder), Goliath / Gantry Cranes, Jib Cranes, Electric Wire Rope & Chain Hoists, Monorail / KBK Systems & Manipulators"
+      ? "Our Manufacturing Portfolio — EOT Cranes (Single & Double Girder), Goliath / Gantry Cranes, Jib Cranes, Electric Wire Rope & Chain Hoists, Monorail / LCS Systems & Manipulators"
       : "",
   );
   const [productImageUrl, setProductImageUrl] = useState("");
@@ -1192,7 +1192,7 @@ export default function QuotationBuilder({
       /\blcs\b/.test(t) ||
       t.includes("light crane system")
     )
-      return "KBK / LCS Crane";
+      return "LCS Crane";
     if (/\bgoods\s+lift\b/.test(t)) return "Goods Lift";
     if (t.includes("dgeot") || t.includes("double"))
       return "Double Girder EOT (DGEOT)";
@@ -2967,7 +2967,7 @@ export default function QuotationBuilder({
           isEot: true,
           rows: [],
           total: 0,
-          warning: `EOT cranes start from 1T. For ${Math.round(cap * 1000)} kg, select KBK / LCS Crane or Electric Chain Hoist.`,
+          warning: `EOT cranes start from 1T. For ${Math.round(cap * 1000)} kg, select LCS Crane or Electric Chain Hoist.`,
         };
       }
       const dimensions = { span, hol, bayLength: Number(calcBay) || 0 };
@@ -3076,7 +3076,7 @@ export default function QuotationBuilder({
       );
       setStatusMessage({
         type: "info",
-        text: `✅ Loaded KBK & Support Structure working "${found.workingRef}" (${kbkCalc.bays.length} bay(s)) into Commercial Schedule.`,
+        text: `✅ Loaded LCS & Support Structure working "${found.workingRef}" (${kbkCalc.bays.length} bay(s)) into Commercial Schedule.`,
       });
     } else {
       setStatusMessage({
@@ -4326,8 +4326,13 @@ export default function QuotationBuilder({
   };
 
   const resolveSavedProduct = (quote) => {
-    if (quote.productType === "KBK Light Crane System")
-      return "KBK / LCS Crane";
+    if (
+      quote.productType === "KBK Light Crane System" ||
+      quote.productType === "KBK / LCS Crane" ||
+      quote.productType === "KBK" ||
+      quote.productType === "KBK / LCS"
+    )
+      return "LCS Crane";
     if (quote.productType !== "LCS Crane / Goods Lift")
       return quote.productType;
 
@@ -4337,7 +4342,7 @@ export default function QuotationBuilder({
     const craneSpecs = savedSpecs?.some(
       (spec) => spec.key === "Type of Crane" || spec.group,
     );
-    return craneSpecs ? "KBK / LCS Crane" : "Goods Lift";
+    return craneSpecs ? "LCS Crane" : "Goods Lift";
   };
 
   const loadTechnicalSheets = (quote) => {
@@ -7490,13 +7495,13 @@ export default function QuotationBuilder({
                         setIncludeKbkReferencePhoto(event.target.checked)
                       }
                     />{" "}
-                    Include KBK reference photo after the technical sheets
+                    Include LCS reference photo after the technical sheets
                   </label>
                   {includeKbkReferencePhoto && (
                     <img
                       className="kbk-reference-thumbnail"
                       src="/kbk-installation-reference.png"
-                      alt="Installed KBK crane system"
+                      alt="Installed LCS crane system"
                     />
                   )}
                 </section>
@@ -7815,7 +7820,7 @@ export default function QuotationBuilder({
                               style={{ marginBottom: 0 }}
                             >
                               <label className="form-label">
-                                KBK Markup (%)
+                                LCS Markup (%)
                               </label>
                               <input
                                 type="number"
@@ -7853,7 +7858,7 @@ export default function QuotationBuilder({
                               style={{ marginBottom: 0 }}
                             >
                               <label className="form-label">
-                                KBK Rate Override (₹, optional)
+                                LCS Rate Override (₹, optional)
                               </label>
                               <input
                                 type="number"
@@ -8294,7 +8299,7 @@ export default function QuotationBuilder({
                           title={
                             preview.isEot
                               ? "EOT Working Cost"
-                              : "KBK / LCS Working Cost"
+                              : "LCS Working Cost"
                           }
                           rows={preview.rows}
                           total={preview.total}
@@ -9571,7 +9576,7 @@ export default function QuotationBuilder({
                           <li>Jib Cranes (Pillar / Wall Mounted)</li>
                           <li>Goliath &amp; Gantry Cranes</li>
                           <li>
-                            Underslung Cranes, KBK/LCS Modular Systems,
+                            Underslung Cranes, LCS Modular Systems,
                             Manipulators
                           </li>
                           <li>Customized Material Handling Solutions</li>
@@ -9994,7 +9999,7 @@ export default function QuotationBuilder({
                         <figure>
                           <img
                             src="/kbk-installation-reference.png"
-                            alt="Installed KBK crane system"
+                            alt="Installed LCS crane system"
                           />
                           <figcaption>
                             <center></center>

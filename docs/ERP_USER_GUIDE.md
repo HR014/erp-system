@@ -54,7 +54,7 @@ Top navigation bar includes **`➕ New Quotation`**, **`🔄 Revise Quotation`**
 
 ---
 
-## 4. Costing / Working Engine (EOT & KBK)
+## 4. Costing / Working Engine (EOT & LCS)
 
 - Work in **Direct Costing** or **RFQ Working (From BI Hub)** mode; save calculations under a **Working Reference No.** (`WRK-...`).
 - Compare **Offer A (Complete Crane)** & **Offer B (No Hoist)** and click **`🚀 Push Option A to Quotation`** to transfer specs and prices straight into the Quotation Wizard.

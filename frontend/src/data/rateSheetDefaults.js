@@ -6,7 +6,7 @@ export const RATE_SHEET_MODULES = [
   { key: 'UNDERSLUNG', label: 'Underslung Crane', matchProducts: ['Underslung Crane'] },
   { key: 'WIRE_ROPE_HOIST', label: 'Electric Wire Rope Hoist', matchProducts: ['Electric Wire Rope Hoist'] },
   { key: 'CHAIN_HOIST', label: 'Electric Chain Hoist', matchProducts: ['Electric Chain Hoist'] },
-  { key: 'KBK_LCS', label: 'KBK / LCS Crane', matchProducts: ['KBK / LCS Crane'] },
+  { key: 'KBK_LCS', label: 'LCS Crane', matchProducts: ['LCS Crane', 'KBK / LCS Crane'] },
   { key: 'LCS_CRANE', label: 'Goods Lift', matchProducts: ['Goods Lift'] }
 ];
 
@@ -97,10 +97,10 @@ export const DEFAULT_RATE_SHEETS = {
     ]
   },
   KBK_LCS: {
-    title: 'KBK / LCS Crane Raw Cost Sheet',
+    title: 'LCS Crane Raw Cost Sheet',
     inflationPct: 0,
     rows: [
-      { id: 'kbkRail', name: 'KBK Rail', unit: 'per m', rate: 0 },
+      { id: 'kbkRail', name: 'LCS Rail', unit: 'per m', rate: 0 },
       { id: 'kbkTrolley', name: 'Crane Trolley', unit: 'per unit', rate: 0 },
       { id: 'kbkStructure', name: 'Support Structure', unit: 'per set', rate: 0 }
     ]

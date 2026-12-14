@@ -135,7 +135,7 @@ export default function DashboardView({
     if (/DGEOT|DOUBLE\s*GIRDER/.test(t)) return "Double Girder EOT (DGEOT)";
     if (/SGEOT|SINGLE\s*GIRDER/.test(t)) return "Single Girder EOT (SGEOT)";
     if (/\bJC\b|JIB\s*CRANE/.test(t)) return "Jib Crane";
-    if (/\bKBK\b|\bLCS\b/.test(t)) return "KBK / LCS Crane";
+    if (/\bKBK\b|\bLCS\b/.test(t)) return "LCS Crane";
     if (/\bWRH\b|WIRE\s*ROPE\s*HOIST/.test(t)) return "Electric Wire Rope Hoist";
     if (/\bECH\b|CHAIN\s*HOIST/.test(t)) return "Electric Chain Hoist";
     if (/GANTRY|GOLIATH/.test(t)) return "Gantry / Goliath Crane";

@@ -20,7 +20,7 @@ Read `frontend/src/App.jsx`, `DashboardView.jsx` and `QuotationBuilder.jsx`. Fol
 
 ## Day 3 — Work with technical and commercial data
 
-Read `craneTemplates.js`, `quotationHoists.js`, `craftsmanVariants.js` and `HoistExcelImport.jsx`. Compare Jib rotation templates, then create a KBK / LCS quotation with two technical sheets and an image. Search the hoist catalog by equivalent capacities. In Step 3, compare a single price schedule with a bay-wise schedule.
+Read `craneTemplates.js`, `quotationHoists.js`, `craftsmanVariants.js` and `HoistExcelImport.jsx`. Compare Jib rotation templates, then create an LCS Crane quotation with two technical sheets and an image. Search the hoist catalog by equivalent capacities. In Step 3, compare a single price schedule with a bay-wise schedule.
 
 ## Day 4 — Follow a MySQL save
 
@@ -49,7 +49,7 @@ Run `npm run build` and `mvn package`. Configure API URLs and HTTPS on the targe
 
 ## Day 8 — Costing Engine, Excel Paste & Office LAN Mode
 
-1. Inspect `CostingEngine.jsx` and `eotCostingMaster.js` to trace SGEOT/DGEOT working sheets, Malgudi Make (`UMH-H-ND / ICB` & `UMH-T-ND / ICB`) hoist parameters in `craneTemplates.js`, and KBK / Support Structure working (`Total CT = Span + 1m`, floored column count, and `%` / `Fixed ₹` markup + discount).
+1. Inspect `CostingEngine.jsx` and `eotCostingMaster.js` to trace SGEOT/DGEOT working sheets, Malgudi Make (`UMH-H-ND / ICB` & `UMH-T-ND / ICB`) hoist parameters in `craneTemplates.js`, and LCS / Support Structure working (`Total CT = Span + 1m`, floored column count, and `%` / `Fixed ₹` markup + discount).
 2. In `QuotationBuilder.jsx`, follow how **Upload Technical Excel**, **Paste Excel** (`navigator.clipboard` + LAN fallback), **Paste Scope Excel**, and **Simple vs. Full** commercial column modes feed live `previewData` and A4 PDF output, and how **Save Draft** persists `wizardStep` for resuming in-between quotes.
 3. Verify office-LAN-only CORS and Vite server bindings (`localhost` + private LAN IPs, no public tunnel routing).
 

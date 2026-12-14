@@ -971,7 +971,7 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
     const capText = cap > 0 ? ` of ${cap < 1 ? `${capKg} Kg (${cap}T)` : `${cap}T`} Capacity` : '';
     const rows = [
       {
-        description: `Design manufacturing and Supply of KBK Rail System${capText}`,
+        description: `Design manufacturing and Supply of LCS Rail System${capText}`,
         qty,
         uom: 'NOS',
         span: `${span}m`,
@@ -1008,7 +1008,7 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
       rows.push({
         description: bay.withStructure
           ? 'Installation and Commissioning of Crane and support structure'
-          : 'Installation and Commissioning of KBK Rail System',
+          : 'Installation and Commissioning of LCS Rail System',
         qty,
         uom: 'SET',
         span: '',
@@ -1027,8 +1027,8 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
           : Number(rates.transportWithoutStructure) || 15000;
       rows.push({
         description: bay.withStructure
-          ? 'Transportation (KBK System + Support Structure)'
-          : 'Transportation (KBK System Only — Without Structure)',
+          ? 'Transportation (LCS System + Support Structure)'
+          : 'Transportation (LCS System Only — Without Structure)',
         qty: 1,
         uom: 'LOT',
         span: '',
@@ -1040,7 +1040,7 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
 
     const totalCostPerBay = rows.reduce((s, r) => s + (r.qty || 0) * (r.unitPrice || 0), 0);
     return {
-      areaName: bay.areaName || 'KBK Bay',
+      areaName: bay.areaName || 'LCS Bay',
       rows,
       structureWorking,
       totalCostPerBay
@@ -1051,7 +1051,7 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
   const firstBay = bays[0] || {};
   const firstCap = Number(firstBay.capacityTon) || 0;
   const techSpecs = [
-    { key: 'Type of Crane', value: 'KBK / LCS Modular Light Crane System' },
+    { key: 'Type of Crane', value: 'LCS Modular Light Crane System' },
     { key: 'Crane Capacity (SWL)', value: firstCap > 0 ? `${firstCap} Ton (${Math.round(firstCap * 1000)} Kg)` : 'As per Bay Schedule' },
     { key: 'Hoist Make', value: firstBay.hoistMake || 'Malgudi' },
     { key: 'Span / Width', value: bays.map((b) => `${b.span} m`).join(' / ') },

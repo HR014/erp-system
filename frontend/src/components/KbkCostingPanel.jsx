@@ -185,7 +185,7 @@ export function KbkStandardRates({ rfq, savedInputs }) {
   }
 
   return <section className="kbk-costing">
-    <h4>KBK / LCS standard rates &amp; live working</h4>
+    <h4>LCS standard rates &amp; live working</h4>
     <SelectField label="Rate template" value={template} options={rateTemplates} onChange={setTemplate} />
     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 600, margin: '8px 0', cursor: 'pointer' }}>
       <input
@@ -216,9 +216,9 @@ export function KbkStandardRates({ rfq, savedInputs }) {
             const structMarkupAmt = structNet - structBase;
             return (
               <>
-                <span>KBK Base Cost</span><strong>{inr.format(kbkBase)}</strong>
-                <span>+ KBK Markup ({markupMode === 'fixed' ? 'Fixed' : `${markup}%`})</span><span>{inr.format(kbkMarkupAmt)}</span>
-                <span>KBK Net Cost</span><strong>{inr.format(kbkNet)}</strong>
+                <span>LCS Base Cost</span><strong>{inr.format(kbkBase)}</strong>
+                <span>+ LCS Markup ({markupMode === 'fixed' ? 'Fixed' : `${markup}%`})</span><span>{inr.format(kbkMarkupAmt)}</span>
+                <span>LCS Net Cost</span><strong>{inr.format(kbkNet)}</strong>
                 {includeSteel && (
                   <>
                     <span style={{ marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px' }}>Structure Base Cost</span>
@@ -242,9 +242,9 @@ export function KbkStandardRates({ rfq, savedInputs }) {
       </div>
     )}
 
-    <details open><summary>KBK equipment rates &amp; working</summary><RateTable rows={rates.lcs} results={estimate?.lcs} /></details>
+    <details open><summary>LCS equipment rates &amp; working</summary><RateTable rows={rates.lcs} results={estimate?.lcs} /></details>
     <details open={includeSteel}><summary>Support structure rates {includeSteel ? '& working' : ''}</summary><RateTable rows={rates.steel} results={includeSteel ? estimate?.steel : undefined} /></details>
-    <p className="kbk-note">Equipment rates come from LCS COSTING.xlsx. Support structure base rates follow KBK_STRUTURE_WORKING.xls (Tube ₹75/kg, Beam ₹65/kg, Plate ₹70/kg + 5% wastage + ₹25/kg labour) before markup.</p>
+    <p className="kbk-note">Equipment rates come from LCS COSTING.xlsx. Support structure base rates follow LCS Structure Working (Tube ₹75/kg, Beam ₹65/kg, Plate ₹70/kg + 5% wastage + ₹25/kg labour) before markup.</p>
   </section>;
 }
 
@@ -326,7 +326,7 @@ export default function KbkCostingPanel({ rfq, savedInputs, onApply }) {
     const numericKeys = ['span', 'runway', 'lift', 'bridges', 'cranesPerBay', 'markup', 'discount',
       'steelMarkup', 'steelDiscount', 'freight', 'installation'];
     const numericInputs = Object.fromEntries(numericKeys.map((key) => [key, toNumber(inputs[key] ?? 0)]));
-    if (!template) throw new Error('Select a supported KBK capacity.');
+    if (!template) throw new Error('Select a supported LCS capacity.');
     if (includeSteel && steelFields.some(([key]) => !Number.isFinite(toNumber(steel[key])))) {
       throw new Error('Enter the support structure takeoff to calculate the combined price.');
     }
@@ -354,8 +354,8 @@ export default function KbkCostingPanel({ rfq, savedInputs, onApply }) {
     error = problem.message;
   }
 
-  return <section className="kbk-costing no-print" aria-label="KBK costing">
-    <h4>KBK costing</h4>
+  return <section className="kbk-costing no-print" aria-label="LCS costing">
+    <h4>LCS costing</h4>
     <div className="kbk-fields">
       <SelectField label="Capacity" value={capacity} onChange={changeCapacity} options={[['', 'Select capacity'], ...capacities]} />
       <SelectField label="Travel option" value={travel} options={[['manual', 'Manual'],
@@ -376,17 +376,17 @@ export default function KbkCostingPanel({ rfq, savedInputs, onApply }) {
             update('scope', value);
           }
         }}
-        options={ [['kbk', 'KBK only'], ['with-steel', 'KBK and support structure']] } />
+        options={ [['kbk', 'LCS only'], ['with-steel', 'LCS and support structure']] } />
       <SelectField label="Rate basis" value={rateMode} onChange={(value) => update('rateMode', value)}
         options={ [['standard', 'Standard rates'], ['custom', 'Change rates for this quote']] } />
-      <SelectField label="KBK markup mode" value={inputs.markupMode || 'pct'} onChange={(value) => update('markupMode', value)}
+      <SelectField label="LCS markup mode" value={inputs.markupMode || 'pct'} onChange={(value) => update('markupMode', value)}
         options={ [['pct', '% Percentage'], ['fixed', 'Fixed (₹)']] } />
       {[
         ['span', includeSteel ? `Total CT (${(Number(inputs.span) || 0) + 1}m for structure)` : 'CT span (m)'],
         ['runway', 'LT bay length (m)'], ['lift', 'Lift height (m)'],
         ['bridges', 'CT bridges', 1], ['cranesPerBay', 'Cranes per bay', 1],
-        ['markup', inputs.markupMode === 'fixed' ? 'KBK fixed markup (₹)' : 'KBK markup (%)'],
-        ['discount', 'KBK discount (%)'],
+        ['markup', inputs.markupMode === 'fixed' ? 'LCS fixed markup (₹)' : 'LCS markup (%)'],
+        ['discount', 'LCS discount (%)'],
         ...(travel === 'motorised' ? [['drive', 'Friction drive quantity', 1]] : []),
         ...(template === '1000-M' || template === '2000' ? [['remote', 'Radio remote quantity', 1]] : [])
       ].map(([key, label, step]) => <NumberField key={key} label={label} value={inputs[key]} step={step}
@@ -438,17 +438,17 @@ export default function KbkCostingPanel({ rfq, savedInputs, onApply }) {
         <RateTable rows={rates.steel} results={estimate?.steel} overrides={overrides} onOverride={onOverride} />
       </details>}
     </div>}
-    {rates && <details open><summary>KBK bill of materials</summary>
+    {rates && <details open><summary>LCS bill of materials</summary>
       <RateTable rows={rates.lcs} results={estimate?.lcs} overrides={overrides} onOverride={onOverride} />
     </details>}
     <details><summary>Browse all standard rates</summary><KbkStandardRates rfq={rfq} savedInputs={inputs} /></details>
     {error && <p className="kbk-note" role="status">{error}</p>}
     {estimate && <dl className="kbk-totals">
       {[
-        ['KBK material subtotal', estimate.totals.subtotal],
-        ['KBK markup', estimate.totals.lcsMarkup],
-        ['KBK discount', estimate.totals.lcsDiscount],
-        ['KBK net', estimate.totals.lcsNet],
+        ['LCS material subtotal', estimate.totals.subtotal],
+        ['LCS markup', estimate.totals.lcsMarkup],
+        ['LCS discount', estimate.totals.lcsDiscount],
+        ['LCS net', estimate.totals.lcsNet],
         ...(includeSteel ? [
           ['Support structure base', estimate.totals.steelSubtotal],
           ['Support structure markup', estimate.totals.steelMarkup],
