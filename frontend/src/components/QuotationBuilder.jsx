@@ -226,7 +226,8 @@ export default function QuotationBuilder({
 
   const loadFolderQuotations = async () => {
     try {
-      const res = await fetch(`${hubApi}/admin/quotation-folders/list?category=${isServiceRole ? "SERVICE" : "SALES"}`);
+      const isSvc = userSession?.role === "ROLE_SERVICE";
+      const res = await fetch(`${hubApi}/admin/quotation-folders/list?category=${isSvc ? "SERVICE" : "SALES"}`);
       const data = await res.json();
       if (res.ok && data.success) {
         setFolderQuotesInfo({ dir: data.dir || "", files: Array.isArray(data.files) ? data.files : [] });
@@ -236,7 +237,7 @@ export default function QuotationBuilder({
 
   useEffect(() => {
     if (subTab === "saved") loadFolderQuotations();
-  }, [subTab, isServiceRole]);
+  }, [subTab, userSession?.role]);
 
   const syncMissingFromFolder = async (missingFiles) => {
     if (!missingFiles.length || syncingFolder) return;
