@@ -80,27 +80,22 @@ try {
         if ($p2.ExitCode -ne 0) { throw 'ERP frontend npm install failed.' }
     }
 
+    $appProps = Join-Path $erpBackend 'src\main\resources\application.properties'
+    if (-not (Test-Path -LiteralPath $appProps -PathType Leaf) -and -not $env:SPRING_DATASOURCE_URL) {
+        throw "Missing MySQL configuration ($appProps). Run Setup_PC2.bat first to configure MySQL erp_db."
+    }
+
     Start-LocalService 'hub' 3000 $hubBackend 'node.exe server.js'
     Start-LocalService 'erp-frontend' 5173 $erpFrontend 'npm.cmd run dev -- --host 0.0.0.0 --port 5173 --strictPort'
 
-    $useMysql = $false
-    $appProps = Join-Path $erpBackend 'src\main\resources\application.properties'
-    $hasDbConfig = (Test-Path -LiteralPath $appProps -PathType Leaf) -or [bool]$env:SPRING_DATASOURCE_URL
     if (-not (Test-Listening 8080)) {
-        $mysql = Get-Service -Name MySQL80 -ErrorAction SilentlyContinue
-        if ($mysql -and $mysql.Status -ne 'Running' -and $hasDbConfig) {
+        $mysql = Get-Service -Name 'MySQL*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($mysql -and $mysql.Status -ne 'Running') {
             try { $mysql.WaitForStatus('Running', [TimeSpan]::FromSeconds(45)) }
-            catch { Write-StartupLog 'MySQL80 was still starting when the ERP backend was launched.' }
+            catch { Write-StartupLog "$($mysql.Name) was still starting when the ERP backend was launched." }
         }
-        $useMysql = $hasDbConfig -and ((Test-Listening 3306) -or ($mysql -and $mysql.Status -eq 'Running'))
     }
-    if ($useMysql) {
-        Write-StartupLog 'Launching ERP backend with configured MySQL datasource.'
-        Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run'
-    } else {
-        Write-StartupLog 'MySQL / application.properties not active — launching ERP backend with persistent local H2 database profile (-Dspring-boot.run.profiles=local).'
-        Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run -Dspring-boot.run.profiles=local'
-    }
+    Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run'
 
     $deadline = (Get-Date).AddSeconds(120)
     do {

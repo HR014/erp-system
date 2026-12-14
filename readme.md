@@ -34,11 +34,11 @@ Install Java 17 or later, Maven, MySQL and a Node.js version supported by Vite 7
 
 Run `mvn spring-boot:run` from `backend/` and `npm ci` followed by `npm run dev` from `frontend/`. Open [ERP on port 5173](http://localhost:5173/) and check the [backend on port 8080](http://localhost:8080/api/hello). Start BI Hub separately on port 3000 for live leads. Use these terminal commands if the Windows launchers expect a different checkout layout.
 
-### PC2 / Personal Laptop Setup (Full Software + Click-to-Launch Demo Mode)
+### PC2 / Personal Laptop Setup (MySQL + One-Click Demo Mode)
 
-On PC2 or any clean clone without `application.properties` or MySQL:
-- **Full Software (without Demo Mode)**: Double-click **`Start_Full_Software.bat`** (or run `Start_Malgudi_ERP.bat` for Windows auto-start). First run auto-installs `node_modules` and automatically boots Spring Boot using the persistent local H2 (`local` profile in `~/.malgudi/erp-local-db`) if MySQL is not active (default ERP login: **`admin` / `admin123`**). Inside the live software (`localhost:5173` or `localhost:3000`), clicking **Demo Mode ↗** automatically launches both Demo Mode servers (`4310` & `4311`).
-- **To use MySQL instead on PC2**: Copy `backend/src/main/resources/application.properties.example` to `application.properties` and enter your MySQL credentials.
+On PC2 or any clean clone of `malgudi-hub` and `erp-system`:
+- **One-Time Full Software Setup (`Setup_PC2.bat`)**: Double-click **`Setup_PC2.bat`** once to check/install Java 17, Maven, Node.js, and MySQL, create `erp_db`, generate local `application.properties` (or import an `erp.sql` backup), and install packages.
+- **Run Full Software (without Demo Mode)**: Double-click **`Start_Full_Software.bat`** (or `Start_Malgudi_ERP.bat` for Windows startup auto-boot) to open BI Hub (`localhost:3000`) and ERP (`localhost:5173`, default login: **`admin` / `admin123`**). Inside either live app, clicking **Demo Mode ↗** automatically launches both Demo Mode servers (`4310` & `4311`).
 - **Standalone Demo Mode (Zero MySQL / Java Required)**: Double-click **`Start_Demo_Mode.bat`** (or run `node docs/demo/run-demo.js` / `npm --prefix frontend run demo`) to launch **ERP Demo** (`http://127.0.0.1:4311/?companyCode=DEMO-CRANES`) paired with **BI Hub Demo** (`http://127.0.0.1:4310/login.html`). Demo logins: **`admin` / `demo123`**, **`sales` / `demo123`**, **`service` / `demo123`**.
 
 Vite proxies ERP requests from /api to the backend on port 8080. The browser connects to BI Hub on the ERP host at port 3000. If serving the built frontend separately, route /api to the ERP backend and configure the allowed origins for BI Hub. Keep demo login and automatic schema updates in development.
