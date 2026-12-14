@@ -75,6 +75,108 @@ export default function DashboardView({
   const MALGUDI_QUOTE_FORMAT_RE =
     /^\d+(?:-R\d+)?-[A-Za-z0-9\s.&/()-]+-[A-Za-z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2}$/;
 
+  const parseIndianNumber = (raw) => {
+    const clean = String(raw || "").replace(/[^\d.]/g, "");
+    const n = Number(clean);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+
+  const inferProductFromCodeOrText = (codeOrText) => {
+    const t = String(codeOrText || "").toUpperCase();
+    if (/DGEOT|DOUBLE\s*GIRDER/.test(t)) return "Double Girder EOT (DGEOT)";
+    if (/SGEOT|SINGLE\s*GIRDER/.test(t)) return "Single Girder EOT (SGEOT)";
+    if (/\bJC\b|JIB\s*CRANE/.test(t)) return "Jib Crane";
+    if (/\bKBK\b|\bLCS\b/.test(t)) return "KBK / LCS Crane";
+    if (/\bWRH\b|WIRE\s*ROPE\s*HOIST/.test(t)) return "Electric Wire Rope Hoist";
+    if (/\bECH\b|CHAIN\s*HOIST/.test(t)) return "Electric Chain Hoist";
+    if (/GANTRY|GOLIATH/.test(t)) return "Gantry / Goliath Crane";
+    if (/\bGL\b|GOODS\s*LIFT/.test(t)) return "Goods Lift";
+    if (/\b(SVC|AMC|INST|HC|SPARES)\b|SERVICE/.test(t)) return "Service";
+    return "";
+  };
+
+  const parseDmyTokenToIso = (text) => {
+    const m = String(text || "").match(/(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{2,4})/);
+    if (!m) return "";
+    const months = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+    const mon = months[m[2].toLowerCase()];
+    if (!mon) return "";
+    const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yr}-${mon}-${m[1].padStart(2, "0")}`;
+  };
+
+  const handleMissingPdfSelect = async (file) => {
+    if (!file) return;
+    const base = file.name.replace(/\.pdf$/i, "").trim();
+    const parts = base.split("-");
+    const fnDate = parseDmyTokenToIso(base);
+    const fnProd = inferProductFromCodeOrText(parts[2] || base);
+    setMissingQuoteModal((m) => ({
+      ...m,
+      quoteNumber: base,
+      customerName: (parts[1] || "").trim() || m.customerName,
+      productType: fnProd || m.productType,
+      quoteDate: fnDate || m.quoteDate,
+      detectStatus: "⏳ Reading PDF & detecting cost and details...",
+      error: "",
+    }));
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error("Could not read PDF"));
+        r.readAsDataURL(file);
+      });
+      const hubApi = `http://${window.location.hostname}:3000/api`;
+      const res = await fetch(`${hubApi}/rfq/upload-parse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, dataUrl }),
+      });
+      if (!res.ok) throw new Error("PDF parser unavailable");
+      const { text = "" } = await res.json();
+      if (!text.trim()) {
+        setMissingQuoteModal((m) => (m ? { ...m, detectStatus: "Filename loaded (scanned PDF — enter total manually)." } : m));
+        return;
+      }
+      const refMatch =
+        text.match(/(?:REF|Quotation\s*No\.?|Offer\s*No\.?)[:\s-]*([0-9]+(?:-R\d+)?-[A-Za-z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2})/i) ||
+        text.match(/(\d{3,4}(?:-R\d+)?-[A-Z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2})/);
+      const custMatch = text.match(/(?:M\/s\.?|To\s*[:\n])\s*([A-Za-z0-9\s.&(),/-]{3,60})/i);
+      const grandMatch =
+        text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
+        text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
+      const basicMatch =
+        text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Sub\s*-?\s*Total)[^\d\n]{0,30}(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const subjMatch = text.match(/Subject\s*[:\-]\s*([^\n\r]{4,120})/i);
+      const dateMatch = parseDmyTokenToIso(text);
+
+      const detectedGrand = grandMatch ? parseIndianNumber(grandMatch[1]) : 0;
+      const detectedBasic = basicMatch ? parseIndianNumber(basicMatch[1]) : 0;
+      const finalGrand = detectedGrand || (detectedBasic ? Math.round(detectedBasic * 1.18) : 0);
+      const detectedProd = inferProductFromCodeOrText(subjMatch?.[1] || text.slice(0, 1200));
+
+      setMissingQuoteModal((m) => {
+        if (!m) return m;
+        return {
+          ...m,
+          quoteNumber: (refMatch?.[1] || m.quoteNumber || "").trim(),
+          customerName: m.customerName || (custMatch?.[1] || "").split(/\r?\n/)[0].trim(),
+          productType: detectedProd || m.productType,
+          quoteDate: dateMatch || m.quoteDate,
+          grandTotal: finalGrand > 0 ? String(finalGrand) : m.grandTotal,
+          basicAmount: detectedBasic > 0 ? detectedBasic : undefined,
+          subject: subjMatch?.[1]?.trim() || m.subject,
+          detectStatus: finalGrand > 0
+            ? `✅ Auto-detected cost (₹${finalGrand.toLocaleString("en-IN")}) & details from PDF.`
+            : "✅ Read PDF details (verify/enter Total Value if not printed).",
+        };
+      });
+    } catch {
+      setMissingQuoteModal((m) => (m ? { ...m, detectStatus: "Filename loaded. Enter/verify total value below." } : m));
+    }
+  };
+
   const handleUploadMissingQuotation = async (e) => {
     e.preventDefault();
     if (!missingQuoteModal) return;
@@ -96,7 +198,7 @@ export default function DashboardView({
     }
     try {
       const total = Number(missingQuoteModal.grandTotal || 0);
-      const basic = Math.round((total / 1.18) * 100) / 100;
+      const basic = missingQuoteModal.basicAmount > 0 ? Number(missingQuoteModal.basicAmount) : Math.round((total / 1.18) * 100) / 100;
       const authHeaders = userSession?.token
         ? {
             Authorization: `Bearer ${userSession.token}`,
@@ -118,7 +220,7 @@ export default function DashboardView({
           gstType: "IGST",
           gstRate: 18,
           createdBy: userSession.name || "Admin",
-          subject: `Offer for supply of ${missingQuoteModal.productType || "Equipment"}`,
+          subject: missingQuoteModal.subject || `Offer for supply of ${missingQuoteModal.productType || "Equipment"}`,
           items: [
             {
               itemName: `Supply of ${missingQuoteModal.productType || "Equipment"}`,
