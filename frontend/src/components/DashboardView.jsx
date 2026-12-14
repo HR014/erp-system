@@ -22,7 +22,7 @@ export default function DashboardView({
   const displayName = userSession.name?.trim() || "User";
   const roleLabel = (userSession.role || "").replace(/^ROLE_/, "").split("_")
     .map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
-  const isAdmin = userSession?.role === "ROLE_ADMIN";
+  const isAdmin = String(userSession?.role || "").toUpperCase().includes("ADMIN");
   const allowedModuleSet = useMemo(() => {
     const standard = ["home", "quotations", "costing", "overview"];
     if (isAdmin) return new Set([...standard, "admin", "company"]);
@@ -71,7 +71,7 @@ export default function DashboardView({
       ? [
           {
             id: "admin",
-            label: "Admin Approvals",
+            label: "Admin Approvals & Access",
             icon: "🛡️",
             count: pendingApprovalsCount,
           },
@@ -526,6 +526,17 @@ export default function DashboardView({
               title="Override the automatic theme until 6 AM or 6 PM">
               {theme === "light" ? "☾ Dark" : "☀ Light"}
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className={activeModule === "admin" ? "tab-btn active" : "btn-secondary"}
+                style={activeModule === "admin" ? { padding: "7px 12px", fontSize: "13px" } : undefined}
+                onClick={() => openModule("admin")}
+                title="Open Admin Approvals, User Accounts & Module Access Control"
+              >
+                🛡️ Admin Panel{pendingApprovalsCount > 0 ? ` (${pendingApprovalsCount})` : ""}
+              </button>
+            )}
             <button type="button" className="btn-secondary"
               onClick={() => setChangePassModal({ currentPassword: "", newPassword: "", confirmPassword: "", msg: "", error: "", saving: false })}
               title="Change your own ERP login password">
