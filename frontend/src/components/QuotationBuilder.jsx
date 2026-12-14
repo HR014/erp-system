@@ -313,6 +313,32 @@ export default function QuotationBuilder({
 
   const isSoftwareQuote = (q) => Boolean(q?.technicalSpecsJson && String(q.technicalSpecsJson).trim() && String(q.technicalSpecsJson).trim() !== "[]");
 
+  const getQuoteSeqRevKey = (qNo) => {
+    const m = String(qNo || "").trim().match(/^(\d+)(?:-R(\d+))?/i);
+    return m ? `${Number(m[1])}-R${m[2] ? Number(m[2]) : 0}` : "";
+  };
+
+  const removeDuplicateQuotes = async (duplicates) => {
+    if (!duplicates.length || syncingFolder) return;
+    if (!window.confirm(`Remove ${duplicates.length} duplicate quotation(s) (keeping the primary ERP record for each quotation number)?`)) return;
+    setSyncingFolder(true);
+    let removed = 0;
+    try {
+      for (const q of duplicates) {
+        if (!q.id) continue;
+        const res = await fetch(`/api/quotations/${q.id}`, { method: "DELETE", headers: authorization });
+        if (res.ok) removed++;
+      }
+      const removedIds = new Set(duplicates.map((t) => t.id));
+      setSavedQuotes((prev) => prev.filter((x) => !removedIds.has(x.id)));
+      setStatusMessage({ type: "info", text: `Removed ${removed} duplicate quotation(s).` });
+    } catch (err) {
+      setStatusMessage({ type: "danger", text: err.message || "Could not remove duplicates." });
+    } finally {
+      setSyncingFolder(false);
+    }
+  };
+
   const removeNonSoftwareQuotes = async (targets) => {
     if (!targets.length || syncingFolder) return;
     if (!window.confirm(`Remove ${targets.length} manual / folder-synced quotation(s) from ERP Saved Quotations and keep only ERP software-generated quotations?`)) return;
@@ -10266,13 +10292,36 @@ export default function QuotationBuilder({
         }
         const minSeriesSeq = isServiceRole ? 302 : 610;
         const savedQuoteNums = new Set(savedQuotes.map((q) => normalizeQuoteNumber(q.quoteNumber)));
+        const savedSeqRevKeys = new Set(savedQuotes.map((q) => getQuoteSeqRevKey(q.quoteNumber)).filter(Boolean));
         const zeroAmountSavedNums = new Set(
           savedQuotes.filter((q) => !(Number(q.grandTotal) > 0)).map((q) => normalizeQuoteNumber(q.quoteNumber)),
         );
         const nonSoftwareQuotes = savedQuotes.filter((q) => !isSoftwareQuote(q));
-        const folderMissingFiles = (folderQuotesInfo.files || []).filter(
-          (f) => f.seq && f.seq >= minSeriesSeq && !savedQuoteNums.has(normalizeQuoteNumber(f.quoteNumber)),
-        );
+        const duplicateSavedQuotes = (() => {
+          const groups = new Map();
+          for (const q of savedQuotes) {
+            const k = getQuoteSeqRevKey(q.quoteNumber);
+            if (!k) continue;
+            if (!groups.has(k)) groups.set(k, []);
+            groups.get(k).push(q);
+          }
+          const score = (q) => {
+            const isNative = isSoftwareQuote(q) && !String(q.technicalSpecsJson || "").includes('"importedFromPdf":true');
+            return (isNative ? 1000 : 0) + (Number(q.grandTotal) > 0 ? 100 : 0) + (String(q.status).toUpperCase() === "SENT" ? 10 : 0);
+          };
+          const dups = [];
+          for (const list of groups.values()) {
+            if (list.length <= 1) continue;
+            list.sort((a, b) => score(b) - score(a) || (a.id || 0) - (b.id || 0));
+            dups.push(...list.slice(1));
+          }
+          return dups;
+        })();
+        const folderMissingFiles = (folderQuotesInfo.files || []).filter((f) => {
+          if (!f.seq || f.seq < minSeriesSeq) return false;
+          const fileKey = `${f.seq}-R${f.rev || 0}`;
+          return !savedQuoteNums.has(normalizeQuoteNumber(f.quoteNumber)) && !savedSeqRevKeys.has(fileKey);
+        });
         const folderResyncZeroFiles = (folderQuotesInfo.files || []).filter(
           (f) => f.seq && f.seq >= minSeriesSeq && zeroAmountSavedNums.has(normalizeQuoteNumber(f.quoteNumber)),
         );
@@ -10316,6 +10365,17 @@ export default function QuotationBuilder({
                   onClick={() => syncMissingFromFolder(folderResyncZeroFiles)}
                 >
                   {syncingFolder ? "⏳ Re-syncing..." : `🔄 Re-sync ₹0 Amounts (${folderResyncZeroFiles.length})`}
+                </button>
+              )}
+              {duplicateSavedQuotes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "12.5px", borderColor: "#dc2626", color: "#dc2626", background: "rgba(239,68,68,0.08)" }}
+                  disabled={syncingFolder}
+                  onClick={() => removeDuplicateQuotes(duplicateSavedQuotes)}
+                >
+                  🧹 Remove Duplicates ({duplicateSavedQuotes.length})
                 </button>
               )}
               {nonSoftwareQuotes.length > 0 && (
