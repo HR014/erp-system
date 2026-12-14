@@ -1,9 +1,12 @@
+import os from 'node:os';
+import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const backendOrigin = 'http://localhost:8080';
 
 export default defineConfig({
+  cacheDir: path.join(os.tmpdir(), 'malgudi-erp-vite-cache'),
   plugins: [react()],
   server: {
     host: '0.0.0.0',

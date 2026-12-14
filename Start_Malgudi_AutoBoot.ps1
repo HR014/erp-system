@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $erpRoot = $PSScriptRoot
 if (-not $HubPath) { $HubPath = $env:MALGUDI_HUB_DIR }
 if (-not $HubPath) {
-    $HubPath = Join-Path $env:USERPROFILE 'OneDrive\MALGUDI ASSOCIATES\MARKETING AND SALES\Dashboard\malgudi-hub'
+    $HubPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'malgudi-hub'
 }
 $hubRoot = (Resolve-Path -LiteralPath $HubPath).ProviderPath
 $hubBackend = Join-Path $hubRoot 'backend'
