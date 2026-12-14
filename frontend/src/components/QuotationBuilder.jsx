@@ -9459,60 +9459,9 @@ export default function QuotationBuilder({
             </div>
           )}
 
-          {/* Screenshot Drop / Paste / Upload Bar for Showcase & Offer Images */}
-          <div className="no-print image-drop-bar">
-            <div
-              className="image-drop-zone"
-              tabIndex={0}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                readImageFile(e.dataTransfer.files?.[0], setProductImageUrl);
-              }}
-              onPaste={(e) => handleImagePaste(e, setProductImageUrl)}
-            >
-              <div>
-                <strong>🖼️ Main Offer Product Image</strong>
-                <div style={{ fontSize: "11px", color: "var(--muted-ink)" }}>
-                  Drag &amp; drop image, click here &amp; press{" "}
-                  <strong>Ctrl+V</strong> (paste screenshot), or upload
-                </div>
-              </div>
-              <div
-                style={{ display: "flex", gap: "6px", alignItems: "center" }}
-              >
-                <label
-                  className="btn-secondary"
-                  style={{
-                    fontSize: "11.5px",
-                    padding: "5px 10px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Upload
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: "none" }}
-                    onChange={(e) =>
-                      readImageFile(e.target.files?.[0], setProductImageUrl)
-                    }
-                  />
-                </label>
-                {productImageUrl && (
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    style={{ fontSize: "11.5px", padding: "5px 8px" }}
-                    onClick={() => setProductImageUrl("")}
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {includeProductGalleryPage && (
+          {/* Screenshot Drop / Paste / Upload Bar for Showcase Image */}
+          {includeProductGalleryPage && (
+            <div className="no-print image-drop-bar">
               <div
                 className="image-drop-zone"
                 tabIndex={0}
@@ -9569,8 +9518,8 @@ export default function QuotationBuilder({
                   </button>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="print-sheet" ref={printSheetRef}>
             {includeIntroPage && (
@@ -9904,19 +9853,6 @@ export default function QuotationBuilder({
                 the enclosed <strong>ANNEXURE-1 (TD)</strong> &amp;{" "}
                 <strong>ANNEXURE-STC</strong>.</>}
               </p>
-
-              {productImageUrl && (
-                <div className="print-product-image-box">
-                  <div className="print-product-image-caption">
-                    Product Visual Reference — {previewData.productType}
-                  </div>
-                  <img
-                    src={productImageUrl}
-                    alt={previewData.productType}
-                    className="print-product-image"
-                  />
-                </div>
-              )}
 
               {showDiagramInOffer && (
                 <EquipmentDiagram
