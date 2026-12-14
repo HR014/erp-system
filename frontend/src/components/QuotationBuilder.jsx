@@ -470,6 +470,9 @@ export default function QuotationBuilder({
   const [productImageUrl, setProductImageUrl] = useState("");
   const [commercialScreenshotUrl, setCommercialScreenshotUrl] = useState("");
   const [commercialColumnsMode, setCommercialColumnsMode] = useState("full"); // 'full' | 'simple'
+  const [customColumns, setCustomColumns] = useState([]); // [{ id, label }]
+  const [showAddColumnBar, setShowAddColumnBar] = useState(false);
+  const [newColumnLabel, setNewColumnLabel] = useState("");
   const [showTechPasteBox, setShowTechPasteBox] = useState(false);
   const [showHoistTechPasteBox, setShowHoistTechPasteBox] = useState(false);
   const [showEotCostingDetails, setShowEotCostingDetails] = useState(true);
@@ -603,6 +606,9 @@ export default function QuotationBuilder({
       setAreaSections(initialWorking.areaSections);
     } else {
       setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
     }
     if (Array.isArray(initialWorking.specs) && initialWorking.specs.length > 0)
       setSpecs(initialWorking.specs);
@@ -887,6 +893,9 @@ export default function QuotationBuilder({
         }));
       setItems([...hoistItems, ...extraRows]);
       setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
       setStatusMessage({
         type: "info",
         text: `Applied ${hoistItems.length} hoist costing model(s) from ${sheet.title} to Commercial Price Schedule.`,
@@ -931,6 +940,9 @@ export default function QuotationBuilder({
     });
     setItems(newItems);
     setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
     setStatusMessage({
       type: "info",
       text: `Applied ${sheet.title} rates to Commercial Price Schedule.`,
@@ -1397,6 +1409,9 @@ export default function QuotationBuilder({
     const service = next === "Service";
     if (!service) setServiceLeadId("");
     setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
     setCommercialScreenshotUrl("");
     setProductImageUrl("");
     setShowDiagramInOffer(false);
@@ -1887,8 +1902,15 @@ export default function QuotationBuilder({
     setSpecs(updated);
   };
 
-  const addSpecRow = () =>
-    setSpecs([...specs, { key: "Additional Spec", value: "" }]);
+  const addSpecRow = (insertIdx = specs.length) => {
+    const idx =
+      typeof insertIdx === "number"
+        ? Math.max(0, Math.min(insertIdx, specs.length))
+        : specs.length;
+    const next = [...specs];
+    next.splice(idx, 0, { key: "Additional Spec", value: "" });
+    setSpecs(next);
+  };
   const removeSpecRow = (idx) => setSpecs(specs.filter((_, i) => i !== idx));
 
   const handleItemChange = (idx, field, value) => {
@@ -1901,36 +1923,55 @@ export default function QuotationBuilder({
     setItems(updated);
   };
 
-  const addItemRow = () =>
-    setItems([
-      ...items,
-      {
-        itemName: productType === "Service" ? "Service charges" : "Optional Accessory",
-        description: "",
-        quantity: 1,
-        unit: productType === "Service" ? "JOB" : "NOS",
-        unitPrice: 0,
-      },
-    ]);
+  const handleItemCustomChange = (idx, colId, value) => {
+    const updated = [...items];
+    updated[idx] = {
+      ...updated[idx],
+      customValues: { ...(updated[idx].customValues || {}), [colId]: value },
+    };
+    setItems(updated);
+  };
+
+  const addItemRow = (insertIdx = items.length) => {
+    const idx =
+      typeof insertIdx === "number"
+        ? Math.max(0, Math.min(insertIdx, items.length))
+        : items.length;
+    const next = [...items];
+    next.splice(idx, 0, {
+      itemName: productType === "Service" ? "Service charges" : "Optional Accessory",
+      description: "",
+      quantity: 1,
+      unit: productType === "Service" ? "JOB" : "NOS",
+      unitPrice: 0,
+      customValues: {},
+    });
+    setItems(next);
+  };
   const removeItemRow = (idx) => setItems(items.filter((_, i) => i !== idx));
 
-  const addAreaSection = () =>
-    setAreaSections([
-      ...areaSections,
-      {
-        areaName: `Bay / Area ${areaSections.length + 1}`,
-        rows: [
-          {
-            description: "Design, manufacturing and supply of Equipment",
-            qty: 1,
-            span: "",
-            liftHeight: "",
-            bayLength: "",
-            unitPrice: 0,
-          },
-        ],
-      },
-    ]);
+  const addAreaSection = (insertIdx = areaSections.length) => {
+    const idx =
+      typeof insertIdx === "number"
+        ? Math.max(0, Math.min(insertIdx, areaSections.length))
+        : areaSections.length;
+    const next = [...areaSections];
+    next.splice(idx, 0, {
+      areaName: `Bay / Area ${areaSections.length + 1}`,
+      rows: [
+        {
+          description: "Design, manufacturing and supply of Equipment",
+          qty: 1,
+          span: "",
+          liftHeight: "",
+          bayLength: "",
+          unitPrice: 0,
+          customValues: {},
+        },
+      ],
+    });
+    setAreaSections(next);
+  };
 
   const removeAreaSection = (areaIdx) =>
     setAreaSections(areaSections.filter((_, i) => i !== areaIdx));
@@ -1941,21 +1982,26 @@ export default function QuotationBuilder({
     setAreaSections(next);
   };
 
-  const addAreaRow = (areaIdx) => {
+  const addAreaRow = (areaIdx, insertIdx = null) => {
     const next = [...areaSections];
+    const existingRows = next[areaIdx]?.rows || [];
+    const idx =
+      typeof insertIdx === "number"
+        ? Math.max(0, Math.min(insertIdx, existingRows.length))
+        : existingRows.length;
+    const updatedRows = [...existingRows];
+    updatedRows.splice(idx, 0, {
+      description: "",
+      qty: 1,
+      span: "",
+      liftHeight: "",
+      bayLength: "",
+      unitPrice: 0,
+      customValues: {},
+    });
     next[areaIdx] = {
       ...next[areaIdx],
-      rows: [
-        ...next[areaIdx].rows,
-        {
-          description: "",
-          qty: 1,
-          span: "",
-          liftHeight: "",
-          bayLength: "",
-          unitPrice: 0,
-        },
-      ],
+      rows: updatedRows,
     };
     setAreaSections(next);
   };
@@ -1970,6 +2016,34 @@ export default function QuotationBuilder({
     next[areaIdx] = { ...next[areaIdx], rows };
     setAreaSections(next);
   };
+
+  const updateAreaCustomCol = (areaIdx, rowIdx, colId, val) => {
+    const next = [...areaSections];
+    const rows = [...next[areaIdx].rows];
+    rows[rowIdx] = {
+      ...rows[rowIdx],
+      customValues: { ...(rows[rowIdx].customValues || {}), [colId]: val },
+    };
+    next[areaIdx] = { ...next[areaIdx], rows };
+    setAreaSections(next);
+  };
+
+  const addCustomColumn = (labelInput) => {
+    const clean = String(labelInput ?? newColumnLabel).trim();
+    if (!clean) return;
+    const id = "col_" + Date.now() + "_" + (customColumns.length + 1);
+    setCustomColumns([...customColumns, { id, label: clean }]);
+    setNewColumnLabel("");
+    setShowAddColumnBar(false);
+  };
+
+  const renameCustomColumn = (colId, label) =>
+    setCustomColumns(
+      customColumns.map((c) => (c.id === colId ? { ...c, label } : c)),
+    );
+
+  const removeCustomColumn = (colId) =>
+    setCustomColumns(customColumns.filter((c) => c.id !== colId));
 
   const removeAreaRow = (areaIdx, rowIdx) => {
     const next = [...areaSections];
@@ -2393,6 +2467,9 @@ export default function QuotationBuilder({
           });
         } else {
           setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
           setHasCalculatedScope(false);
           setItems(
             validSections[0].rows.map((r) => ({
@@ -2950,6 +3027,9 @@ export default function QuotationBuilder({
       }
       const kbkCalc = computeKbkCostingSheet(found.kbkBays, kbkRates);
       setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
       setItems(
         (kbkCalc.bays[0]?.rows || []).map((r) => ({
           itemName: r.description,
@@ -3215,14 +3295,19 @@ export default function QuotationBuilder({
     if (q.customerScope) setCustomerScope(q.customerScope);
     restoreCommercialTerms(q.commercialTerms);
     loadTechnicalSheets(q);
-    const revisionItems = (q.items || []).map(it => ({
+    const techData = parseTechnicalSheets(q.technicalSpecsJson);
+    const revisionItems = (q.items || []).map((it, idx) => ({
       itemName: it.itemName, description: it.description || "",
       quantity: it.quantity || 1, unit: it.unit || "NOS", unitPrice: it.unitPrice || 0,
+      customValues: techData.singleItemCustomValues?.[idx] || {},
     }));
-    const revisionAreas = readSavedAreaSections(revisionItems);
+    const revisionAreas =
+      Array.isArray(techData.savedAreaSections) && techData.savedAreaSections.length > 0
+        ? techData.savedAreaSections
+        : readSavedAreaSections(revisionItems);
     setPriceMode(revisionAreas.length ? "multi" : "single");
     if (revisionAreas.length) setAreaSections(revisionAreas);
-    generatedEotItems.current = parseTechnicalSheets(q.technicalSpecsJson).generatedEotItems
+    generatedEotItems.current = techData.generatedEotItems
       ? revisionItems : null;
     setItems(revisionItems);
 
@@ -4135,18 +4220,22 @@ export default function QuotationBuilder({
     restoreCommercialTerms(quote.commercialTerms);
     if (quote.createdBy) setPreparedBy(quote.createdBy);
     loadTechnicalSheets(quote);
-    const savedItems = (quote.items || []).map((it) => ({
+    const techMeta = parseTechnicalSheets(quote.technicalSpecsJson);
+    const savedItems = (quote.items || []).map((it, idx) => ({
       itemName: it.itemName,
       description: it.description || "",
       quantity: it.quantity || 1,
       unit: it.unit || "NOS",
       unitPrice: it.unitPrice || 0,
+      customValues: techMeta.singleItemCustomValues?.[idx] || {},
     }));
-    const savedAreas = readSavedAreaSections(savedItems);
+    const savedAreas =
+      Array.isArray(techMeta.savedAreaSections) && techMeta.savedAreaSections.length > 0
+        ? techMeta.savedAreaSections
+        : readSavedAreaSections(savedItems);
     setPriceMode(savedAreas.length ? "multi" : "single");
     if (savedAreas.length) setAreaSections(savedAreas);
-    generatedEotItems.current = parseTechnicalSheets(quote.technicalSpecsJson)
-      .generatedEotItems
+    generatedEotItems.current = techMeta.generatedEotItems
       ? savedItems
       : null;
     setItems(savedItems);
@@ -4166,6 +4255,9 @@ export default function QuotationBuilder({
     resetComponentScope(productType);
     generatedEotItems.current = null;
     setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
     setSupplierScope(DEFAULT_SUPPLIER_SCOPE);
     setKbkCosting(null);
     setEotPlateOverrides({});
@@ -4280,6 +4372,9 @@ export default function QuotationBuilder({
     setCommercialColumnsMode(
       technical.commercialColumnsMode === "simple" ? "simple" : "full",
     );
+    setCustomColumns(
+      Array.isArray(technical.customColumns) ? technical.customColumns : [],
+    );
   };
 
   const serializeTechnicalSheets = (scopeSpecs = specs) =>
@@ -4301,6 +4396,13 @@ export default function QuotationBuilder({
       rfqInputs,
       wizardStep: step,
       commercialColumnsMode,
+      ...(customColumns.length ? { customColumns } : {}),
+      ...(priceMode === "multi" && areaSections.length
+        ? { savedAreaSections: areaSections }
+        : {}),
+      ...(priceMode === "single" && customColumns.length
+        ? { singleItemCustomValues: items.map((it) => it.customValues || {}) }
+        : {}),
       ...(isEotSelected
         ? {
             eotSupply: { ...eotSupply, includeGantry: calcIncludeGantry },
@@ -6819,7 +6921,15 @@ export default function QuotationBuilder({
                   <button
                     type="button"
                     className="btn-secondary"
-                    onClick={addSpecRow}
+                    onClick={() => addSpecRow(0)}
+                    title="Insert new parameter row at top"
+                  >
+                    + Top Row
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => addSpecRow(specs.length)}
                   >
                     + Add Parameter
                   </button>
@@ -7058,13 +7168,32 @@ export default function QuotationBuilder({
                           handleSpecChange(idx, "value", "N/A");
                       }}
                     />
-                    <button
-                      type="button"
-                      className="btn-icon-del"
-                      onClick={() => removeSpecRow(idx)}
-                    >
-                      ✕
-                    </button>
+                    <div style={{ display: "flex", gap: "4px", justifyContent: "flex-end" }}>
+                      <button
+                        type="button"
+                        className="btn-row-insert"
+                        onClick={() => addSpecRow(idx)}
+                        title="Insert parameter row above"
+                      >
+                        +↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-row-insert"
+                        onClick={() => addSpecRow(idx + 1)}
+                        title="Insert parameter row below"
+                      >
+                        +↓
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon-del"
+                        onClick={() => removeSpecRow(idx)}
+                        title="Remove parameter row"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -7583,24 +7712,134 @@ export default function QuotationBuilder({
                   </button>
                 )}
                 {priceMode === "single" ? (
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={addItemRow}
-                  >
-                    + Add Line Item
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => addItemRow(0)}
+                      title="Insert new line item at top"
+                    >
+                      + Top Row
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => addItemRow(items.length)}
+                    >
+                      + Add Line Item
+                    </button>
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={addAreaSection}
-                  >
-                    + Add Area / Bay Section
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => addAreaSection(0)}
+                      title="Insert new Area / Bay section at top"
+                    >
+                      + Top Bay
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => addAreaSection(areaSections.length)}
+                    >
+                      + Add Area / Bay Section
+                    </button>
+                  </>
                 )}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "11.5px", padding: "6px 10px" }}
+                  onClick={() => setShowAddColumnBar((v) => !v)}
+                  title="Add a custom column to the commercial table & PDF"
+                >
+                  + Add Column {customColumns.length > 0 ? `(${customColumns.length})` : ""}
+                </button>
               </div>
             </div>
+            {(showAddColumnBar || customColumns.length > 0) && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: "8px",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  marginTop: "10px",
+                  padding: "8px 12px",
+                  background: "rgba(16, 185, 129, 0.08)",
+                  border: "1px solid rgba(16, 185, 129, 0.3)",
+                  borderRadius: "8px",
+                }}
+              >
+                <strong style={{ fontSize: "12px", color: "#065f46" }}>
+                  📊 Extra Columns:
+                </strong>
+                {customColumns.map((col) => (
+                  <span
+                    key={col.id}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      background: "var(--card-bg, #fff)",
+                      border: "1px solid rgba(16, 185, 129, 0.45)",
+                      borderRadius: "6px",
+                      padding: "2px 6px",
+                    }}
+                  >
+                    <input
+                      className="input-field"
+                      style={{
+                        width: "120px",
+                        padding: "3px 6px",
+                        fontSize: "11.5px",
+                        fontWeight: 600,
+                      }}
+                      value={col.label}
+                      onChange={(e) => renameCustomColumn(col.id, e.target.value)}
+                      placeholder="Column header"
+                    />
+                    <button
+                      type="button"
+                      className="btn-icon-del"
+                      style={{ width: "22px", height: "22px", fontSize: "11px" }}
+                      onClick={() => removeCustomColumn(col.id)}
+                      title={`Remove column "${col.label}"`}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                ))}
+                {showAddColumnBar && (
+                  <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                    <input
+                      autoFocus
+                      className="input-field"
+                      style={{ width: "170px", padding: "5px 8px", fontSize: "12px" }}
+                      value={newColumnLabel}
+                      onChange={(e) => setNewColumnLabel(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCustomColumn(newColumnLabel);
+                        }
+                      }}
+                      placeholder="e.g. Make / Capacity / Delivery"
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ fontSize: "11.5px", padding: "5px 10px" }}
+                      onClick={() => addCustomColumn(newColumnLabel)}
+                    >
+                      Add
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
             <div
               style={{
                 display: "flex",
@@ -8341,6 +8580,9 @@ export default function QuotationBuilder({
                           disabled={!preview.rows.length}
                           onClick={() => {
                             setPriceMode("single");
+    setCustomColumns([]);
+    setShowAddColumnBar(false);
+    setNewColumnLabel("");
                             if (preview.isEot) {
                               const {
                                 includeRail,
@@ -8454,56 +8696,104 @@ export default function QuotationBuilder({
             {priceMode === "single" ? (
               <div className="items-table">
                 {items.map((item, idx) => (
-                  <div key={idx} className="item-row">
-                    <input
-                      className="input-field"
-                      value={item.itemName}
-                      onChange={(e) =>
-                        handleItemChange(idx, "itemName", e.target.value)
-                      }
-                    />
-                    <input
-                      className="input-field"
-                      value={item.description}
-                      onChange={(e) =>
-                        handleItemChange(idx, "description", e.target.value)
-                      }
-                    />
-                    <input
-                      type="number"
-                      className="input-field"
-                      value={item.quantity}
-                      onChange={(e) =>
-                        handleItemChange(idx, "quantity", e.target.value)
-                      }
-                      min="1"
-                    />
-                    <input
-                      className="input-field"
-                      value={item.unit}
-                      onChange={(e) =>
-                        handleItemChange(idx, "unit", e.target.value)
-                      }
-                    />
-                    <input
-                      type="number"
-                      className="input-field"
-                      value={item.unitPrice}
-                      onChange={(e) =>
-                        handleItemChange(idx, "unitPrice", e.target.value)
-                      }
-                    />
-                    <div className="line-total-cell">
-                      {formatINR((item.quantity || 0) * (item.unitPrice || 0))}
+                  <React.Fragment key={idx}>
+                    <div className="item-row">
+                      <input
+                        className="input-field"
+                        value={item.itemName}
+                        onChange={(e) =>
+                          handleItemChange(idx, "itemName", e.target.value)
+                        }
+                      />
+                      <input
+                        className="input-field"
+                        value={item.description}
+                        onChange={(e) =>
+                          handleItemChange(idx, "description", e.target.value)
+                        }
+                      />
+                      <input
+                        type="number"
+                        className="input-field"
+                        value={item.quantity}
+                        onChange={(e) =>
+                          handleItemChange(idx, "quantity", e.target.value)
+                        }
+                        min="1"
+                      />
+                      <input
+                        className="input-field"
+                        value={item.unit}
+                        onChange={(e) =>
+                          handleItemChange(idx, "unit", e.target.value)
+                        }
+                      />
+                      <input
+                        type="number"
+                        className="input-field"
+                        value={item.unitPrice}
+                        onChange={(e) =>
+                          handleItemChange(idx, "unitPrice", e.target.value)
+                        }
+                      />
+                      <div className="line-total-cell">
+                        {formatINR((item.quantity || 0) * (item.unitPrice || 0))}
+                      </div>
+                      <div style={{ display: "flex", gap: "3px", justifyContent: "flex-end" }}>
+                        <button
+                          type="button"
+                          className="btn-row-insert"
+                          onClick={() => addItemRow(idx)}
+                          title="Insert row above"
+                        >
+                          +↑
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-row-insert"
+                          onClick={() => addItemRow(idx + 1)}
+                          title="Insert row below"
+                        >
+                          +↓
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon-del"
+                          onClick={() => removeItemRow(idx)}
+                          title="Remove row"
+                        >
+                          ✕
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      className="btn-icon-del"
-                      onClick={() => removeItemRow(idx)}
-                    >
-                      ✕
-                    </button>
-                  </div>
+                    {customColumns.length > 0 && (
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                          gap: "8px",
+                          padding: "6px 10px",
+                          marginTop: "-4px",
+                          background: "rgba(16, 185, 129, 0.05)",
+                          borderRadius: "6px",
+                          border: "1px dashed rgba(16, 185, 129, 0.3)",
+                        }}
+                      >
+                        {customColumns.map((col) => (
+                          <label key={col.id} style={{ display: "flex", flexDirection: "column", gap: "2px", fontSize: "11px" }}>
+                            <span style={{ color: "var(--muted-ink)", fontWeight: 600 }}>{col.label}</span>
+                            <input
+                              className="input-field"
+                              style={{ padding: "4px 8px", fontSize: "12px" }}
+                              value={item.customValues?.[col.id] || ""}
+                              onChange={(e) => handleItemCustomChange(idx, col.id, e.target.value)}
+                              placeholder={col.label}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </React.Fragment>
                 ))}
               </div>
             ) : (
@@ -8551,9 +8841,34 @@ export default function QuotationBuilder({
                             type="button"
                             className="btn-secondary"
                             style={{ fontSize: "11.5px" }}
+                            onClick={() => addAreaRow(areaIdx, 0)}
+                            title="Insert row at top of this Bay"
+                          >
+                            + Top Row
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ fontSize: "11.5px" }}
                             onClick={() => addAreaRow(areaIdx)}
                           >
                             + Add Row
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-row-insert"
+                            onClick={() => addAreaSection(areaIdx)}
+                            title="Insert new Bay section above"
+                          >
+                            +Bay ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-row-insert"
+                            onClick={() => addAreaSection(areaIdx + 1)}
+                            title="Insert new Bay section below"
+                          >
+                            +Bay ↓
                           </button>
                           {areaSections.length > 1 && (
                             <button
@@ -8577,9 +8892,24 @@ export default function QuotationBuilder({
                               <th style={{ width: "80px" }}>Span</th>
                               <th style={{ width: "80px" }}>Lift Ht</th>
                               <th style={{ width: "80px" }}>Bay Len</th>
+                              {customColumns.map((col) => (
+                                <th key={col.id} style={{ minWidth: "105px" }}>
+                                  <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+                                    <span>{col.label}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeCustomColumn(col.id)}
+                                      style={{ border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", padding: 0, fontSize: "11px" }}
+                                      title="Remove column"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                </th>
+                              ))}
                               <th style={{ width: "115px" }}>Unit Price (₹)</th>
                               <th style={{ width: "110px" }}>Total (₹)</th>
-                              <th style={{ width: "32px" }} />
+                              <th style={{ width: "96px" }} />
                             </tr>
                           </thead>
                           <tbody>
@@ -8662,6 +8992,23 @@ export default function QuotationBuilder({
                                     placeholder="13.00"
                                   />
                                 </td>
+                                {customColumns.map((col) => (
+                                  <td key={col.id}>
+                                    <input
+                                      className="input-field"
+                                      value={r.customValues?.[col.id] || ""}
+                                      onChange={(e) =>
+                                        updateAreaCustomCol(
+                                          areaIdx,
+                                          rIdx,
+                                          col.id,
+                                          e.target.value,
+                                        )
+                                      }
+                                      placeholder={col.label}
+                                    />
+                                  </td>
+                                ))}
                                 <td>
                                   <input
                                     type="number"
@@ -8686,13 +9033,32 @@ export default function QuotationBuilder({
                                   {formatINR((r.qty || 0) * (r.unitPrice || 0))}
                                 </td>
                                 <td>
-                                  <button
-                                    type="button"
-                                    className="btn-icon-del"
-                                    onClick={() => removeAreaRow(areaIdx, rIdx)}
-                                  >
-                                    ✕
-                                  </button>
+                                  <div style={{ display: "flex", gap: "3px", justifyContent: "flex-end" }}>
+                                    <button
+                                      type="button"
+                                      className="btn-row-insert"
+                                      onClick={() => addAreaRow(areaIdx, rIdx)}
+                                      title="Insert row above"
+                                    >
+                                      +↑
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-row-insert"
+                                      onClick={() => addAreaRow(areaIdx, rIdx + 1)}
+                                      title="Insert row below"
+                                    >
+                                      +↓
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-icon-del"
+                                      onClick={() => removeAreaRow(areaIdx, rIdx)}
+                                      title="Remove row"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             ))}
@@ -10078,7 +10444,7 @@ export default function QuotationBuilder({
                               <thead>
                                 <tr>
                                   <th
-                                    colSpan="9"
+                                    colSpan={9 + customColumns.length}
                                     style={{
                                       textAlign: "center",
                                       background: "#ffffff",
@@ -10118,6 +10484,11 @@ export default function QuotationBuilder({
                                   >
                                     Bay Len
                                   </th>
+                                  {customColumns.map((col) => (
+                                    <th key={col.id} style={{ textAlign: "center" }}>
+                                      {col.label}
+                                    </th>
+                                  ))}
                                   <th
                                     style={{ width: "13%", textAlign: "right" }}
                                   >
@@ -10162,6 +10533,11 @@ export default function QuotationBuilder({
                                     <td style={{ textAlign: "center" }}>
                                       {r.bayLength || "-"}
                                     </td>
+                                    {customColumns.map((col) => (
+                                      <td key={col.id} style={{ textAlign: "center" }}>
+                                        {r.customValues?.[col.id] || "-"}
+                                      </td>
+                                    ))}
                                     <td style={{ textAlign: "right" }}>
                                       {formatINR(r.unitPrice)}
                                     </td>
@@ -10182,7 +10558,7 @@ export default function QuotationBuilder({
                                   style={{ fontWeight: 700 }}
                                 >
                                   <td
-                                    colSpan="8"
+                                    colSpan={8 + customColumns.length}
                                     style={{ textAlign: "center" }}
                                   >
                                     PROJECT COST
@@ -10327,8 +10703,13 @@ export default function QuotationBuilder({
                             <>
                               <th>Qty</th>
                               <th>UOM</th>
-                              <th style={{ textAlign: "right" }}>Rate (₹)</th>
                             </>
+                          )}
+                          {customColumns.map((col) => (
+                            <th key={col.id}>{col.label}</th>
+                          ))}
+                          {commercialColumnsMode !== "simple" && (
+                            <th style={{ textAlign: "right" }}>Rate (₹)</th>
                           )}
                           <th style={{ textAlign: "right", width: "18%" }}>
                             {commercialColumnsMode === "simple"
@@ -10345,7 +10726,7 @@ export default function QuotationBuilder({
                                 <tr className="technical-scope-row">
                                   <th
                                     colSpan={
-                                      commercialColumnsMode === "simple" ? 3 : 6
+                                      (commercialColumnsMode === "simple" ? 3 : 6) + customColumns.length
                                     }
                                   >
                                     {it.area}
@@ -10371,10 +10752,17 @@ export default function QuotationBuilder({
                                 <>
                                   <td>{it.quantity}</td>
                                   <td>{it.unit}</td>
-                                  <td style={{ textAlign: "right" }}>
-                                    {formatINR(it.unitPrice)}
-                                  </td>
                                 </>
+                              )}
+                              {customColumns.map((col) => (
+                                <td key={col.id}>
+                                  {it.customValues?.[col.id] || "-"}
+                                </td>
+                              ))}
+                              {commercialColumnsMode !== "simple" && (
+                                <td style={{ textAlign: "right" }}>
+                                  {formatINR(it.unitPrice)}
+                                </td>
                               )}
                               <td style={{ textAlign: "right" }}>
                                 {formatINR(
@@ -10389,7 +10777,7 @@ export default function QuotationBuilder({
                             <tr className="print-project-cost">
                               <td
                                 colSpan={
-                                  commercialColumnsMode === "simple" ? 2 : 5
+                                  (commercialColumnsMode === "simple" ? 2 : 5) + customColumns.length
                                 }
                                 style={{ textAlign: "right" }}
                               >
@@ -10405,7 +10793,7 @@ export default function QuotationBuilder({
                               <tr>
                                 <td
                                   colSpan={
-                                    commercialColumnsMode === "simple" ? 2 : 5
+                                    (commercialColumnsMode === "simple" ? 2 : 5) + customColumns.length
                                   }
                                   style={{ textAlign: "right" }}
                                 >
@@ -10419,7 +10807,7 @@ export default function QuotationBuilder({
                             <tr>
                               <td
                                 colSpan={
-                                  commercialColumnsMode === "simple" ? 2 : 5
+                                  (commercialColumnsMode === "simple" ? 2 : 5) + customColumns.length
                                 }
                                 style={{ textAlign: "right" }}
                               >
@@ -10434,7 +10822,7 @@ export default function QuotationBuilder({
                             >
                               <td
                                 colSpan={
-                                  commercialColumnsMode === "simple" ? 2 : 5
+                                  (commercialColumnsMode === "simple" ? 2 : 5) + customColumns.length
                                 }
                                 style={{ textAlign: "right" }}
                               >
