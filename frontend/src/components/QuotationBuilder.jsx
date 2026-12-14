@@ -1363,7 +1363,42 @@ export default function QuotationBuilder({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!leadId && response.status === 409) {
+      if (leadId && response.status === 404) {
+        response = await fetch(`${hubApi}/leads/${encodeURIComponent(leadId)}?year=all`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(statusFields),
+        });
+      }
+      if (response.status === 404 && normCust) {
+        const byName = leads.find((l) => String(l["Company Name"] || "").trim().toUpperCase() === normCust);
+        if (byName) {
+          response = await fetch(`${hubApi}/leads/${encodeURIComponent(byName.id || getLeadSr(byName))}?year=all`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(statusFields),
+          });
+        }
+      }
+      if (response.status === 404) {
+        response = await fetch(`${hubApi}/leads`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...statusFields,
+            "Company Name": customerName.trim(),
+            "Contact Person": contactPerson,
+            Location: customerLocation,
+            State: customerState,
+            Phone: customerPhone,
+            Email: customerEmail,
+            "Product Type": productType,
+            "Capacity / Specs": productType === "Service" ? supplierScope : `SWL: ${rfqValue(calcCap, "T")} | HOL: ${rfqValue(calcHol, "m")}`,
+            "Lead Owner": leadOwner || "SALES TEAM",
+          }),
+        });
+      }
+      if (response.status === 409) {
         const dupInfo = await response.json().catch(() => ({}));
         if (dupInfo?.existingSr) {
           response = await fetch(
