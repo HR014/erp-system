@@ -1143,3 +1143,35 @@ export function buildHoistLineItems({
     }
   ];
 }
+
+export function normalizeProductCategory(rawProductType, fallbackText = '') {
+  const raw = String(rawProductType || '').trim();
+  if (PRODUCT_TYPES.includes(raw)) return raw;
+  const text = `${raw} ${String(fallbackText || '')}`.trim();
+  if (!text) return 'Other / Custom Requirement';
+  const rules = [
+    { tag: 'SGEOT', full: 'Single Girder EOT (SGEOT)', re: /\bSG\s*EOT\b|SGEOT|SINGLE\s*GIRDER/i },
+    { tag: 'DGEOT', full: 'Double Girder EOT (DGEOT)', re: /\bDG\s*EOT\b|DGEOT|DOUBLE\s*GIRDER/i },
+    { tag: 'Jib Crane', full: 'Jib Crane', re: /\bJC\b|JIB\s*CRANE/i },
+    { tag: 'Gantry', full: 'Gantry / Goliath Crane', re: /GANTRY|GOLIATH/i },
+    { tag: 'Underslung', full: 'Underslung Crane', re: /UNDERSLUNG/i },
+    { tag: 'WRH', full: 'Electric Wire Rope Hoist', re: /\bWRH\b|WIRE\s*ROPE\s*HOIST/i },
+    { tag: 'ECH', full: 'Electric Chain Hoist', re: /\bECH\b|\bCH\b|CHAIN\s*HOIST/i },
+    { tag: 'KBK', full: 'KBK / LCS Crane', re: /\bKBK\b|\bLCS\b/i },
+    { tag: 'Goods Lift', full: 'Goods Lift', re: /\bGL\b|GOODS\s*LIFT/i },
+    { tag: 'Service', full: 'Service', re: /\b(SVC|AMC|INST|HC|SPARES)\b|SERVICE/i },
+  ];
+  const matched = rules.filter((r) => r.re.test(text));
+  if (matched.length > 1) return matched.map((m) => m.tag).join(' / ');
+  if (matched.length === 1) return matched[0].full;
+  return raw || 'Other / Custom Requirement';
+}
+
+export function matchesProductFilter(quote, filterValue) {
+  if (!filterValue || filterValue === 'ALL') return true;
+  const norm = normalizeProductCategory(quote?.productType, quote?.quoteNumber);
+  if (norm === filterValue) return true;
+  if (filterValue === 'Single Girder EOT (SGEOT)' && norm.includes('SGEOT')) return true;
+  if (filterValue === 'Double Girder EOT (DGEOT)' && norm.includes('DGEOT')) return true;
+  return false;
+}

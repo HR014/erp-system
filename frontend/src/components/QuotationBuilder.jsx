@@ -51,6 +51,8 @@ import {
   formatPaymentTerms,
   readPaymentTerm,
   FALLBACK_LEADS,
+  normalizeProductCategory,
+  matchesProductFilter,
 } from "../data/craneTemplates";
 
 const eotScopeItems = [
@@ -253,17 +255,7 @@ export default function QuotationBuilder({
         });
         if (!pRes.ok) continue;
         const parsed = await pRes.json();
-        const code = `${parsed.productCode || ""} ${parsed.subject || ""}`.toUpperCase();
-        const prod = /DGEOT|DG\s*EOT|DOUBLE\s*GIRDER/.test(code) ? "Double Girder EOT (DGEOT)"
-          : /SGEOT|SG\s*EOT|SINGLE\s*GIRDER/.test(code) ? "Single Girder EOT (SGEOT)"
-          : /\bJC\b|JIB/.test(code) ? "Jib Crane"
-          : /\bKBK\b|\bLCS\b/.test(code) ? "KBK / LCS Crane"
-          : /\bWRH\b|WIRE\s*ROPE/.test(code) ? "Electric Wire Rope Hoist"
-          : /\bECH\b|\bCH\b|CHAIN\s*HOIST/.test(code) ? "Electric Chain Hoist"
-          : /GANTRY|GOLIATH/.test(code) ? "Gantry / Goliath Crane"
-          : /\bGL\b|GOODS\s*LIFT/.test(code) ? "Goods Lift"
-          : /^(SVC|AMC|INST|HC|SPARES)/.test(String(parsed.productCode || "").toUpperCase()) ? "Service"
-          : "Single Girder EOT (SGEOT)";
+        const prod = normalizeProductCategory(parsed.productCode, parsed.subject);
         const convertedItems = Array.isArray(parsed.items) && parsed.items.length > 0
           ? parsed.items
           : [{ itemName: `Supply of ${prod}`, description: parsed.quoteNumber, quantity: 1, unit: "NOS", unitPrice: parsed.basicTotal || 0 }];
@@ -10325,14 +10317,14 @@ export default function QuotationBuilder({
         const folderResyncZeroFiles = (folderQuotesInfo.files || []).filter(
           (f) => f.seq && f.seq >= minSeriesSeq && zeroAmountSavedNums.has(normalizeQuoteNumber(f.quoteNumber)),
         );
-        const productOpts = [...new Set(savedQuotes.map((q) => q.productType).filter(Boolean))].sort();
+        const productOpts = [...new Set(savedQuotes.map((q) => normalizeProductCategory(q.productType, q.quoteNumber)).filter(Boolean))].sort();
         const qTerm = savedSearch.trim().toLowerCase();
         const filteredSaved = savedQuotes
           .filter((q) => {
             const st = String(q.status || "DRAFT").toUpperCase();
             if (savedStatusFilter === "SENT" && st !== "SENT") return false;
             if (savedStatusFilter === "DRAFT" && st === "SENT") return false;
-            if (savedProductFilter !== "ALL" && q.productType !== savedProductFilter) return false;
+            if (!matchesProductFilter(q, savedProductFilter)) return false;
             if (savedSourceFilter === "SOFTWARE" && !isSoftwareQuote(q)) return false;
             if (savedSourceFilter === "MANUAL" && isSoftwareQuote(q)) return false;
             if (qTerm && ![q.quoteNumber, q.customerName, q.customerLocation, q.productType, q.status].join(" ").toLowerCase().includes(qTerm)) return false;

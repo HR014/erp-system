@@ -1,4 +1,5 @@
 import React from 'react';
+import { normalizeProductCategory } from '../data/craneTemplates';
 
 export default function DashboardInsights({
   shared = [],
@@ -39,7 +40,7 @@ export default function DashboardInsights({
     return Array.from(map.values()).sort((a, b) => b.value - a.value).slice(0, 5);
   };
 
-  const productMix = groupTop5(shared, (q) => (q.productType || 'Other').trim());
+  const productMix = groupTop5(shared, (q) => normalizeProductCategory(q.productType, q.quoteNumber));
   const topCustomers = groupTop5(shared, (q) => (q.customerName || 'Unnamed').trim());
 
   const last6Months = Array.from({ length: 6 }, (_, i) => {

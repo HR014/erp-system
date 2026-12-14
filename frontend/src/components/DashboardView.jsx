@@ -2,7 +2,7 @@ import { isDirectQuotation } from './quotationReference';
 import React, { useState, useEffect } from "react";
 import DashboardInsights from "./DashboardInsights";
 import QuotationBuilder from "./QuotationBuilder";
-import { formatDisplayDate } from "../data/craneTemplates";
+import { formatDisplayDate, normalizeProductCategory, matchesProductFilter } from "../data/craneTemplates";
 import CostingEngine from "./CostingEngine";
 import AdminApprovalsPanel from "./AdminApprovalsPanel";
 import CompanySettings from "./CompanySettings";
@@ -556,7 +556,7 @@ export default function DashboardView({
                   aria-label="Filter by product"
                 >
                   <option value="ALL">All Products</option>
-                  {[...new Set(homeStats.quotes.map((q) => q.productType).filter(Boolean))].sort().map((p) => (
+                  {[...new Set(homeStats.quotes.map((q) => normalizeProductCategory(q.productType, q.quoteNumber)).filter(Boolean))].sort().map((p) => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
@@ -631,7 +631,7 @@ export default function DashboardView({
                 const st = String(q.status || "DRAFT").toUpperCase();
                 if (homeStatusFilter === "SENT" && !["SENT", "SHARED"].includes(st)) return false;
                 if (homeStatusFilter === "DRAFT" && ["SENT", "SHARED"].includes(st)) return false;
-                if (homeProductFilter !== "ALL" && q.productType !== homeProductFilter) return false;
+                if (!matchesProductFilter(q, homeProductFilter)) return false;
                 return true;
               });
               const sharedAll = numberedQuotes.filter((q) =>
