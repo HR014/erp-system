@@ -10632,6 +10632,25 @@ export default function QuotationBuilder({
                         >
                           View / Print
                         </button>
+                        {(() => {
+                          const qKey = getQuoteSeqRevKey(q.quoteNumber);
+                          const folderMatch = (folderQuotesInfo.files || []).find(
+                            (f) => normalizeQuoteNumber(f.quoteNumber) === normalizeQuoteNumber(q.quoteNumber) || (qKey && `${f.seq}-R${f.rev || 0}` === qKey),
+                          );
+                          if (!folderMatch) return null;
+                          return (
+                            <a
+                              href={`${hubApi}/admin/quotation-folders/view?fileName=${encodeURIComponent(folderMatch.fileName)}&category=${isServiceRole ? "SERVICE" : "SALES"}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn-secondary"
+                              style={{ marginLeft: "6px", textDecoration: "none", display: "inline-block" }}
+                              title={`Open original PDF: ${folderMatch.fileName}`}
+                            >
+                              📄 PDF
+                            </a>
+                          );
+                        })()}
                         <button
                           type="button"
                           className="btn-secondary"
