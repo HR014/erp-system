@@ -972,18 +972,79 @@ export default function QuotationBuilder({
         const serverReferences = new Set(
           serverQuotes.map((quote) => normalizeQuoteNumber(quote.quoteNumber)),
         );
-        const localQuotes = readCachedQuotes().filter(
-          (quote) =>
-            isLocalQuote(quote) &&
-            !serverReferences.has(normalizeQuoteNumber(quote.quoteNumber)),
+        const serverSeqRevKeys = new Set(
+          serverQuotes.map((quote) => getQuoteSeqRevKey(quote.quoteNumber)).filter(Boolean),
         );
-        setSavedQuotes(
-          [...serverQuotes, ...localQuotes].sort((first, second) =>
-            String(second.quoteDate || "").localeCompare(
-              String(first.quoteDate || ""),
-            ),
-          ),
+        const allCached = readCachedQuotes();
+        const pendingLocal = allCached.filter((quote) => {
+          if (!isLocalQuote(quote)) return false;
+          const k = getQuoteSeqRevKey(quote.quoteNumber);
+          return !serverReferences.has(normalizeQuoteNumber(quote.quoteNumber)) && (!k || !serverSeqRevKeys.has(k));
+        });
+        const migrated = [];
+        const stillLocal = [];
+        for (const lq of pendingLocal) {
+          try {
+            const upRes = await fetch("/api/quotations", {
+              method: "POST",
+              headers: { ...authorization, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                companyId: userSession.companyId,
+                quoteNumber: lq.quoteNumber,
+                leadRef: lq.leadRef || "",
+                customerName: lq.customerName || "CUSTOMER",
+                contactPerson: lq.contactPerson || "",
+                customerLocation: lq.customerLocation || "",
+                customerState: lq.customerState || "",
+                customerAddress: lq.customerAddress || "",
+                customerEmail: lq.customerEmail || "",
+                customerPhone: lq.customerPhone || "",
+                quotationCategory: lq.quotationCategory || "SALES",
+                productType: lq.productType || "Single Girder EOT (SGEOT)",
+                quoteDate: lq.quoteDate || new Date().toISOString().slice(0, 10),
+                subject: lq.subject || "",
+                technicalSpecsJson: lq.technicalSpecsJson || undefined,
+                validityDays: Number(lq.validityDays) || 30,
+                discountPercent: Number(lq.discountPercent) || 0,
+                discountAmount: Number(lq.discountAmount) || 0,
+                markupPercent: Number(lq.markupPercent) || 0,
+                packingForwarding: Number(lq.packingForwarding) || 0,
+                gstRate: Number(lq.gstRate) || 18,
+                gstType: lq.gstType || "IGST",
+                supplierScope: lq.supplierScope || "",
+                customerScope: lq.customerScope || "",
+                commercialTerms: lq.commercialTerms || "",
+                status: lq.status || "DRAFT",
+                createdBy: lq.createdBy || userSession.name || "Admin",
+                items: Array.isArray(lq.items) && lq.items.length
+                  ? lq.items.map((it) => ({
+                      itemName: it.itemName || "Item",
+                      description: it.description || "",
+                      quantity: Number(it.quantity) || 1,
+                      unit: it.unit || "NOS",
+                      unitPrice: Number(it.unitPrice) || 0,
+                    }))
+                  : [{ itemName: `Supply of ${lq.productType || "Equipment"}`, description: lq.quoteNumber || "", quantity: 1, unit: "NOS", unitPrice: Number(lq.subtotal) || 0 }],
+              }),
+            });
+            if (upRes.ok) {
+              migrated.push(await upRes.json());
+            } else {
+              stillLocal.push(lq);
+            }
+          } catch {
+            stillLocal.push(lq);
+          }
+        }
+        // Clean up migrated/already-on-server local quotes from localStorage
+        const storageKey = "erp_quotes_" + userSession.companyId;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(stillLocal));
+        } catch {}
+        const combined = [...serverQuotes, ...migrated, ...stillLocal].sort((first, second) =>
+          String(second.quoteDate || "").localeCompare(String(first.quoteDate || "")),
         );
+        setSavedQuotes(combined);
         return;
       }
     } catch {
