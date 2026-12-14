@@ -214,6 +214,8 @@ export default function QuotationBuilder({
   const [showCompanyPopup, setShowCompanyPopup] = useState(false);
 
   const directRef = useRef(null);
+  const lastSyncErrorRef = useRef("");
+  const [shareModalError, setShareModalError] = useState("");
   const [leadRef, setLeadRef] = useState("");
   const [serviceLeadId, setServiceLeadId] = useState("");
   const [serviceFormat, setServiceFormat] = useState("CUSTOM");
@@ -1276,6 +1278,7 @@ export default function QuotationBuilder({
   };
 
   const syncLeadTrackerStatus = async (nextStatus, quote) => {
+    lastSyncErrorRef.current = "";
     if (isDirectQuotation(quote)) return true;
     const quoteNo = quote.quoteNumber;
     const preGstValue =
@@ -1368,9 +1371,16 @@ export default function QuotationBuilder({
           );
         }
       }
-      if (!response.ok) return false;
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => "");
+        lastSyncErrorRef.current = `BI Hub HTTP ${response.status}: ${errBody || response.statusText}`;
+        return false;
+      }
       const { lead } = await response.json();
-      if (!lead) return false;
+      if (!lead) {
+        lastSyncErrorRef.current = "BI Hub returned an empty lead response.";
+        return false;
+      }
       if (refTokens.length > 1) {
         await Promise.allSettled(
           refTokens.slice(1).map((extraSr) =>
@@ -1390,7 +1400,8 @@ export default function QuotationBuilder({
           : [lead, ...previous],
       );
       return true;
-    } catch {
+    } catch (err) {
+      lastSyncErrorRef.current = err?.message || "Could not reach BI Hub on port 3000.";
       return false;
     }
   };
@@ -3611,14 +3622,45 @@ export default function QuotationBuilder({
     setStep(4);
   };
 
+  const savePdfToHubFolder = async (quote) => {
+    if (!printSheetRef.current || !quote?.quoteNumber) return;
+    try {
+      const fileName = `${String(quote.quoteNumber).replace(/[\\/:*?"<>|]/g, "_")}.pdf`;
+      const pdfBase64 = await buildQuotationPdf(printSheetRef.current, fileName).outputPdf("datauristring");
+      const refTokens = String(leadRef || "")
+        .split(/[,;]+/)
+        .map((t) => t.replace(/^LEAD-/i, "").trim())
+        .filter((t) => /^[0-9]+$/.test(t));
+      const preGstValue = Math.round(Math.max(0, Number(quote.subtotal || 0) - Number(quote.discountAmount || 0) + Number(quote.packingForwarding || 0)) * 100) / 100;
+      await fetch(`${hubApi}/quotations/save-pdf`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName,
+          pdfBase64,
+          category: isService ? "SERVICE" : "SALES",
+          leadIds: refTokens,
+          quoteNo: quote.quoteNumber,
+          quotationSharedValue: preGstValue,
+          customerName: quote.customerName || customerName,
+        }),
+      });
+    } catch {}
+  };
+
   const markQuotationShared = async () => {
     if (isSaving) return;
+    setShareModalError("");
     const quote = savedQuoteRecord || (await handleSaveQuotation());
-    if (!quote) return;
+    if (!quote) {
+      setShareModalError("Could not save quotation before marking as shared.");
+      return;
+    }
     setIsSaving(true);
     try {
       const synced = await syncLeadTrackerStatus("QUOTATION SHARED", quote);
-      if (!synced) throw new Error("The BI Hub status could not be updated.");
+      if (!synced) throw new Error(lastSyncErrorRef.current || "The BI Hub status could not be updated.");
+      await savePdfToHubFolder(quote);
 
       let updated = quote;
       if (quote.status !== "SENT") {
@@ -3658,9 +3700,11 @@ export default function QuotationBuilder({
         text: `Quotation ${updated.quoteNumber} marked as shared.`,
       });
     } catch (error) {
+      const msg = error.message || "Could not mark quotation as shared.";
+      setShareModalError(msg);
       setStatusMessage({
         type: "danger",
-        text: error.message || "Could not mark quotation as shared.",
+        text: msg,
       });
     } finally {
       setIsSaving(false);
@@ -4438,16 +4482,26 @@ export default function QuotationBuilder({
           >
             📂 Saved Quotations ({savedQuotes.length})
           </button>
-          {savedQuoteRecord && (
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ fontSize: "12px" }}
-              onClick={startNewQuotation}
-            >
-              + New Quotation
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ fontSize: "12px" }}
+            onClick={startNewQuotation}
+          >
+            ➕ New Quotation
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ fontSize: "12px" }}
+            onClick={() => {
+              setSubTab("builder");
+              setQuoteMode("revise");
+              setStep(1);
+            }}
+          >
+            🔄 Revise Quotation
+          </button>
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           {subTab === "builder" && step === 2 && !isOtherProduct && !isService && (
@@ -6252,6 +6306,23 @@ export default function QuotationBuilder({
                   Step 2B: ANNEXURE-1 Technical Specifications (
                   {primaryTechnicalBay || productType})
                 </h3>
+                {shareModalError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(239, 68, 68, 0.45)",
+                      color: "#ef4444",
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    ⚠️ {shareModalError}
+                  </div>
+                )}
+
                 <div
                   style={{
                     display: "flex",
@@ -8301,6 +8372,23 @@ export default function QuotationBuilder({
 
             <div className="form-row-2">
               <div className="form-group">
+                {shareModalError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(239, 68, 68, 0.45)",
+                      color: "#ef4444",
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    ⚠️ {shareModalError}
+                  </div>
+                )}
+
                 <div
                   style={{
                     display: "flex",
@@ -8331,6 +8419,23 @@ export default function QuotationBuilder({
                 {scopeDetails && <p className="scope-hint">{scopeDetails}</p>}
               </div>
               <div className="form-group">
+                {shareModalError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(239, 68, 68, 0.45)",
+                      color: "#ef4444",
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    ⚠️ {shareModalError}
+                  </div>
+                )}
+
                 <div
                   style={{
                     display: "flex",
@@ -8635,6 +8740,23 @@ export default function QuotationBuilder({
                     onChange={(e) => setMailBody(e.target.value)}
                   />
                 </div>
+
+                {shareModalError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      background: "rgba(239, 68, 68, 0.12)",
+                      border: "1px solid rgba(239, 68, 68, 0.45)",
+                      color: "#ef4444",
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    ⚠️ {shareModalError}
+                  </div>
+                )}
 
                 <div
                   style={{
