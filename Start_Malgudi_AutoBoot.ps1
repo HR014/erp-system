@@ -67,17 +67,40 @@ $ownsLock = $false
 try {
     try { $ownsLock = $lock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $ownsLock = $true }
     if (-not $ownsLock) { return }
+
+    # Auto-install JS dependencies on first run on a clean PC2 checkout
+    if (-not (Test-Path -LiteralPath (Join-Path $hubBackend 'node_modules\express'))) {
+        Write-StartupLog 'Installing BI Hub backend dependencies (first run)...'
+        $p1 = Start-Process -FilePath 'npm.cmd' -ArgumentList 'install' -WorkingDirectory $hubBackend -Wait -PassThru -WindowStyle Hidden
+        if ($p1.ExitCode -ne 0) { throw 'BI Hub npm install failed.' }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $erpFrontend 'node_modules\vite'))) {
+        Write-StartupLog 'Installing ERP frontend dependencies (first run)...'
+        $p2 = Start-Process -FilePath 'npm.cmd' -ArgumentList 'install' -WorkingDirectory $erpFrontend -Wait -PassThru -WindowStyle Hidden
+        if ($p2.ExitCode -ne 0) { throw 'ERP frontend npm install failed.' }
+    }
+
     Start-LocalService 'hub' 3000 $hubBackend 'node.exe server.js'
     Start-LocalService 'erp-frontend' 5173 $erpFrontend 'npm.cmd run dev -- --host 0.0.0.0 --port 5173 --strictPort'
 
+    $useMysql = $false
+    $appProps = Join-Path $erpBackend 'src\main\resources\application.properties'
+    $hasDbConfig = (Test-Path -LiteralPath $appProps -PathType Leaf) -or [bool]$env:SPRING_DATASOURCE_URL
     if (-not (Test-Listening 8080)) {
         $mysql = Get-Service -Name MySQL80 -ErrorAction SilentlyContinue
-        if ($mysql -and $mysql.Status -ne 'Running') {
+        if ($mysql -and $mysql.Status -ne 'Running' -and $hasDbConfig) {
             try { $mysql.WaitForStatus('Running', [TimeSpan]::FromSeconds(45)) }
             catch { Write-StartupLog 'MySQL80 was still starting when the ERP backend was launched.' }
         }
+        $useMysql = $hasDbConfig -and ((Test-Listening 3306) -or ($mysql -and $mysql.Status -eq 'Running'))
     }
-    Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run'
+    if ($useMysql) {
+        Write-StartupLog 'Launching ERP backend with configured MySQL datasource.'
+        Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run'
+    } else {
+        Write-StartupLog 'MySQL / application.properties not active — launching ERP backend with persistent local H2 database profile (-Dspring-boot.run.profiles=local).'
+        Start-LocalService 'erp-backend' 8080 $erpBackend 'mvn.cmd spring-boot:run -Dspring-boot.run.profiles=local'
+    }
 
     $deadline = (Get-Date).AddSeconds(120)
     do {

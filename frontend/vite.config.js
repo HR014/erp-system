@@ -8,9 +8,9 @@ import react from '@vitejs/plugin-react';
 
 const backendOrigin = 'http://localhost:8080';
 
-function isDemoRunning(port = 4311) {
+function isPortListening(port, pathname = '/') {
   return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${port}/api/hello`, (res) => {
+    const req = http.get(`http://127.0.0.1:${port}${pathname}`, (res) => {
       res.resume();
       resolve(res.statusCode < 500);
     });
@@ -30,8 +30,19 @@ function demoLauncherPlugin() {
       server.middlewares.use('/api/demo/open', async (req, res, next) => {
         if (req.method !== 'GET') return next();
         const demoPort = Number(process.env.DEMO_PORT || 4311);
+        const hubDemoPort = Number(process.env.HUB_DEMO_PORT || 4310);
         const hostName = String(req.headers.host || '127.0.0.1').split(':')[0] || '127.0.0.1';
-        if (!(await isDemoRunning(demoPort))) {
+        const hubDemoScript = path.resolve(__dirname, '..', '..', 'malgudi-hub', 'docs', 'demo', 'run-demo.js');
+        if (fs.existsSync(hubDemoScript) && !(await isPortListening(hubDemoPort, '/api/health'))) {
+          const hubChild = spawn(process.execPath, [hubDemoScript], {
+            cwd: path.resolve(__dirname, '..', '..', 'malgudi-hub'),
+            env: { ...process.env, DEMO_PORT: String(hubDemoPort) },
+            detached: true,
+            stdio: 'ignore',
+          });
+          hubChild.unref();
+        }
+        if (!(await isPortListening(demoPort, '/api/hello'))) {
           const demoScript = path.resolve(__dirname, '..', 'docs', 'demo', 'run-demo.js');
           if (fs.existsSync(demoScript)) {
             const child = spawn(process.execPath, [demoScript], {
@@ -43,7 +54,7 @@ function demoLauncherPlugin() {
             child.unref();
             for (let i = 0; i < 20; i++) {
               await new Promise((r) => setTimeout(r, 250));
-              if (await isDemoRunning(demoPort)) break;
+              if (await isPortListening(demoPort, '/api/hello')) break;
             }
           }
         }
