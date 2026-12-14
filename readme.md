@@ -116,3 +116,21 @@ Before handover, have the office team verify startup after a Windows sign-in, ac
   - **Duplicate Prevention & Cleanup**: Checks sequence + revision (`622-R0`) on sync and provides **`🧹 Remove Duplicates`**.
   - **Direct Folder PDF (`📄 PDF`) & Auto-Migration**: Streams exact original PDFs from the configured folder and migrates any older `Saved on this browser` records to the ERP database automatically.
   - **Multi-Product Normalization (`craneTemplates.js`)**: Combined quotations like `DG EOT-10T AND SG EOT 5T` normalize cleanly into **`SGEOT / DGEOT`** across filters and Product Mix.
+
+---
+
+## 🚀 v2.2 Updates (14 Dec 2026 — Passwords, Module Access, Hoist Costing & Outlook Sync)
+
+- **Detailed Guides & Versioned PDFs**:
+  - [ERP User & Admin Guide](docs/ERP_USER_GUIDE.md) ([PDF v2.2](docs/Malgudi_ERP_User_Guide_v2.2.pdf))
+  - [ERP Operator & Developer Guidebook](GUIDEBOOK.md) ([PDF v2.2](docs/Malgudi_ERP_Guidebook_v2.2.pdf))
+- **Self-Service Change Password (`POST /api/auth/change-password`)**: Any signed-in user can update their password directly using the **🔑 Password** button in the ERP header.
+- **Per-User Module Access Control (`AdminApprovalsPanel.jsx`, `DashboardView.jsx`, `GET /api/auth/me`)**:
+  - Admins can toggle inline **Module Access** checkboxes per user (`home` = **Home & Insights**, `quotations` = **Quotation Generator**, `costing` = **Costing / Working Engine**, `overview` = **Session & Architecture**) persisted in `allowedModules` and refreshed live via `/api/auth/me`.
+- **Technical-Sheet-Locked Hoist Models & Persistent Custom Unit Prices**:
+  - Corrected D-Series `CA2010F-1-050-C` SWL to **500 kg (`0.5T`)** and added **1T** model `CA3216F-1-100-C` (`craftsmanChainSpecs.json`).
+  - Hoist costing & Standard Working Sheet match technical-sheet models directly, preserve selected model lines when switching **Mounting / Trolley**, and persist custom hoist unit prices across reloads (`erp_saved_hoist_rates` + `/api/rates/HOIST_CUSTOM_PRICES`).
+- **Unified SGEOT / DGEOT Costing, Multi-Hoist Sync & ISMB Alignment**:
+  - Integrated `eotCostingMaster.js` + `craneTemplates.js` unified costing sheets, multi-hoist sidebar sync in `RateSheetPanel.jsx`, and live **ISMB** profile syncing from Costing Engine into `QuotationBuilder.jsx` Gantry Girder descriptions.
+- **Hardened Windows Outlook Draft & PDF Attachment (`POST /api/quotations/open-outlook-draft`)**:
+  - Improved local Windows Outlook COM foreground launch and downloadable `.eml` fallback with quotation PDF attachment handling for host and office PCs.

@@ -11,6 +11,7 @@ This guide covers every module inside the **Malgudi ERP System** (`http://<SERVE
   - `ROLE_ADMIN`: Full access to **Home & Insights**, **Quotation Generator**, **Costing / Working Engine (incl. Master Rates)**, **Rate Sheets & Settings**, **Admin Approvals**, and **Company Settings**.
   - `ROLE_SALES`: Full access to **Sales Quotations (`610+` series)** and **Costing Calculator** (Master Rates locked).
   - `ROLE_SERVICE`: Isolated access to **Service Quotations (`302+` series)** and **Standard Service Formats**.
+- **Change Password**: Click **🔑 Password** in the top header anytime to update your own account password.
 - **Forgot Password**: Click **Forgot Password** on the login screen; submit a reset request for **Admin Approval**.
 
 ---
@@ -75,4 +76,7 @@ Top navigation bar includes **`➕ New Quotation`**, **`🔄 Revise Quotation`**
 
 - **Admin Approvals**: Approve new user registrations and Forgot-Password reset requests, or add/edit company users and roles.
 - **Company Settings**: Update company letterhead PNG, introduction, address, GST/PAN/Udyam, and bank details.
+- **Module Access Control (Per User)**: Inside **Admin Approvals**, toggle **Home & Insights**, **Quotation Generator**, **Costing / Working Engine**, and **Session & Architecture** checkboxes per staff user to control exactly which tabs they can open.
+- **Custom Hoist Unit Prices**: Adjusted hoist unit rates save automatically (`HOIST_CUSTOM_PRICES`) and remain available across sessions while Master Rates stay restricted to `ROLE_ADMIN`.
+- **ISMB & Multi-Hoist Costing Sync**: Changing the **ISMB** beam size or switching hoist trolley options updates matching Gantry Girder line descriptions while keeping your selected technical sheet model intact.
 - **Quotation Folder Paths**: Configure separate Sales and Service folder paths on the server.

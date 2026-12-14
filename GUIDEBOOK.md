@@ -78,5 +78,16 @@ Use fictional data for testing. Keep backups, account details, attachments, cust
    - `SERVICE_QUOTATION_FORMATS` provides ready-to-print commercial and scope templates for **AMC**, **Installation**, **Health Checkup**, and **Spares**.
 3. **Discount & Markup (`QuotationBuilder.jsx` + `QuotationService.java`)**:
    - `discountPercent` defaults to `0`; `markupPercent` can be applied across Single Offer or Multi-Area line items via **Apply**.
-4. **Remote PC Outlook Handling**:
-   - Loopback requests (`localhost` / `127.0.0.1`) may use `/api/quotations/open-outlook-draft`; remote PCs download the PDF in their browser and open `mailto:` on their own machine.
+4. **Remote PC Outlook & .eml Handling**:
+   - Host loopback sessions invoke Outlook COM via `/api/quotations/open-outlook-draft` with PDF attachment and foreground window focus, plus `.eml` draft fallback when needed; remote PCs download the PDF in their browser and open `mailto:` on their own machine.
+
+---
+
+## v2.2 Passwords, Module Access Control & Technical-Sheet Hoist Costing (14 Dec 2026)
+
+1. **Change Password & Admin Module Permissions**:
+   - Every role can change its password via the header **🔑 Password** button (`/api/auth/change-password`).
+   - Admins manage per-user **Module Access** (`Home & Insights`, `Quotation Generator`, `Costing / Working Engine`, `Session & Architecture`) directly inside **Admin Approvals** (`allowedModules`, live-synced via `GET /api/auth/me`).
+2. **Hoist Model Locking, Saved Custom Unit Prices & ISMB Sync**:
+   - Technical specs (`craftsmanChainSpecs.json`) lock hoist working sheets to exact selected models (including `CA2010F-1-050-C` 500 kg and `CA3216F-1-100-C` 1T), preserve selections across Mounting/Trolley switches, and save edited custom unit prices to server rates (`/api/rates/HOIST_CUSTOM_PRICES` + `erp_saved_hoist_rates`).
+   - Unified SGEOT / DGEOT master costing sheets sync multi-hoist costs and selected **ISMB** beam profiles automatically into Step 3 Commercial Schedules.
