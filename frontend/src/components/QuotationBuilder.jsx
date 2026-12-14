@@ -545,7 +545,14 @@ export default function QuotationBuilder({
     } else {
       setLeadRef(initialWorking.mode === "direct" ? "DIRECT" : "");
     }
-    if (initialWorking.productType) setProductType(initialWorking.productType);
+    if (initialWorking.productType) {
+      setProductType(initialWorking.productType);
+      if (initialWorking.productType === "Double Girder EOT (DGEOT)") {
+        setPrimaryTechnicalImage("/dgeot-visual.png");
+      } else if (initialWorking.productType === "Single Girder EOT (SGEOT)") {
+        setPrimaryTechnicalImage("/sgeot-visual.jpg");
+      }
+    }
     if (initialWorking.capacity !== undefined)
       setCalcCap(initialWorking.capacity);
     if (initialWorking.span) setCalcSpan(initialWorking.span);
@@ -1425,7 +1432,11 @@ export default function QuotationBuilder({
       rotation: rfq?.rotation,
       specValues: rfq?.specValues,
     });
-    if (newType === "Jib Crane") {
+    if (newType === "Double Girder EOT (DGEOT)") {
+      setPrimaryTechnicalImage("/dgeot-visual.png");
+    } else if (newType === "Single Girder EOT (SGEOT)") {
+      setPrimaryTechnicalImage("/sgeot-visual.jpg");
+    } else if (newType === "Jib Crane") {
       setPrimaryTechnicalImage((rfq?.rotation && /motor/i.test(rfq.rotation)) ? "/jib-motorized.png" : "/jib-manual.png");
     }
     if (productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") {
@@ -1746,9 +1757,13 @@ export default function QuotationBuilder({
     setPrimaryTechnicalBay("");
     setPrimaryTechnicalTab("");
     setPrimaryTechnicalImage(
-      matchedProduct === "Jib Crane"
-        ? (/motor/i.test(rotation || "") ? "/jib-motorized.png" : "/jib-manual.png")
-        : ""
+      matchedProduct === "Double Girder EOT (DGEOT)"
+        ? "/dgeot-visual.png"
+        : matchedProduct === "Single Girder EOT (SGEOT)"
+          ? "/sgeot-visual.jpg"
+          : matchedProduct === "Jib Crane"
+            ? (/motor/i.test(rotation || "") ? "/jib-motorized.png" : "/jib-manual.png")
+            : ""
     );
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
@@ -7098,6 +7113,45 @@ export default function QuotationBuilder({
                   </div>
                 </div>
               )}
+              {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)") && (
+                <div className="form-group" style={{ marginBottom: "10px" }}>
+                  <span className="form-label">EOT Crane Technical Sheet Image (Printed in Technical Sheet Only)</span>
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                    {[
+                      { url: "/dgeot-visual.png", label: "1. DGEOT Image (Double Girder)" },
+                      { url: "/sgeot-visual.jpg", label: "2. SGEOT Image (Single Girder)" },
+                    ].map((opt) => {
+                      const active = primaryTechnicalImage === opt.url;
+                      return (
+                        <button
+                          key={opt.url}
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => setPrimaryTechnicalImage(opt.url)}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            padding: "6px 10px",
+                            border: active ? "2px solid #2563eb" : "1px solid var(--border-color, #cbd5e1)",
+                            background: active ? "rgba(37, 99, 235, 0.1)" : undefined,
+                            fontWeight: active ? 700 : 500,
+                            fontSize: "12px",
+                          }}
+                        >
+                          <img src={opt.url} alt={opt.label} style={{ width: "36px", height: "30px", objectFit: "contain", background: "#fff", borderRadius: "4px" }} />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                    {(primaryTechnicalImage === "/dgeot-visual.png" || primaryTechnicalImage === "/sgeot-visual.jpg") && (
+                      <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setPrimaryTechnicalImage("")}>
+                        Clear Image
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
               {!servicePreview && showDiagramInOffer && (
                 <EquipmentDiagram
                   productType={productType}
@@ -7441,6 +7495,35 @@ export default function QuotationBuilder({
                   >
                     + Add Parameter
                   </button>
+                  {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)") && (
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
+                      {[
+                        { url: "/dgeot-visual.png", label: "1. DGEOT Image" },
+                        { url: "/sgeot-visual.jpg", label: "2. SGEOT Image" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.url}
+                          type="button"
+                          className="btn-secondary"
+                          style={{
+                            fontSize: "11.5px",
+                            padding: "4px 9px",
+                            border: sheet.image === opt.url ? "2px solid #2563eb" : undefined,
+                            fontWeight: sheet.image === opt.url ? 700 : 500,
+                          }}
+                          onClick={() =>
+                            setAdditionalTechnicalSheets((previous) =>
+                              previous.map((entry) =>
+                                entry.editorId === sheet.editorId ? { ...entry, image: opt.url } : entry,
+                              ),
+                            )
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {productType === "Jib Crane" && (
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
                       {[
