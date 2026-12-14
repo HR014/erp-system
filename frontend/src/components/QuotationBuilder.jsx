@@ -3903,33 +3903,36 @@ export default function QuotationBuilder({
         r.onerror = () => reject(new Error("Read failed"));
         r.readAsDataURL(file);
       });
-      const res = await fetch(`${hubApi}/rfq/upload-parse`, {
+      const res = await fetch(`${hubApi}/admin/quotation-folders/parse-upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fileName: file.name, dataUrl }),
       });
       if (!res.ok) throw new Error("Parser unavailable");
-      const { text = "" } = await res.json();
-      const toNum = (s) => { const n = Number(String(s || "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : 0; };
-      const grandMatch = text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
-        text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
-      const basicExplicitMatch = text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Total\s+Basic\s+(?:Cost|Price|Amount)|Sub\s*-?\s*Total)[^\d\r\n]{0,35}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-      let projectCostSum = 0;
-      const pcRegex = /PROJECT\s+COST[^\d\r\n]{0,30}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/gi;
-      let mPc;
-      while ((mPc = pcRegex.exec(text)) !== null) {
-        const prefix = text.slice(Math.max(0, mPc.index - 15), mPc.index);
-        if (/(?:COMBINED|BASIC)\s+$/i.test(prefix)) continue;
-        const val = toNum(mPc[1]);
-        if (val >= 1000) projectCostSum += val;
-      }
-      const fallbackMatch = text.match(/(?:TOTAL\s+(?:PRICE|AMOUNT|VALUE)|NET\s+PAYABLE)[^\d\r\n]{0,30}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-      const extractedBasic = toNum(basicExplicitMatch?.[1]) || (projectCostSum > 0 ? Math.round(projectCostSum * 100) / 100 : 0) || toNum(fallbackMatch?.[1]);
-      const grand = toNum(grandMatch?.[1]) || (extractedBasic ? Math.round(extractedBasic * 1.18) : 0);
+      const parsed = await res.json();
+      const grand = Number(parsed.grandTotal) || 0;
+      const detectedProd = normalizeProductCategory(parsed.productCode, parsed.subject);
+      const specsCount = Array.isArray(parsed.specs) ? parsed.specs.length : 0;
+      const itemsCount = Array.isArray(parsed.items) ? parsed.items.length : 0;
       setUploadMissingModal((m) => m ? ({
         ...m,
+        quoteNumber: parsed.quoteNumber || m.quoteNumber,
+        customerName: parsed.customerName || m.customerName,
+        customerLocation: parsed.customerLocation || "",
+        contactPerson: parsed.contactPerson || "",
+        customerEmail: parsed.customerEmail || "",
+        productType: detectedProd || m.productType,
+        quoteDate: parsed.quoteDate || m.quoteDate,
         grandTotal: grand > 0 ? String(grand) : m.grandTotal,
-        detectStatus: grand > 0 ? `✅ Auto-detected ₹${grand.toLocaleString("en-IN")} (Incl. GST) from PDF.` : "✅ Filename loaded (enter total value if not printed).",
+        subject: parsed.subject || "",
+        preparedBy: parsed.preparedBy || "",
+        rfqDate: parsed.rfqDate || "",
+        rfqInputs: parsed.rfqInputs || {},
+        parsedItems: Array.isArray(parsed.items) ? parsed.items : [],
+        parsedSpecs: Array.isArray(parsed.specs) ? parsed.specs : [],
+        detectStatus: grand > 0
+          ? `✅ Auto-detected ₹${grand.toLocaleString("en-IN")} (Incl. GST), ${itemsCount} item(s), ${specsCount} technical spec(s).`
+          : "✅ Filename loaded (enter total value if not printed).",
       }) : m);
     } catch {
       setUploadMissingModal((m) => m ? ({ ...m, detectStatus: "Filename loaded. Enter total value below." }) : m);
@@ -3948,6 +3951,17 @@ export default function QuotationBuilder({
     try {
       const total = Number(uploadMissingModal.grandTotal || 0);
       const basic = Math.round((total / 1.18) * 100) / 100;
+      const itemsToSave = Array.isArray(uploadMissingModal.parsedItems) && uploadMissingModal.parsedItems.length > 0
+        ? uploadMissingModal.parsedItems
+        : [{ itemName: `Supply of ${uploadMissingModal.productType || "Equipment"}`, description: qNo, quantity: 1, unit: "NOS", unitPrice: basic }];
+      const specsJson = (Array.isArray(uploadMissingModal.parsedSpecs) && uploadMissingModal.parsedSpecs.length > 0) || uploadMissingModal.rfqDate
+        ? JSON.stringify({
+            specs: uploadMissingModal.parsedSpecs || [],
+            rfqDate: uploadMissingModal.rfqDate || "",
+            rfqInputs: uploadMissingModal.rfqInputs || {},
+            importedFromPdf: true,
+          })
+        : undefined;
       const res = await fetch("/api/quotations", {
         method: "POST",
         headers: { ...authorization, "Content-Type": "application/json" },
@@ -3955,15 +3969,19 @@ export default function QuotationBuilder({
           companyId: userSession.companyId,
           quoteNumber: qNo,
           customerName: cust,
+          customerLocation: uploadMissingModal.customerLocation || "",
+          contactPerson: uploadMissingModal.contactPerson || "",
+          customerEmail: uploadMissingModal.customerEmail || "",
           quotationCategory: isServiceRole || /-(SVC|AMC|INST|HC|SPARES)-/i.test(qNo) ? "SERVICE" : "SALES",
           productType: uploadMissingModal.productType || "Single Girder EOT (SGEOT)",
           quoteDate: uploadMissingModal.quoteDate || new Date().toISOString().slice(0, 10),
           gstType: "IGST",
           gstRate: 18,
           status: "SENT",
-          createdBy: userSession.name || "Admin",
-          subject: `Offer for supply of ${uploadMissingModal.productType || "Equipment"}`,
-          items: [{ itemName: `Supply of ${uploadMissingModal.productType || "Equipment"}`, description: qNo, quantity: 1, unit: "NOS", unitPrice: basic }],
+          createdBy: uploadMissingModal.preparedBy || userSession.name || "Admin",
+          subject: uploadMissingModal.subject || `Offer for supply of ${uploadMissingModal.productType || "Equipment"}`,
+          ...(specsJson ? { technicalSpecsJson: specsJson } : {}),
+          items: itemsToSave,
         }),
       });
       if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
@@ -10567,13 +10585,25 @@ export default function QuotationBuilder({
                       <td>{q.quoteDate}</td>
                       <td>
                         <strong>{q.customerName}</strong>
-                        <div style={{ fontSize: "11px", color: "var(--muted-ink)" }}>
-                          {q.customerLocation}
-                        </div>
+                        {q.customerLocation && (
+                          <div
+                            title={q.customerLocation}
+                            style={{
+                              fontSize: "11px",
+                              color: "var(--muted-ink)",
+                              maxWidth: "230px",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {q.customerLocation}
+                          </div>
+                        )}
                       </td>
-                      <td>{q.productType}</td>
-                      <td>{formatINR(q.subtotal)}</td>
-                      <td>
+                      <td>{normalizeProductCategory(q.productType, q.quoteNumber)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{formatINR(q.subtotal)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
                         <strong>{formatINR(q.grandTotal)}</strong>
                       </td>
                       <td>
@@ -10594,7 +10624,7 @@ export default function QuotationBuilder({
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td style={{ whiteSpace: "nowrap" }}>
                         <button
                           type="button"
                           className="btn-secondary"
