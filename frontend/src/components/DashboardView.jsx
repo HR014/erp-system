@@ -46,19 +46,19 @@ export default function DashboardView({
   }, []);
 
   const modules = [
-    { id: "home", label: "Home & Insights", icon: "ðŸ " },
-    { id: "quotations", label: "Quotation Generator", icon: "ðŸ“„" },
-    { id: "costing", label: "Costing / Working Engine", icon: "ðŸ§®" },
-    { id: "overview", label: "Session & Architecture", icon: "ðŸ“Š" },
+    { id: "home", label: "Home & Insights", icon: "🏠" },
+    { id: "quotations", label: "Quotation Generator", icon: "📄" },
+    { id: "costing", label: "Costing / Working Engine", icon: "🧮" },
+    { id: "overview", label: "Session & Architecture", icon: "📊" },
     ...(isAdmin
       ? [
           {
             id: "admin",
             label: "Admin Approvals",
-            icon: "ðŸ›¡ï¸",
+            icon: "🛡️",
             count: pendingApprovalsCount,
           },
-          { id: "company", label: "Company Settings", icon: "âš™ï¸" },
+          { id: "company", label: "Company Settings", icon: "⚙️" },
         ]
       : []),
   ];
@@ -117,7 +117,7 @@ export default function DashboardView({
       customerName: (parts[1] || "").trim() || m.customerName,
       productType: fnProd || m.productType,
       quoteDate: fnDate || m.quoteDate,
-      detectStatus: "â³ Reading PDF & detecting cost and details...",
+      detectStatus: "⏳ Reading PDF & detecting cost and details...",
       error: "",
     }));
     try {
@@ -136,7 +136,7 @@ export default function DashboardView({
       if (!res.ok) throw new Error("PDF parser unavailable");
       const { text = "" } = await res.json();
       if (!text.trim()) {
-        setMissingQuoteModal((m) => (m ? { ...m, detectStatus: "Filename loaded (scanned PDF â€” enter total manually)." } : m));
+        setMissingQuoteModal((m) => (m ? { ...m, detectStatus: "Filename loaded (scanned PDF — enter total manually)." } : m));
         return;
       }
       const refMatch =
@@ -144,10 +144,10 @@ export default function DashboardView({
         text.match(/(\d{3,4}(?:-R\d+)?-[A-Z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2})/);
       const custMatch = text.match(/(?:M\/s\.?|To\s*[:\n])\s*([A-Za-z0-9\s.&(),/-]{3,60})/i);
       const grandMatch =
-        text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\sâ‚¹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
-        text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\sâ‚¹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
+        text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
+        text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
       const basicMatch =
-        text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Sub\s*-?\s*Total)[^\d\n]{0,30}(?:â‚¹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Sub\s*-?\s*Total)[^\d\n]{0,30}(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
       const subjMatch = text.match(/Subject\s*[:\-]\s*([^\n\r]{4,120})/i);
       const dateMatch = parseDmyTokenToIso(text);
 
@@ -168,8 +168,8 @@ export default function DashboardView({
           basicAmount: detectedBasic > 0 ? detectedBasic : undefined,
           subject: subjMatch?.[1]?.trim() || m.subject,
           detectStatus: finalGrand > 0
-            ? `âœ… Auto-detected cost (â‚¹${finalGrand.toLocaleString("en-IN")}) & details from PDF.`
-            : "âœ… Read PDF details (verify/enter Total Value if not printed).",
+            ? `✅ Auto-detected cost (₹${finalGrand.toLocaleString("en-IN")}) & details from PDF.`
+            : "✅ Read PDF details (verify/enter Total Value if not printed).",
         };
       });
     } catch {
@@ -389,7 +389,7 @@ export default function DashboardView({
             }
             onClick={() => setSidebarCollapsed((value) => !value)}
           >
-            <span aria-hidden="true">{sidebarCollapsed ? "â€º" : "â€¹"}</span>
+            <span aria-hidden="true">{sidebarCollapsed ? "›" : "‹"}</span>
           </button>
         </div>
         <nav
@@ -429,7 +429,7 @@ export default function DashboardView({
             title={sidebarCollapsed ? "Open Malgudi BI Hub" : undefined}
           >
             <span className="erp-module-icon" aria-hidden="true">
-              ðŸ”—
+              🔗
             </span>
             {!sidebarCollapsed && (
               <span className="erp-module-label">Open Malgudi BI Hub</span>
@@ -444,7 +444,7 @@ export default function DashboardView({
             title={sidebarCollapsed ? "Activity Inbox" : undefined}
           >
             <span className="erp-module-icon" aria-hidden="true">
-              ðŸ””
+              🔔
             </span>
             {!sidebarCollapsed && (
               <span className="erp-module-label">Activity Inbox</span>
@@ -457,7 +457,7 @@ export default function DashboardView({
           <div>
             <span className="brand-badge">ERP Core Platform</span>
             <h1 className="dash-title">
-              ðŸ¢ {userSession.companyName}{" "}
+              🏢 {userSession.companyName}{" "}
               <span
                 style={{
                   fontSize: "13px",
@@ -470,7 +470,7 @@ export default function DashboardView({
             </h1>
           </div>
 
-          {['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="http://127.0.0.1:4311/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">Demo Mode â†—</a>}
+          {['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="http://127.0.0.1:4311/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">Demo Mode ↗</a>}
           <div className="dash-user-info">
             <div className="erp-profile">
               <span className="erp-initial" aria-hidden="true">{displayName[0].toUpperCase()}</span>
@@ -481,7 +481,7 @@ export default function DashboardView({
             </div>
             <button type="button" className="theme-toggle-btn" onClick={onToggleTheme}
               title="Override the automatic theme until 6 AM or 6 PM">
-              {theme === "light" ? "â˜¾ Dark" : "â˜€ Light"}
+              {theme === "light" ? "☾ Dark" : "☀ Light"}
             </button>
             <button type="button" className="btn-secondary" onClick={onLogout}
               title="Sign out to choose another company">
@@ -497,7 +497,7 @@ export default function DashboardView({
               style={{ flexWrap: "wrap", gap: "10px" }}
             >
               <h3 style={{ margin: 0 }}>
-                ðŸ  ERP Home &amp; Quotation Insights
+                🏠 ERP Home &amp; Quotation Insights
               </h3>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <button
@@ -513,7 +513,7 @@ export default function DashboardView({
                   className="btn-secondary"
                   onClick={() => openModule("costing")}
                 >
-                  ðŸ§® Open Costing Engine
+                  🧮 Open Costing Engine
                 </button>
                 <button
                   type="button"
@@ -529,7 +529,7 @@ export default function DashboardView({
                     })
                   }
                 >
-                  ðŸ“¤ Upload Quotation
+                  📤 Upload Quotation
                 </button>
               </div>
             </div>
@@ -659,7 +659,7 @@ export default function DashboardView({
                         fontWeight: 600,
                       }}
                     >
-                      âš ï¸ Quotation Number Consistency Alert:{" "}
+                      ⚠️ Quotation Number Consistency Alert:{" "}
                       {missingSeqs.length > 0 && (
                         <span>
                           Missing sequence no(s) in between:{" "}
@@ -687,7 +687,7 @@ export default function DashboardView({
                               })
                             }
                           >
-                            ðŸ“¤ Upload Missing Quotation (Malgudi Format)
+                            📤 Upload Missing Quotation (Malgudi Format)
                           </button>{" "}
                         </span>
                       )}
@@ -737,14 +737,14 @@ export default function DashboardView({
                           style={{ marginBottom: "10px" }}
                         >
                           <h4 style={{ margin: 0 }}>
-                            ðŸ“¤ Upload Missing Quotation (Malgudi Format Only)
+                            📤 Upload Missing Quotation (Malgudi Format Only)
                           </h4>
                           <button
                             type="button"
                             className="btn-secondary"
                             onClick={() => setMissingQuoteModal(null)}
                           >
-                            âœ• Close
+                            ✕ Close
                           </button>
                         </div>
                         <form
@@ -753,7 +753,7 @@ export default function DashboardView({
                         >
                           <div>
                             <label className="form-label">
-                              Select Quotation PDF (optional â€” auto-reads
+                              Select Quotation PDF (optional — auto-reads
                               filename in Malgudi format)
                             </label>
                             <input
@@ -836,7 +836,7 @@ export default function DashboardView({
                             </div>
                             <div>
                               <label className="form-label">
-                                Total Value Incl. GST (â‚¹)
+                                Total Value Incl. GST (₹)
                               </label>
                               <input
                                 type="number"
@@ -918,7 +918,7 @@ export default function DashboardView({
                           fontWeight: 600,
                         }}
                       >
-                        Pending Quotations (BI Hub) â†—
+                        Pending Quotations (BI Hub) ↗
                       </div>
                       <strong style={{ fontSize: "22px", color: "#d97706" }}>
                         {homeStats.pendingLeadsList.length}
@@ -1031,7 +1031,7 @@ export default function DashboardView({
                             style={{ padding: "6px 10px", fontSize: "12px" }}
                             onClick={() => setQuoteSearch("")}
                           >
-                            âœ• Clear
+                            ✕ Clear
                           </button>
                         )}
                       </div>
@@ -1043,7 +1043,7 @@ export default function DashboardView({
                             <th>Quote No</th>
                             <th>Customer</th>
                             <th>Product</th>
-                            <th style={{ textAlign: "right" }}>Total (â‚¹)</th>
+                            <th style={{ textAlign: "right" }}>Total (₹)</th>
                             <th>Status</th>
                             <th>Date</th>
                           </tr>
@@ -1141,7 +1141,7 @@ export default function DashboardView({
                           style={{ marginBottom: "10px" }}
                         >
                           <h4 style={{ margin: 0 }}>
-                            ðŸ“‹ Pending Quotations (
+                            📋 Pending Quotations (
                             {homeStats.pendingLeadsList.length})
                           </h4>
                           <button
@@ -1149,7 +1149,7 @@ export default function DashboardView({
                             className="btn-secondary"
                             onClick={() => setShowPendingPopup(false)}
                           >
-                            âœ• Close
+                            ✕ Close
                           </button>
                         </div>
                         {homeStats.pendingLeadsList.length === 0 ? (
@@ -1176,7 +1176,7 @@ export default function DashboardView({
                                   <strong>
                                     SR #{lead["Sr No"] || lead["SR NO"] || "-"}
                                   </strong>{" "}
-                                  â€”{" "}
+                                  —{" "}
                                   {lead["Company Name"] ||
                                     lead["Company"] ||
                                     "Customer"}
@@ -1188,10 +1188,10 @@ export default function DashboardView({
                                   >
                                     {lead["Product Type"] || "Crane"}
                                     {lead["Capacity/Specs"]
-                                      ? ` Â· ${lead["Capacity/Specs"]}`
+                                      ? ` · ${lead["Capacity/Specs"]}`
                                       : ""}
                                     {lead.Date
-                                      ? ` Â· ${formatDisplayDate(lead.Date)}`
+                                      ? ` · ${formatDisplayDate(lead.Date)}`
                                       : ""}
                                   </div>
                                 </div>
@@ -1228,7 +1228,7 @@ export default function DashboardView({
                                     openModule("quotations");
                                   }}
                                 >
-                                  Prepare â†’
+                                  Prepare →
                                 </button>
                               </div>
                             ))}
@@ -1268,7 +1268,7 @@ export default function DashboardView({
         ) : (
           <div className="card-grid">
             <div className="info-card">
-              <h3>ðŸ” Session Context</h3>
+              <h3>🔐 Session Context</h3>
               <ul className="info-list">
                 <li className="info-item">
                   <span className="info-label">Current Organization</span>
@@ -1297,7 +1297,7 @@ export default function DashboardView({
             </div>
 
             <div className="info-card">
-              <h3>ðŸ”— Malgudi BI Hub Bridge</h3>
+              <h3>🔗 Malgudi BI Hub Bridge</h3>
               <ul className="info-list">
                 <li className="info-item">
                   <span className="info-label">BI Hub URL</span>
