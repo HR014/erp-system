@@ -216,6 +216,11 @@ export default function QuotationBuilder({
   const directRef = useRef(null);
   const lastSyncErrorRef = useRef("");
   const [shareModalError, setShareModalError] = useState("");
+  const [savedSearch, setSavedSearch] = useState("");
+  const [savedStatusFilter, setSavedStatusFilter] = useState("ALL");
+  const [savedProductFilter, setSavedProductFilter] = useState("ALL");
+  const [savedSort, setSavedSort] = useState("DATE_DESC");
+  const [uploadMissingModal, setUploadMissingModal] = useState(null);
   const [leadRef, setLeadRef] = useState("");
   const [serviceLeadId, setServiceLeadId] = useState("");
   const [serviceFormat, setServiceFormat] = useState("CUSTOM");
@@ -3646,6 +3651,92 @@ export default function QuotationBuilder({
         }),
       });
     } catch {}
+  };
+
+  const parseSavedPdfForUpload = async (file) => {
+    if (!file) return;
+    const base = file.name.replace(/\.pdf$/i, "").trim();
+    const parts = base.split("-");
+    const mDate = base.match(/(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{2,4})/);
+    const months = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+    const fnDate = mDate && months[mDate[2].toLowerCase()]
+      ? `${mDate[3].length === 2 ? "20" + mDate[3] : mDate[3]}-${months[mDate[2].toLowerCase()]}-${mDate[1].padStart(2, "0")}`
+      : "";
+    setUploadMissingModal((m) => ({
+      ...m,
+      quoteNumber: base,
+      customerName: (parts[1] || "").trim() || m.customerName,
+      quoteDate: fnDate || m.quoteDate,
+      detectStatus: "⏳ Reading PDF & detecting cost/details...",
+      error: "",
+    }));
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error("Read failed"));
+        r.readAsDataURL(file);
+      });
+      const res = await fetch(`${hubApi}/rfq/upload-parse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file.name, dataUrl }),
+      });
+      if (!res.ok) throw new Error("Parser unavailable");
+      const { text = "" } = await res.json();
+      const grandMatch = text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
+        text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
+      const basicMatch = text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Sub\s*-?\s*Total)[^\d\n]{0,30}(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const toNum = (s) => { const n = Number(String(s || "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : 0; };
+      const grand = toNum(grandMatch?.[1]) || (toNum(basicMatch?.[1]) ? Math.round(toNum(basicMatch?.[1]) * 1.18) : 0);
+      setUploadMissingModal((m) => m ? ({
+        ...m,
+        grandTotal: grand > 0 ? String(grand) : m.grandTotal,
+        detectStatus: grand > 0 ? `✅ Auto-detected ₹${grand.toLocaleString("en-IN")} (Incl. GST) from PDF.` : "✅ Filename loaded (enter total value if not printed).",
+      }) : m);
+    } catch {
+      setUploadMissingModal((m) => m ? ({ ...m, detectStatus: "Filename loaded. Enter total value below." }) : m);
+    }
+  };
+
+  const submitUploadMissingQuote = async (e) => {
+    e.preventDefault();
+    if (!uploadMissingModal) return;
+    const qNo = String(uploadMissingModal.quoteNumber || "").trim();
+    const cust = String(uploadMissingModal.customerName || "").trim();
+    if (!qNo || !cust) {
+      setUploadMissingModal((m) => ({ ...m, error: "Quotation No and Customer Name are required." }));
+      return;
+    }
+    try {
+      const total = Number(uploadMissingModal.grandTotal || 0);
+      const basic = Math.round((total / 1.18) * 100) / 100;
+      const res = await fetch("/api/quotations", {
+        method: "POST",
+        headers: { ...authorization, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: userSession.companyId,
+          quoteNumber: qNo,
+          customerName: cust,
+          quotationCategory: isServiceRole || /-(SVC|AMC|INST|HC|SPARES)-/i.test(qNo) ? "SERVICE" : "SALES",
+          productType: uploadMissingModal.productType || "Single Girder EOT (SGEOT)",
+          quoteDate: uploadMissingModal.quoteDate || new Date().toISOString().slice(0, 10),
+          gstType: "IGST",
+          gstRate: 18,
+          status: "SENT",
+          createdBy: userSession.name || "Admin",
+          subject: `Offer for supply of ${uploadMissingModal.productType || "Equipment"}`,
+          items: [{ itemName: `Supply of ${uploadMissingModal.productType || "Equipment"}`, description: qNo, quantity: 1, unit: "NOS", unitPrice: basic }],
+        }),
+      });
+      if (!res.ok) throw new Error((await res.text().catch(() => "")) || `HTTP ${res.status}`);
+      const created = await res.json();
+      setSavedQuotes((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
+      setUploadMissingModal(null);
+      setStatusMessage({ type: "info", text: `Uploaded missing quotation ${created.quoteNumber}.` });
+    } catch (err) {
+      setUploadMissingModal((m) => ({ ...m, error: err.message || "Failed to save quotation." }));
+    }
   };
 
   const markQuotationShared = async () => {
@@ -10001,13 +10092,122 @@ export default function QuotationBuilder({
       )}
 
       {/* ── SAVED QUOTATIONS TAB ── */}
-      {subTab === "saved" && (
+      {subTab === "saved" && (() => {
+        const sentQuotes = savedQuotes.filter((q) => String(q.status || "").toUpperCase() === "SENT");
+        const draftQuotes = savedQuotes.filter((q) => String(q.status || "").toUpperCase() !== "SENT");
+        const sharedValue = sentQuotes.reduce((s, q) => s + (Number(q.grandTotal) || 0), 0);
+        const seqNums = savedQuotes
+          .filter((q) => !isDirectQuotation(q) && (isServiceRole || !isServiceQuoteRecord(q)))
+          .map((q) => Number(String(q.quoteNumber || "").match(/^(\d+)/)?.[1]))
+          .filter((n) => Number.isFinite(n) && n >= (isServiceRole ? 302 : 610));
+        const missingSeqs = [];
+        if (seqNums.length >= 2) {
+          const minS = Math.min(...seqNums), maxS = Math.max(...seqNums);
+          const setS = new Set(seqNums);
+          for (let i = minS; i <= maxS; i++) if (!setS.has(i)) missingSeqs.push(i);
+        }
+        const productOpts = [...new Set(savedQuotes.map((q) => q.productType).filter(Boolean))].sort();
+        const qTerm = savedSearch.trim().toLowerCase();
+        const filteredSaved = savedQuotes
+          .filter((q) => {
+            const st = String(q.status || "DRAFT").toUpperCase();
+            if (savedStatusFilter === "SENT" && st !== "SENT") return false;
+            if (savedStatusFilter === "DRAFT" && st === "SENT") return false;
+            if (savedProductFilter !== "ALL" && q.productType !== savedProductFilter) return false;
+            if (qTerm && ![q.quoteNumber, q.customerName, q.customerLocation, q.productType, q.status].join(" ").toLowerCase().includes(qTerm)) return false;
+            return true;
+          })
+          .sort((a, b) => {
+            if (savedSort === "VAL_DESC") return (Number(b.grandTotal) || 0) - (Number(a.grandTotal) || 0);
+            if (savedSort === "SEQ_DESC") return (Number(String(b.quoteNumber || "").match(/^(\d+)/)?.[1]) || 0) - (Number(String(a.quoteNumber || "").match(/^(\d+)/)?.[1]) || 0);
+            return String(b.quoteDate || "").localeCompare(String(a.quoteDate || "")) || (b.id || 0) - (a.id || 0);
+          });
+
+        return (
         <div className="info-card">
-          <h3>📂 Saved Quotations — {companyName}</h3>
-          {savedQuotes.length === 0 ? (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "12px" }}>
+            <h3 style={{ margin: 0 }}>📂 Saved Quotations — {companyName}</h3>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ width: "auto", padding: "7px 14px", fontSize: "12.5px" }}
+              onClick={() => setUploadMissingModal({
+                quoteNumber: missingSeqs.length ? `${missingSeqs[0]}-CUSTOMER-SGEOT-5T-${new Date().getDate()}-${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][new Date().getMonth()]}-${String(new Date().getFullYear()).slice(-2)}` : "",
+                customerName: "",
+                productType: "Single Girder EOT (SGEOT)",
+                quoteDate: new Date().toISOString().slice(0, 10),
+                grandTotal: "",
+                detectStatus: "",
+                error: "",
+              })}
+            >
+              📤 Upload Missing Quotation
+            </button>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", marginBottom: "12px" }}>
+            <div onClick={() => setSavedStatusFilter("ALL")} style={{ cursor: "pointer", padding: "10px 12px", borderRadius: "10px", border: "1px solid var(--border-subtle)", background: "var(--surface-2)" }}>
+              <div style={{ fontSize: "11px", color: "var(--muted-ink)", fontWeight: 600 }}>TOTAL SAVED</div>
+              <div style={{ fontSize: "20px", fontWeight: 800 }}>{savedQuotes.length}</div>
+            </div>
+            <div onClick={() => setSavedStatusFilter(savedStatusFilter === "SENT" ? "ALL" : "SENT")} style={{ cursor: "pointer", padding: "10px 12px", borderRadius: "10px", border: "1px solid rgba(16,185,129,0.4)", background: "rgba(16,185,129,0.08)" }}>
+              <div style={{ fontSize: "11px", color: "#10b981", fontWeight: 700 }}>SENT (SHARED)</div>
+              <div style={{ fontSize: "20px", fontWeight: 800, color: "#10b981" }}>{sentQuotes.length}</div>
+            </div>
+            <div onClick={() => setSavedStatusFilter(savedStatusFilter === "DRAFT" ? "ALL" : "DRAFT")} style={{ cursor: "pointer", padding: "10px 12px", borderRadius: "10px", border: "1px solid rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.08)" }}>
+              <div style={{ fontSize: "11px", color: "#f59e0b", fontWeight: 700 }}>DRAFTS (PENDING)</div>
+              <div style={{ fontSize: "20px", fontWeight: 800, color: "#f59e0b" }}>{draftQuotes.length}</div>
+            </div>
+            <div style={{ padding: "10px 12px", borderRadius: "10px", border: "1px solid rgba(59,130,246,0.35)", background: "rgba(59,130,246,0.07)" }}>
+              <div style={{ fontSize: "11px", color: "#3b82f6", fontWeight: 700 }}>SHARED VALUE (INCL. GST)</div>
+              <div style={{ fontSize: "18px", fontWeight: 800, color: "#3b82f6" }}>{formatINR(sharedValue)}</div>
+            </div>
+            <div style={{ padding: "10px 12px", borderRadius: "10px", border: `1px solid ${missingSeqs.length ? "rgba(239,68,68,0.45)" : "rgba(16,185,129,0.3)"}`, background: missingSeqs.length ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.06)" }}>
+              <div style={{ fontSize: "11px", color: missingSeqs.length ? "#ef4444" : "#10b981", fontWeight: 700 }}>MISSING SEQUENCES</div>
+              <div style={{ fontSize: "13px", fontWeight: 700, color: missingSeqs.length ? "#ef4444" : "#10b981", marginTop: "4px" }}>
+                {missingSeqs.length ? missingSeqs.slice(0, 6).join(", ") + (missingSeqs.length > 6 ? "…" : "") : "None (All intact)"}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginBottom: "12px" }}>
+            <input
+              type="search"
+              name="saved_quotes_search"
+              autoComplete="new-password"
+              data-lpignore="true"
+              readOnly
+              onFocus={(e) => e.target.removeAttribute("readOnly")}
+              className="input-field"
+              style={{ flex: "1 1 240px", minWidth: "200px" }}
+              placeholder="🔍 Search quote no, customer, product..."
+              value={savedSearch}
+              onChange={(e) => setSavedSearch(e.target.value)}
+            />
+            <select className="select-field" style={{ width: "auto" }} value={savedStatusFilter} onChange={(e) => setSavedStatusFilter(e.target.value)}>
+              <option value="ALL">All Status</option>
+              <option value="SENT">SENT Only</option>
+              <option value="DRAFT">DRAFT Only</option>
+            </select>
+            <select className="select-field" style={{ width: "auto" }} value={savedProductFilter} onChange={(e) => setSavedProductFilter(e.target.value)}>
+              <option value="ALL">All Products</option>
+              {productOpts.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <select className="select-field" style={{ width: "auto" }} value={savedSort} onChange={(e) => setSavedSort(e.target.value)}>
+              <option value="DATE_DESC">Latest Date</option>
+              <option value="SEQ_DESC">Quote No. Desc</option>
+              <option value="VAL_DESC">Highest Value</option>
+            </select>
+            {(savedSearch || savedStatusFilter !== "ALL" || savedProductFilter !== "ALL") && (
+              <button type="button" className="btn-secondary" onClick={() => { setSavedSearch(""); setSavedStatusFilter("ALL"); setSavedProductFilter("ALL"); }}>
+                ↺ Reset
+              </button>
+            )}
+          </div>
+
+          {filteredSaved.length === 0 ? (
             <p style={{ color: "var(--muted-ink)", fontSize: "14px" }}>
-              No quotations saved yet for this company. Create one from the
-              Quotation Wizard!
+              {savedQuotes.length === 0 ? "No quotations saved yet for this company. Create one from the Quotation Wizard!" : "No saved quotations match your search/filters."}
             </p>
           ) : (
             <div className="table-scroll">
@@ -10025,7 +10225,9 @@ export default function QuotationBuilder({
                   </tr>
                 </thead>
                 <tbody>
-                  {savedQuotes.map((q) => (
+                  {filteredSaved.map((q) => {
+                    const isSent = String(q.status || "").toUpperCase() === "SENT";
+                    return (
                     <tr key={q.id || q.quoteNumber}>
                       <td style={{ fontFamily: "monospace", color: "var(--link-ink)" }}>
                         {q.quoteNumber}
@@ -10043,7 +10245,17 @@ export default function QuotationBuilder({
                         <strong>{formatINR(q.grandTotal)}</strong>
                       </td>
                       <td>
-                        <span className="badge-pill">{q.status}</span>
+                        <span
+                          className="badge-pill"
+                          style={{
+                            background: isSent ? "rgba(16,185,129,0.16)" : "rgba(245,158,11,0.18)",
+                            color: isSent ? "#10b981" : "#f59e0b",
+                            border: `1px solid ${isSent ? "rgba(16,185,129,0.4)" : "rgba(245,158,11,0.45)"}`,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {q.status || "DRAFT"}
+                        </span>
                         {isLocalQuote(q) && (
                           <div style={{ fontSize: "11px" }}>
                             Saved on this browser
@@ -10069,13 +10281,61 @@ export default function QuotationBuilder({
                         </button>
                       </td>
                     </tr>
-                  ))}
+                  );})}
                 </tbody>
               </table>
             </div>
           )}
+
+          {uploadMissingModal && (
+            <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: "16px" }} onClick={() => setUploadMissingModal(null)}>
+              <div className="info-card" style={{ width: "100%", maxWidth: "500px", margin: 0, padding: "18px" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                  <h4 style={{ margin: 0 }}>📤 Upload Missing Quotation</h4>
+                  <button type="button" className="btn-secondary" onClick={() => setUploadMissingModal(null)}>✕ Close</button>
+                </div>
+                <form onSubmit={submitUploadMissingQuote} style={{ display: "grid", gap: "10px" }}>
+                  <div>
+                    <label className="form-label">Select Quotation PDF (auto-reads cost &amp; details)</label>
+                    <input type="file" accept=".pdf" className="input-field" onChange={(ev) => parseSavedPdfForUpload(ev.target.files?.[0])} />
+                    {uploadMissingModal.detectStatus && <div style={{ fontSize: "11.5px", color: "#10b981", marginTop: "4px", fontWeight: 600 }}>{uploadMissingModal.detectStatus}</div>}
+                  </div>
+                  <div>
+                    <label className="form-label">Quotation No</label>
+                    <input required className="input-field" value={uploadMissingModal.quoteNumber} onChange={(ev) => setUploadMissingModal((m) => ({ ...m, quoteNumber: ev.target.value }))} />
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                    <div>
+                      <label className="form-label">Customer Name</label>
+                      <input required className="input-field" value={uploadMissingModal.customerName} onChange={(ev) => setUploadMissingModal((m) => ({ ...m, customerName: ev.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="form-label">Product Type</label>
+                      <input className="input-field" value={uploadMissingModal.productType} onChange={(ev) => setUploadMissingModal((m) => ({ ...m, productType: ev.target.value }))} />
+                    </div>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                    <div>
+                      <label className="form-label">Quotation Date</label>
+                      <input type="date" className="input-field" value={uploadMissingModal.quoteDate} onChange={(ev) => setUploadMissingModal((m) => ({ ...m, quoteDate: ev.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="form-label">Total Value Incl. GST (₹)</label>
+                      <input type="number" step="0.01" className="input-field" value={uploadMissingModal.grandTotal} onChange={(ev) => setUploadMissingModal((m) => ({ ...m, grandTotal: ev.target.value }))} />
+                    </div>
+                  </div>
+                  {uploadMissingModal.error && <div style={{ color: "#ef4444", fontSize: "12px", fontWeight: 600 }}>{uploadMissingModal.error}</div>}
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+                    <button type="button" className="btn-secondary" onClick={() => setUploadMissingModal(null)}>Cancel</button>
+                    <button type="submit" className="btn-primary" style={{ width: "auto", padding: "8px 16px" }}>Save Quotation</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
