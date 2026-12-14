@@ -71,6 +71,11 @@ export default function DashboardView({
   const [showPendingPopup, setShowPendingPopup] = useState(false);
   const [selectedPendingLead, setSelectedPendingLead] = useState(null);
   const [missingQuoteModal, setMissingQuoteModal] = useState(null);
+  const [homePeriod, setHomePeriod] = useState("THIS_MONTH");
+  const [homeFromDate, setHomeFromDate] = useState("");
+  const [homeToDate, setHomeToDate] = useState("");
+  const [homeProductFilter, setHomeProductFilter] = useState("ALL");
+  const [homeStatusFilter, setHomeStatusFilter] = useState("ALL");
 
   const MALGUDI_QUOTE_FORMAT_RE =
     /^\d+(?:-R\d+)?-[A-Za-z0-9\s.&/()-]+-[A-Za-z0-9\s.&/()-]+-\d{1,2}-[A-Za-z]{3}-\d{2}$/;
@@ -499,7 +504,49 @@ export default function DashboardView({
               <h3 style={{ margin: 0 }}>
                 🏠 ERP Home &amp; Quotation Insights
               </h3>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                <select
+                  className="select-field"
+                  style={{ width: "auto", padding: "6px 10px", fontSize: "12.5px" }}
+                  value={homePeriod}
+                  onChange={(e) => setHomePeriod(e.target.value)}
+                  aria-label="Filter insights by period"
+                >
+                  <option value="THIS_MONTH">📅 This Month</option>
+                  <option value="LAST_MONTH">Last Month</option>
+                  <option value="THIS_FY">This FY (2026–27)</option>
+                  <option value="ALL">All Time</option>
+                  <option value="CUSTOM">Custom Range</option>
+                </select>
+                {homePeriod === "CUSTOM" && (
+                  <>
+                    <input type="date" className="input-field" style={{ width: "auto", padding: "5px 8px", fontSize: "12px" }} value={homeFromDate} onChange={(e) => setHomeFromDate(e.target.value)} />
+                    <input type="date" className="input-field" style={{ width: "auto", padding: "5px 8px", fontSize: "12px" }} value={homeToDate} onChange={(e) => setHomeToDate(e.target.value)} />
+                  </>
+                )}
+                <select
+                  className="select-field"
+                  style={{ width: "auto", padding: "6px 10px", fontSize: "12.5px" }}
+                  value={homeStatusFilter}
+                  onChange={(e) => setHomeStatusFilter(e.target.value)}
+                  aria-label="Filter by status"
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="SENT">SENT Only</option>
+                  <option value="DRAFT">DRAFT Only</option>
+                </select>
+                <select
+                  className="select-field"
+                  style={{ width: "auto", padding: "6px 10px", fontSize: "12.5px" }}
+                  value={homeProductFilter}
+                  onChange={(e) => setHomeProductFilter(e.target.value)}
+                  aria-label="Filter by product"
+                >
+                  <option value="ALL">All Products</option>
+                  {[...new Set(homeStats.quotes.map((q) => q.productType).filter(Boolean))].sort().map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className="submit-btn"
@@ -548,9 +595,32 @@ export default function DashboardView({
               const isSvcQuote = (q) =>
                 String(q?.quotationCategory || "").toUpperCase() === "SERVICE" ||
                 /^services?$/i.test(String(q?.productType || "").trim());
-              const numberedQuotes = homeStats.quotes.filter(q =>
+              const allNumberedQuotes = homeStats.quotes.filter(q =>
                 !isDirectQuotation(q) && (!isSvcRole || isSvcQuote(q))
               );
+              const nowDt = new Date();
+              const thisYm = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, "0")}`;
+              const prevDt = new Date(nowDt.getFullYear(), nowDt.getMonth() - 1, 1);
+              const lastYm = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, "0")}`;
+              const fyStartYear = nowDt.getMonth() + 1 >= 4 ? nowDt.getFullYear() : nowDt.getFullYear() - 1;
+              const fyStartIso = `${fyStartYear}-04-01`;
+              const fyEndIso = `${fyStartYear + 1}-03-31`;
+
+              const numberedQuotes = allNumberedQuotes.filter((q) => {
+                const qd = String(q.quoteDate || "").slice(0, 10);
+                if (homePeriod === "THIS_MONTH" && !qd.startsWith(thisYm)) return false;
+                if (homePeriod === "LAST_MONTH" && !qd.startsWith(lastYm)) return false;
+                if (homePeriod === "THIS_FY" && (qd < fyStartIso || qd > fyEndIso)) return false;
+                if (homePeriod === "CUSTOM") {
+                  if (homeFromDate && qd < homeFromDate) return false;
+                  if (homeToDate && qd > homeToDate) return false;
+                }
+                const st = String(q.status || "DRAFT").toUpperCase();
+                if (homeStatusFilter === "SENT" && !["SENT", "SHARED"].includes(st)) return false;
+                if (homeStatusFilter === "DRAFT" && ["SENT", "SHARED"].includes(st)) return false;
+                if (homeProductFilter !== "ALL" && q.productType !== homeProductFilter) return false;
+                return true;
+              });
               const sharedAll = numberedQuotes.filter((q) =>
                 ["SENT", "SHARED"].includes(
                   String(q.status || "").toUpperCase(),
@@ -606,7 +676,7 @@ export default function DashboardView({
               const seqNumsSet = new Set();
               const unnumbered = [];
               const minSeriesSeq = isSvcRole ? 302 : 610;
-              numberedQuotes.forEach((q) => {
+              allNumberedQuotes.forEach((q) => {
                 if (!isSvcRole && isSvcQuote(q)) return;
                 const { seq, rev } = parseSeqRev(q.quoteNumber);
                 if (seq == null) {
