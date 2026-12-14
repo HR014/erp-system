@@ -253,17 +253,28 @@ export default function QuotationBuilder({
         });
         if (!pRes.ok) continue;
         const parsed = await pRes.json();
-        const code = String(parsed.productCode || "").toUpperCase();
-        const prod = /DGEOT/.test(code) ? "Double Girder EOT (DGEOT)"
-          : /SGEOT/.test(code) ? "Single Girder EOT (SGEOT)"
-          : /^JC$/.test(code) ? "Jib Crane"
-          : /^KBK$/.test(code) ? "KBK / LCS Crane"
-          : /^WRH$/.test(code) ? "Electric Wire Rope Hoist"
-          : /^ECH$|^CH$/.test(code) ? "Electric Chain Hoist"
-          : /GANTRY/.test(code) ? "Gantry / Goliath Crane"
-          : /^GL$/.test(code) ? "Goods Lift"
-          : /^(SVC|AMC|INST|HC|SPARES)$/.test(code) ? "Service"
+        const code = `${parsed.productCode || ""} ${parsed.subject || ""}`.toUpperCase();
+        const prod = /DGEOT|DG\s*EOT|DOUBLE\s*GIRDER/.test(code) ? "Double Girder EOT (DGEOT)"
+          : /SGEOT|SG\s*EOT|SINGLE\s*GIRDER/.test(code) ? "Single Girder EOT (SGEOT)"
+          : /\bJC\b|JIB/.test(code) ? "Jib Crane"
+          : /\bKBK\b|\bLCS\b/.test(code) ? "KBK / LCS Crane"
+          : /\bWRH\b|WIRE\s*ROPE/.test(code) ? "Electric Wire Rope Hoist"
+          : /\bECH\b|\bCH\b|CHAIN\s*HOIST/.test(code) ? "Electric Chain Hoist"
+          : /GANTRY|GOLIATH/.test(code) ? "Gantry / Goliath Crane"
+          : /\bGL\b|GOODS\s*LIFT/.test(code) ? "Goods Lift"
+          : /^(SVC|AMC|INST|HC|SPARES)/.test(String(parsed.productCode || "").toUpperCase()) ? "Service"
           : "Single Girder EOT (SGEOT)";
+        const convertedItems = Array.isArray(parsed.items) && parsed.items.length > 0
+          ? parsed.items
+          : [{ itemName: `Supply of ${prod}`, description: parsed.quoteNumber, quantity: 1, unit: "NOS", unitPrice: parsed.basicTotal || 0 }];
+        const convertedSpecsJson = (Array.isArray(parsed.specs) && parsed.specs.length > 0) || parsed.rfqDate
+          ? JSON.stringify({
+              specs: parsed.specs || [],
+              rfqDate: parsed.rfqDate || "",
+              rfqInputs: parsed.rfqInputs || {},
+              importedFromPdf: true,
+            })
+          : undefined;
         const qRes = await fetch("/api/quotations", {
           method: "POST",
           headers: { ...authorization, "Content-Type": "application/json" },
@@ -271,15 +282,19 @@ export default function QuotationBuilder({
             companyId: userSession.companyId,
             quoteNumber: parsed.quoteNumber,
             customerName: parsed.customerName || "CUSTOMER",
+            customerLocation: parsed.customerLocation || "",
+            contactPerson: parsed.contactPerson || "",
+            customerEmail: parsed.customerEmail || "",
             quotationCategory: isServiceRole || prod === "Service" ? "SERVICE" : "SALES",
             productType: prod,
             quoteDate: parsed.quoteDate || new Date().toISOString().slice(0, 10),
             gstType: "IGST",
             gstRate: 18,
             status: "SENT",
-            createdBy: userSession.name || "Admin",
-            subject: `Offer for supply of ${prod}`,
-            items: [{ itemName: `Supply of ${prod}`, description: parsed.quoteNumber, quantity: 1, unit: "NOS", unitPrice: parsed.basicTotal || 0 }],
+            createdBy: parsed.preparedBy || userSession.name || "Admin",
+            subject: parsed.subject || `Offer for supply of ${prod}`,
+            ...(convertedSpecsJson ? { technicalSpecsJson: convertedSpecsJson } : {}),
+            items: convertedItems,
           }),
         });
         if (qRes.ok) {
