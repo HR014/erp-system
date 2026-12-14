@@ -1334,6 +1334,7 @@ export default function DashboardView({
           />
         ) : activeModule === "costing" ? (
           <CostingEngine
+            userSession={userSession}
             onPushToQuotation={(working) => {
               setPendingWorking({ ...working, _ts: Date.now() });
               setActiveModule("quotations");

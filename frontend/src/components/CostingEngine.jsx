@@ -20,7 +20,8 @@ const formatINR = (num) =>
     maximumFractionDigits: 0
   }).format(Number(num) || 0);
 
-export default function CostingEngine({ onPushToQuotation }) {
+export default function CostingEngine({ userSession, onPushToQuotation }) {
+  const isAdmin = String(userSession?.role || '').toUpperCase().includes('ADMIN');
   const hubApi = `http://${window.location.hostname}:3000/api`;
 
   const [productFamily, setProductFamily] = useState('EOT'); // 'EOT' | 'KBK'
@@ -591,9 +592,11 @@ export default function CostingEngine({ onPushToQuotation }) {
               <button type="button" className={`tab-btn ${viewTab === 'tech' ? 'active' : ''}`} onClick={() => setViewTab('tech')}>
                 📋 Technical Summary (24)
               </button>
-              <button type="button" className={`tab-btn ${viewTab === 'rates' ? 'active' : ''}`} onClick={() => setViewTab('rates')}>
-                🔧 Rates (Blue Cells)
-              </button>
+              {isAdmin && (
+                <button type="button" className={`tab-btn ${viewTab === 'rates' ? 'active' : ''}`} onClick={() => setViewTab('rates')}>
+                  🔧 Rates (Blue Cells — Admin Only)
+                </button>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -727,7 +730,7 @@ export default function CostingEngine({ onPushToQuotation }) {
             </div>
           )}
 
-          {viewTab === 'rates' && (
+          {viewTab === 'rates' && isAdmin && (
             <div style={{ marginTop: '12px' }}>
               <div className="card-head-row" style={{ marginBottom: '10px' }}>
                 <h4 style={{ margin: 0 }}>Editable Master Rates &amp; Hoist Escalation</h4>
