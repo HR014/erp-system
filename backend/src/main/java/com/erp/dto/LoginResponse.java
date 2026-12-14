@@ -9,6 +9,7 @@ public class LoginResponse {
     private String loginId;
     private String email;
     private String role;
+    private String allowedModules;
     private Long companyId;
     private String companyCode;
     private String companyName;
@@ -135,5 +136,13 @@ public class LoginResponse {
 
     public void setCompanyProfile(CompanyProfile companyProfile) {
         this.companyProfile = companyProfile;
+    }
+
+    public String getAllowedModules() {
+        return allowedModules;
+    }
+
+    public void setAllowedModules(String allowedModules) {
+        this.allowedModules = allowedModules;
     }
 }

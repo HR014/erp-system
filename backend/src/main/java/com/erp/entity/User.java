@@ -33,6 +33,9 @@ public class User {
 
     private String status = "APPROVED";
 
+    @Column(name = "allowed_modules", length = 255)
+    private String allowedModules;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -135,5 +138,13 @@ public class User {
 
     public void setCompany(Company company) {
         this.company = company;
+    }
+
+    public String getAllowedModules() {
+        return allowedModules;
+    }
+
+    public void setAllowedModules(String allowedModules) {
+        this.allowedModules = allowedModules;
     }
 }

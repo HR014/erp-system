@@ -7,6 +7,7 @@ public class SignupRequest {
     private String email;
     private String password;
     private String role;
+    private String allowedModules;
 
     public Long getCompanyId() {
         return companyId;
@@ -54,5 +55,13 @@ public class SignupRequest {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getAllowedModules() {
+        return allowedModules;
+    }
+
+    public void setAllowedModules(String allowedModules) {
+        this.allowedModules = allowedModules;
     }
 }

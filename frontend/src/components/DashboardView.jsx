@@ -1,5 +1,5 @@
 import { isDirectQuotation } from './quotationReference';
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import DashboardInsights from "./DashboardInsights";
 import QuotationBuilder from "./QuotationBuilder";
 import { formatDisplayDate, normalizeProductCategory, matchesProductFilter } from "../data/craneTemplates";
@@ -23,13 +23,30 @@ export default function DashboardView({
   const roleLabel = (userSession.role || "").replace(/^ROLE_/, "").split("_")
     .map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
   const isAdmin = userSession?.role === "ROLE_ADMIN";
-  const [activeModule, setActiveModule] = useState(() =>
-    isAdmin &&
-    new URLSearchParams(window.location.search).get("view") ===
-      "company-settings"
-      ? "company"
-      : "quotations",
-  );
+  const allowedModuleSet = useMemo(() => {
+    const standard = ["home", "quotations", "costing", "overview"];
+    if (isAdmin) return new Set([...standard, "admin", "company"]);
+    const raw = String(userSession?.allowedModules || "").trim();
+    if (!raw) return new Set(standard);
+    const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
+    return new Set(list.length ? list : standard);
+  }, [isAdmin, userSession?.allowedModules]);
+
+  const [activeModule, setActiveModule] = useState(() => {
+    if (
+      isAdmin &&
+      new URLSearchParams(window.location.search).get("view") ===
+        "company-settings"
+    ) {
+      return "company";
+    }
+    const raw = String(userSession?.allowedModules || "").trim();
+    if (!isAdmin && raw) {
+      const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
+      if (list.length && !list.includes("quotations")) return list[0];
+    }
+    return "quotations";
+  });
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [pendingWorking, setPendingWorking] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -61,7 +78,13 @@ export default function DashboardView({
           { id: "company", label: "Company Settings", icon: "⚙️" },
         ]
       : []),
-  ];
+  ].filter((m) => allowedModuleSet.has(m.id));
+
+  useEffect(() => {
+    if (!allowedModuleSet.has(activeModule) && modules.length > 0) {
+      setActiveModule(modules[0].id);
+    }
+  }, [allowedModuleSet, activeModule, modules.length]);
 
   const [homeStats, setHomeStats] = useState({
     quotes: [],
@@ -71,6 +94,7 @@ export default function DashboardView({
   const [showPendingPopup, setShowPendingPopup] = useState(false);
   const [selectedPendingLead, setSelectedPendingLead] = useState(null);
   const [missingQuoteModal, setMissingQuoteModal] = useState(null);
+  const [changePassModal, setChangePassModal] = useState(null);
   const [homePeriod, setHomePeriod] = useState("THIS_MONTH");
   const [homeFromDate, setHomeFromDate] = useState("");
   const [homeToDate, setHomeToDate] = useState("");
@@ -349,6 +373,7 @@ export default function DashboardView({
   }, [activeModule, userSession?.companyId, userSession?.token]);
 
   function openModule(id) {
+    if (!allowedModuleSet.has(id)) return;
     setActiveModule(id);
     if (window.matchMedia("(max-width: 680px)").matches)
       setSidebarCollapsed(true);
@@ -501,6 +526,11 @@ export default function DashboardView({
               title="Override the automatic theme until 6 AM or 6 PM">
               {theme === "light" ? "☾ Dark" : "☀ Light"}
             </button>
+            <button type="button" className="btn-secondary"
+              onClick={() => setChangePassModal({ currentPassword: "", newPassword: "", confirmPassword: "", msg: "", error: "", saving: false })}
+              title="Change your own ERP login password">
+              🔑 Password
+            </button>
             <button type="button" className="btn-secondary" onClick={onLogout}
               title="Sign out to choose another company">
               Switch company / Sign out
@@ -508,7 +538,7 @@ export default function DashboardView({
           </div>
         </header>
 
-        {activeModule === "home" ? (
+        {activeModule === "home" && allowedModuleSet.has("home") ? (
           <div className="info-card" style={{ display: "grid", gap: "14px" }}>
             <div
               className="card-head-row"
@@ -560,6 +590,7 @@ export default function DashboardView({
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
+                {allowedModuleSet.has("quotations") && (
                 <button
                   type="button"
                   className="submit-btn"
@@ -568,6 +599,8 @@ export default function DashboardView({
                 >
                   + Prepare Quotation
                 </button>
+                )}
+                {allowedModuleSet.has("costing") && (
                 <button
                   type="button"
                   className="btn-secondary"
@@ -575,6 +608,7 @@ export default function DashboardView({
                 >
                   🧮 Open Costing Engine
                 </button>
+                )}
                 <button
                   type="button"
                   className="btn-secondary"
@@ -1326,18 +1360,20 @@ export default function DashboardView({
               );
             })()}
           </div>
-        ) : activeModule === "quotations" ? (
+        ) : activeModule === "quotations" && allowedModuleSet.has("quotations") ? (
           <QuotationBuilder
             userSession={userSession}
             initialLead={selectedPendingLead || initialLead}
             initialWorking={pendingWorking}
           />
-        ) : activeModule === "costing" ? (
+        ) : activeModule === "costing" && allowedModuleSet.has("costing") ? (
           <CostingEngine
             userSession={userSession}
             onPushToQuotation={(working) => {
               setPendingWorking({ ...working, _ts: Date.now() });
-              setActiveModule("quotations");
+              if (allowedModuleSet.has("quotations")) {
+                setActiveModule("quotations");
+              }
             }}
           />
         ) : activeModule === "company" && isAdmin ? (
@@ -1406,6 +1442,95 @@ export default function DashboardView({
           </div>
         )}
       </main>
+
+      {changePassModal && (
+        <div className="modal-backdrop" onClick={() => setChangePassModal(null)}>
+          <div className="modal-box" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <h3 style={{ margin: 0 }}>🔑 Change My Password</h3>
+              <button type="button" className="btn-secondary" onClick={() => setChangePassModal(null)}>✕</button>
+            </div>
+            <p style={{ fontSize: "12.5px", color: "var(--muted-ink)", marginTop: 0 }}>
+              Account: <strong>{userSession.name}</strong> ({userSession.loginId || roleLabel})
+            </p>
+            {changePassModal.error && (
+              <div style={{ padding: "8px 10px", borderRadius: "8px", background: "rgba(239,68,68,0.14)", color: "#dc2626", fontSize: "12.5px", marginBottom: "10px" }}>
+                {changePassModal.error}
+              </div>
+            )}
+            {changePassModal.msg && (
+              <div style={{ padding: "8px 10px", borderRadius: "8px", background: "rgba(16,185,129,0.14)", color: "#059669", fontSize: "12.5px", marginBottom: "10px" }}>
+                {changePassModal.msg}
+              </div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (changePassModal.newPassword !== changePassModal.confirmPassword) {
+                  setChangePassModal((m) => ({ ...m, error: "New password and confirmation do not match.", msg: "" }));
+                  return;
+                }
+                setChangePassModal((m) => ({ ...m, saving: true, error: "", msg: "" }));
+                try {
+                  const res = await fetch("/api/auth/change-password", {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${userSession?.token || ""}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      currentPassword: changePassModal.currentPassword,
+                      newPassword: changePassModal.newPassword,
+                    }),
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (res.ok && data.success) {
+                    setChangePassModal((m) => ({ ...m, saving: false, currentPassword: "", newPassword: "", confirmPassword: "", msg: data.message || "Password updated." }));
+                  } else {
+                    setChangePassModal((m) => ({ ...m, saving: false, error: data.message || "Could not update password." }));
+                  }
+                } catch {
+                  setChangePassModal((m) => ({ ...m, saving: false, error: "Network error." }));
+                }
+              }}
+              style={{ display: "grid", gap: "10px" }}
+            >
+              <input
+                type="password"
+                className="input-field"
+                required
+                placeholder="Current Password"
+                autoComplete="current-password"
+                value={changePassModal.currentPassword}
+                onChange={(e) => setChangePassModal((m) => ({ ...m, currentPassword: e.target.value }))}
+              />
+              <input
+                type="password"
+                className="input-field"
+                required
+                minLength={4}
+                placeholder="New Password (min 4 characters)"
+                autoComplete="new-password"
+                value={changePassModal.newPassword}
+                onChange={(e) => setChangePassModal((m) => ({ ...m, newPassword: e.target.value }))}
+              />
+              <input
+                type="password"
+                className="input-field"
+                required
+                minLength={4}
+                placeholder="Confirm New Password"
+                autoComplete="new-password"
+                value={changePassModal.confirmPassword}
+                onChange={(e) => setChangePassModal((m) => ({ ...m, confirmPassword: e.target.value }))}
+              />
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+                <button type="button" className="btn-secondary" onClick={() => setChangePassModal(null)}>Close</button>
+                <button type="submit" className="submit-btn" style={{ width: "auto", padding: "8px 16px" }} disabled={changePassModal.saving}>
+                  {changePassModal.saving ? "Updating..." : "Update Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

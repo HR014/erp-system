@@ -58,6 +58,19 @@ public class AuthController {
         return ResponseEntity.ok(result);
     }
 
+    @PostMapping("/auth/change-password")
+    public ResponseEntity<Map<String, Object>> changePassword(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> body) {
+        String currentPassword = body.get("currentPassword") != null ? String.valueOf(body.get("currentPassword")) : "";
+        String newPassword = body.get("newPassword") != null ? String.valueOf(body.get("newPassword")) : "";
+        Map<String, Object> result = authService.changeOwnPassword(authorization, currentPassword, newPassword);
+        if (!Boolean.TRUE.equals(result.get("success"))) {
+            return ResponseEntity.badRequest().body(result);
+        }
+        return ResponseEntity.ok(result);
+    }
+
     @GetMapping("/admin/overview")
     public ResponseEntity<Map<String, Object>> adminOverview(@RequestParam Long companyId,
                                                              @RequestHeader(value = "Authorization", required = false) String authorization) {

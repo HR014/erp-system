@@ -804,7 +804,7 @@ export default function QuotationBuilder({
     setRateSheets((prev) => ({ ...prev, [moduleKey]: updatedSheet }));
   };
 
-  const handleApplyNonEotSheet = (moduleKey, sheet) => {
+  const handleApplyNonEotSheet = (moduleKey, sheet, activeHoistsList = null) => {
     const isWire = moduleKey === "WIRE_ROPE_HOIST";
     const isHoistMod =
       moduleKey === "WIRE_ROPE_HOIST" || moduleKey === "CHAIN_HOIST";
@@ -814,8 +814,47 @@ export default function QuotationBuilder({
     const make = ["Carlstahl", "Malgudi"].includes(calcHoistMake)
       ? calcHoistMake
       : "Malgudi";
+    const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
+    if (isHoistMod && Array.isArray(activeHoistsList) && activeHoistsList.length > 0) {
+      const hoistItems = activeHoistsList.map((h) => ({
+        itemName: `Supply of ${h.title || productType} (${h.capText || capText}, ${h.hol || hol}m HOL)`,
+        description: [
+          `Make: ${(h.make || make) === "Carlstahl" ? "Carl Stahl Craftsman" : "Malgudi"}`,
+          h.mounting ? `Mounting: ${h.mounting}` : "",
+        ]
+          .filter(Boolean)
+          .join(" | "),
+        quantity: Math.max(1, Number(h.qty) || qty),
+        unit: "NOS",
+        unitPrice: Number(h.unitRate) || 0,
+      }));
+      const extraRows = sheet.rows
+        .filter((r) => r.id !== "hoistBase" && (Number(r.rate) || 0) > 0)
+        .filter((r) =>
+          moduleKey === "CHAIN_HOIST"
+            ? r.id !== "cTrack" && r.id !== "hoistPanel"
+            : r.id !== "trolleyDrive" && r.id !== "cTrack",
+        )
+        .map((r) => ({
+          itemName: r.name,
+          description: "",
+          quantity: /panel|pendant/i.test(r.name) ? qty : 1,
+          unit: r.unit.replace("₹/", "").toUpperCase(),
+          unitPrice: Number(r.rate) || 0,
+        }));
+      setItems([...hoistItems, ...extraRows]);
+      setPriceMode("single");
+      setStatusMessage({
+        type: "info",
+        text: `Applied ${hoistItems.length} hoist costing model(s) from ${sheet.title} to Commercial Price Schedule.`,
+      });
+      return;
+    }
     const pickedHoist = isHoistMod
       ? (() => {
+          if (selectedHoist && ((isWire && selectedHoist.id?.startsWith("wire-rope")) || (!isWire && !selectedHoist.id?.startsWith("wire-rope")))) {
+            return selectedHoist;
+          }
           const list = getQuotationHoistOptions({
             make,
             capacity: cap,
@@ -829,7 +868,6 @@ export default function QuotationBuilder({
           return list.find((o) => o.rate != null) || list[0];
         })()
       : null;
-    const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
     const newItems = sheet.rows.map((r) => {
       if (isHoistMod && r.id === "hoistBase") {
         return {
@@ -4448,6 +4486,11 @@ export default function QuotationBuilder({
       });
     } else {
       addTechnicalSheets({
+        id: selectedHoist.id,
+        label: selectedHoist.label,
+        make: selectedHoistMake,
+        capacity: hoistCapacity,
+        hol: Number(calcHol) || (productType.includes("Wire") ? 6 : 4),
         title: selectedHoist.title,
         kind: "hoist",
         rate: selectedHoist.rate ?? null,
@@ -7278,6 +7321,9 @@ export default function QuotationBuilder({
               manualSchedule={priceMode !== "single" || (items.length > 0 && items !== generatedEotItems.current)}
               eotPlateOverrides={eotPlateOverrides}
               onEotPlateOverridesChange={setEotPlateOverrides}
+              selectedHoist={isHoistProduct ? selectedHoist : null}
+              primarySpecs={specs}
+              additionalTechnicalSheets={additionalTechnicalSheets}
             />
           )}
         </div>

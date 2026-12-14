@@ -2,7 +2,22 @@ import React, { useState, useEffect, useCallback } from 'react';
 
 const API_BASE = '/api';
 
-const EMPTY_USER = { name: '', loginId: '', email: '', password: '', role: 'ROLE_SALES' };
+const MODULE_OPTIONS = [
+  { id: 'home', label: 'Home & Insights' },
+  { id: 'quotations', label: 'Quotation Generator' },
+  { id: 'costing', label: 'Costing / Working Engine' },
+  { id: 'overview', label: 'Session & Architecture' }
+];
+const ALL_MODULE_IDS = MODULE_OPTIONS.map((m) => m.id);
+
+const EMPTY_USER = {
+  name: '',
+  loginId: '',
+  email: '',
+  password: '',
+  role: 'ROLE_SALES',
+  allowedModules: ALL_MODULE_IDS.join(',')
+};
 
 const ROLE_OPTIONS = [
   { value: 'ROLE_SALES', label: 'Sales Executive' },
@@ -402,6 +417,35 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                 </label>
               )}
             </div>
+            <div className="form-group" style={{ marginBottom: '12px' }}>
+              <span className="form-label" style={{ display: 'block', marginBottom: '6px' }}>
+                Module Access {editor.role === 'ROLE_ADMIN' ? '(Admins always have full access)' : '(Select allowed modules)'}
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                {MODULE_OPTIONS.map((mod) => {
+                  const currentList = String(editor.allowedModules || ALL_MODULE_IDS.join(','))
+                    .split(',').map((s) => s.trim()).filter(Boolean);
+                  const checked = editor.role === 'ROLE_ADMIN' || currentList.includes(mod.id);
+                  return (
+                    <label key={mod.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: editor.role === 'ROLE_ADMIN' ? 'not-allowed' : 'pointer', fontSize: '13px' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={editor.role === 'ROLE_ADMIN'}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...new Set([...currentList, mod.id])]
+                            : currentList.filter((id) => id !== mod.id);
+                          if (next.length === 0) return;
+                          setEditor({ ...editor, allowedModules: next.join(',') });
+                        }}
+                      />
+                      {mod.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
             <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
               <button type="submit" className="btn-secondary" disabled={savingUser}>Save User</button>
               <button type="button" className="btn-secondary" disabled={savingUser} onClick={() => setEditor(null)}>Cancel</button>
@@ -416,17 +460,26 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                 <th style={{ padding: '8px' }}>Login ID</th>
                 <th style={{ padding: '8px' }}>Email</th>
                 <th style={{ padding: '8px' }}>Role</th>
+                <th style={{ padding: '8px' }}>Module Access</th>
                 <th style={{ padding: '8px' }}>Status</th>
                 <th style={{ padding: '8px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {users.map((u) => {
+                const modRaw = String(u.allowedModules || '').trim();
+                const modDisplay = u.role === 'ROLE_ADMIN'
+                  ? 'All Modules + Admin'
+                  : !modRaw
+                    ? 'All Standard (Default)'
+                    : modRaw.split(',').map((id) => MODULE_OPTIONS.find((m) => m.id === id.trim())?.label || id).join(', ');
+                return (
                 <tr key={u.id} style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
                   <td style={{ padding: '8px', fontWeight: 600 }}>{u.name}</td>
                   <td style={{ padding: '8px', fontFamily: 'monospace' }}>{u.loginId}</td>
                   <td style={{ padding: '8px' }}>{u.email || '—'}</td>
                   <td style={{ padding: '8px' }}>{u.role}</td>
+                  <td style={{ padding: '8px', fontSize: '12px', color: 'var(--muted-ink)' }}>{modDisplay}</td>
                   <td style={{ padding: '8px' }}>
                     <span style={statusBadgeStyle(u.status)}>{u.status}</span>
                   </td>
@@ -434,7 +487,8 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                     <button type="button" className="btn-secondary" disabled={savingUser}
                       onClick={() => setEditor({
                         id: u.id, name: u.name || '', loginId: u.loginId || '', email: u.email || '',
-                        role: ROLE_OPTIONS.some((role) => role.value === u.role) ? u.role : 'ROLE_SALES'
+                        role: ROLE_OPTIONS.some((role) => role.value === u.role) ? u.role : 'ROLE_SALES',
+                        allowedModules: modRaw || ALL_MODULE_IDS.join(',')
                       })}>Edit</button>{' '}
                     {u.id !== userSession.userId && (
                       <button type="button" className="btn-secondary" disabled={savingUser}
@@ -442,7 +496,8 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

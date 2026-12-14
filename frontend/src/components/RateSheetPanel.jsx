@@ -32,13 +32,17 @@ export default function RateSheetPanel({
   onPanelChange,
   manualSchedule,
   eotPlateOverrides,
-  onEotPlateOverridesChange
+  onEotPlateOverridesChange,
+  selectedHoist = null,
+  primarySpecs = null,
+  additionalTechnicalSheets = []
 }) {
   const [selectedModule, setSelectedModule] = useState(() =>
     getModuleKeyForProduct(activeProductType)
   );
   const [inflationInput, setInflationInput] = useState(5);
   const [hoistMounting, setHoistMounting] = useState('hook');
+  const [manualMountingOverride, setManualMountingOverride] = useState(false);
   const [hoistMarkupPct, setHoistMarkupPct] = useState(0);
   const [malgudiBrand, setMalgudiBrand] = useState('all');
   const [includeWirePanel, setIncludeWirePanel] = useState(false);
@@ -51,7 +55,26 @@ export default function RateSheetPanel({
   // Auto-switch right-side sheet when product type changes on the left
   useEffect(() => {
     setSelectedModule(getModuleKeyForProduct(activeProductType));
+    setManualMountingOverride(false);
   }, [activeProductType]);
+
+  // Auto-sync sidebar mounting option whenever left Hoist Model dropdown changes
+  useEffect(() => {
+    setManualMountingOverride(false);
+    const lbl = String(selectedHoist?.label || '').toLowerCase();
+    if (!lbl) return;
+    if (/single hole.*2-way/i.test(lbl)) setHoistMounting('lcs_s2');
+    else if (/single hole.*4-way/i.test(lbl)) setHoistMounting('lcs_s4');
+    else if (/single hole.*6-way/i.test(lbl)) setHoistMounting('lcs_s6');
+    else if (/double hole.*4-way/i.test(lbl)) setHoistMounting('lcs_d4');
+    else if (/double hole.*6-way/i.test(lbl)) setHoistMounting('lcs_d6');
+    else if (/double hole.*2-way|\blcs\b|eye|suspension/i.test(lbl)) setHoistMounting('lcs_d2');
+    else if (/push-pull/i.test(lbl)) setHoistMounting('push');
+    else if (/manual|geared/i.test(lbl)) setHoistMounting('geared');
+    else if (/(electric|power|motor).*6-way/i.test(lbl)) setHoistMounting('electric6');
+    else if (/electric|power|motor/i.test(lbl)) setHoistMounting('electric');
+    else if (/hook/i.test(lbl)) setHoistMounting('hook');
+  }, [selectedHoist?.id, selectedHoist?.label]);
 
   const currentSheet = rateSheets[selectedModule] || DEFAULT_RATE_SHEETS[selectedModule];
 
@@ -138,6 +161,137 @@ export default function RateSheetPanel({
     }
   };
 
+  const isHoistModule = selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST';
+  const hoistEntriesData = isHoistModule ? (() => {
+    const isWire = selectedModule === 'WIRE_ROPE_HOIST';
+    const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || (isWire ? 1 : 0.25);
+    const hol = Number(rfqInputs?.hol) || (isWire ? 6 : 4);
+    const qty = Math.max(1, Number(rfqInputs?.qty) || 1);
+    const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
+    const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
+    const matchesModule = selectedModule === getModuleKeyForProduct(activeProductType);
+    const allOpts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
+    const byType = allOpts.filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
+    const filtered = (!isWire && make === 'Malgudi' && malgudiBrand !== 'all')
+      ? byType.filter((o) => (malgudiBrand === 'tej' ? /^TEJ/i.test(o.id) : /^Loadmate/i.test(o.id)))
+      : byType;
+    const matchMounting = (o) => {
+      const lbl = String(o.label || '').toLowerCase();
+      if (hoistMounting === 'lcs_s2') return /single hole.*2-way/i.test(lbl);
+      if (hoistMounting === 'lcs_s4') return /single hole.*4-way/i.test(lbl);
+      if (hoistMounting === 'lcs_s6') return /single hole.*6-way/i.test(lbl);
+      if (hoistMounting === 'lcs_d2' || hoistMounting === 'lcs') return (/double hole.*2-way|\blcs\b|eye|suspension/i.test(lbl)) && !/single hole|4-way|6-way/i.test(lbl);
+      if (hoistMounting === 'lcs_d4' || hoistMounting === 'lcs4') return /double hole.*4-way|\blcs\b.*4-way/i.test(lbl);
+      if (hoistMounting === 'lcs_d6' || hoistMounting === 'lcs6') return /double hole.*6-way|\blcs\b.*6-way/i.test(lbl);
+      if (hoistMounting === 'push') return /push-pull/i.test(lbl);
+      if (hoistMounting === 'geared') return /manual|geared/i.test(lbl);
+      if (hoistMounting === 'electric6') return /(electric|power).*6-way/i.test(lbl);
+      if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
+      return /hook/i.test(lbl);
+    };
+    const pickedFromSidebar = filtered.find((o) => matchMounting(o) && o.rate != null)
+      || filtered.find((o) => o.rate != null)
+      || filtered[0];
+    const picked = (!manualMountingOverride && matchesModule && selectedHoist
+      && (isWire ? selectedHoist.id?.startsWith('wire-rope') : !selectedHoist.id?.startsWith('wire-rope')))
+      ? selectedHoist
+      : pickedFromSidebar;
+
+    const resolveFromSpecs = (specRows, fallbackObj = {}) => {
+      const specMap = Object.fromEntries((specRows || []).map((s) => [s.key, s.value]));
+      const sModel = specMap['Model No.'] || '';
+      const sSwl = specMap['Load Capacity (SWL)'] || '';
+      const sHol = specMap['Height of Clear Lift'] || '';
+      const sMnt = specMap['Mounting'] || fallbackObj.label || '';
+      const sMakeRaw = specMap['Make'] || fallbackObj.make || '';
+      const sMake = /carl/i.test(sMakeRaw) ? 'Carlstahl' : (/malgudi|tej|loadmate/i.test(sMakeRaw) ? 'Malgudi' : make);
+      const parsedCap = Number(fallbackObj.capacity) || parseHoistCapacityTonnes(sSwl) || cap;
+      const parsedHol = Number(fallbackObj.hol) || parseFloat(String(sHol || '').replace(/[^0-9.]/g, '')) || hol;
+      const liveOpts = getQuotationHoistOptions({
+        make: sMake,
+        capacity: parsedCap,
+        lift: parsedHol,
+        flangeWidth: rfqInputs?.flangeWidth
+      }).filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
+      const mntLow = String(sMnt || '').toLowerCase();
+      const matchedOpt = (fallbackObj.id && liveOpts.find((o) => o.id === fallbackObj.id))
+        || (sModel && liveOpts.find((o) => o.id.toLowerCase().includes(sModel.toLowerCase()) || String(o.specs?.find(r => r.key === 'Model No.')?.value || '').toLowerCase() === sModel.toLowerCase()))
+        || (mntLow && liveOpts.find((o) => String(o.label || '').toLowerCase().includes(mntLow) && o.rate != null))
+        || (fallbackObj.title && liveOpts.find((o) => o.title === fallbackObj.title))
+        || null;
+      const entryCapText = parsedCap < 1 ? `${Math.round(parsedCap * 1000)} Kg` : `${parsedCap}T`;
+      const baseUnitRate = matchedOpt?.rate ?? fallbackObj.rate ?? 0;
+      const unitRate = Math.round(baseUnitRate * (1 + (Number(hoistMarkupPct) || 0) / 100));
+      return {
+        id: matchedOpt?.id || fallbackObj.id || `${sModel || fallbackObj.title || 'hoist'}-${sMnt}`,
+        title: matchedOpt?.title || fallbackObj.title || (isWire ? `Wire Rope Hoist ${entryCapText}` : `Chain Hoist ${entryCapText}`),
+        mounting: matchedOpt?.label || sMnt || '',
+        make: sMake,
+        capText: entryCapText,
+        hol: parsedHol,
+        qty: Math.max(1, Number(fallbackObj.qty) || qty),
+        baseLift: matchedOpt?.baseLift ?? fallbackObj.baseLift ?? 3,
+        baseRate: matchedOpt?.baseRate ?? fallbackObj.baseRate ?? baseUnitRate,
+        perMtr: matchedOpt?.perMtr ?? fallbackObj.perMtr ?? 0,
+        baseUnitRate,
+        unitRate
+      };
+    };
+
+    const markupMult = 1 + (Number(hoistMarkupPct) || 0) / 100;
+    const primaryPickedEntry = {
+      id: picked?.id || 'primary-hoist',
+      title: picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`),
+      mounting: picked?.label || '',
+      make,
+      capText,
+      hol,
+      qty,
+      baseLift: picked?.baseLift ?? 3,
+      baseRate: picked?.baseRate ?? picked?.rate ?? 0,
+      perMtr: picked?.perMtr ?? 0,
+      baseUnitRate: picked?.rate ?? 0,
+      unitRate: Math.round((picked?.rate ?? 0) * markupMult)
+    };
+
+    const extraSheets = (additionalTechnicalSheets || [])
+      .filter((s) => s && (s.kind === 'hoist' || /hoist/i.test(s.title || '')))
+      .filter((s) => (isWire ? /wire/i.test(s.title || s.id || '') : !/wire/i.test(s.title || s.id || '')))
+      .map((s) => resolveFromSpecs(s.specs, s));
+
+    const hasPrimarySpecModel = Boolean(
+      Array.isArray(primarySpecs) && primarySpecs.find((r) => r.key === 'Model No.' && String(r.value || '').trim())
+    );
+    const primarySpecEntry = hasPrimarySpecModel ? resolveFromSpecs(primarySpecs, { qty, hol }) : null;
+
+    const dedupe = (arr) => {
+      const seen = new Set();
+      return arr.filter((item) => {
+        const k = String(item.id || `${item.title}|${item.mounting}|${item.capText}|${item.hol}`).toLowerCase().replace(/\s+/g, '');
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    };
+
+    let entries;
+    if (extraSheets.length === 0) {
+      entries = [primaryPickedEntry];
+    } else if (primarySpecEntry) {
+      entries = dedupe([primarySpecEntry, ...extraSheets]);
+    } else if (extraSheets.length === 1) {
+      entries = dedupe([primaryPickedEntry, ...extraSheets]);
+    } else {
+      entries = dedupe(extraSheets);
+    }
+
+    const panelRate = isWire && includeWirePanel ? (currentSheet.rows?.find((r) => r.id === 'hoistPanel' || /control panel/i.test(r.name))?.rate || 0) : 0;
+    const pendantRate = isWire && includeWirePendant ? (currentSheet.rows?.find((r) => r.id === 'hoistPendant' || /pendant/i.test(r.name))?.rate || 0) : 0;
+    const hoistSubtotal = entries.reduce((sum, item) => sum + item.unitRate * item.qty, 0);
+    const totalEst = hoistSubtotal + panelRate * qty + pendantRate * qty;
+    return { isWire, cap, hol, qty, make, capText, entries, panelRate, pendantRate, totalEst };
+  })() : null;
+
   return (
     <aside className="info-card rate-sheet-panel no-print">
       <div className="card-head-row" style={{ marginBottom: '10px' }}>
@@ -183,59 +337,26 @@ export default function RateSheetPanel({
       )}
 
       {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} /> : <>
-      {(selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && (() => {
-        const isWire = selectedModule === 'WIRE_ROPE_HOIST';
-        const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || (isWire ? 1 : 0.25);
-        const hol = Number(rfqInputs?.hol) || (isWire ? 6 : 4);
-        const qty = Math.max(1, Number(rfqInputs?.qty) || 1);
-        const bay = Number(rfqInputs?.bay) || 0;
-        const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
-        const allOpts = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth });
-        const byType = allOpts.filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
-        const filtered = (!isWire && make === 'Malgudi' && malgudiBrand !== 'all')
-          ? byType.filter((o) => (malgudiBrand === 'tej' ? /^TEJ/i.test(o.id) : /^Loadmate/i.test(o.id)))
-          : byType;
-        const matchMounting = (o) => {
-          const lbl = String(o.label || '').toLowerCase();
-          if (hoistMounting === 'lcs_s2') return /single hole.*2-way/i.test(lbl);
-          if (hoistMounting === 'lcs_s4') return /single hole.*4-way/i.test(lbl);
-          if (hoistMounting === 'lcs_s6') return /single hole.*6-way/i.test(lbl);
-          if (hoistMounting === 'lcs_d2' || hoistMounting === 'lcs') return (/double hole.*2-way|\blcs\b|eye|suspension/i.test(lbl)) && !/single hole|4-way|6-way/i.test(lbl);
-          if (hoistMounting === 'lcs_d4' || hoistMounting === 'lcs4') return /double hole.*4-way|\blcs\b.*4-way/i.test(lbl);
-          if (hoistMounting === 'lcs_d6' || hoistMounting === 'lcs6') return /double hole.*6-way|\blcs\b.*6-way/i.test(lbl);
-          if (hoistMounting === 'push') return /push-pull/i.test(lbl);
-          if (hoistMounting === 'geared') return /manual|geared/i.test(lbl);
-          if (hoistMounting === 'electric6') return /(electric|power).*6-way/i.test(lbl);
-          if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
-          return /hook/i.test(lbl);
-        };
-        const picked = filtered.find((o) => matchMounting(o) && o.rate != null)
-          || filtered.find((o) => o.rate != null)
-          || filtered[0];
-        const baseUnitRate = picked?.rate ?? 0;
-        const unitRate = Math.round(baseUnitRate * (1 + (Number(hoistMarkupPct) || 0) / 100));
-        const panelRate = isWire && includeWirePanel ? (currentSheet.rows?.find((r) => r.id === 'hoistPanel' || /control panel/i.test(r.name))?.rate || 0) : 0;
-        const pendantRate = isWire && includeWirePendant ? (currentSheet.rows?.find((r) => r.id === 'hoistPendant' || /pendant/i.test(r.name))?.rate || 0) : 0;
-        const totalEst = unitRate * qty + panelRate * qty + pendantRate * qty;
-        const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
-        const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
+      {hoistEntriesData && (() => {
+        const { isWire, cap, hol, qty, make, capText, entries, panelRate, pendantRate, totalEst } = hoistEntriesData;
+        const fmt = (n) => inrRate.format(n || 0);
         return (
           <div style={{ background: 'rgba(15, 23, 42, 0.04)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '8px', padding: '10px 12px', marginBottom: '12px', fontSize: '12px' }}>
             <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px' }}>
-              {isWire ? 'Wire Rope Hoist' : 'Chain Hoist'} Costing ({capText} | {hol}m HOL | {make})
+              {isWire ? 'Wire Rope Hoist' : 'Chain Hoist'} Costing ({entries.length > 1 ? `${entries.length} Models Selected | ${make}` : `${capText} | ${hol}m HOL | ${make}`})
             </div>
             {!isWire && make === 'Malgudi' && (
               <div style={{ marginBottom: '6px' }}>
-                <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px', width: '100%' }} value={malgudiBrand} onChange={(e) => setMalgudiBrand(e.target.value)}>
+                <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px', width: '100%' }} value={malgudiBrand} onChange={(e) => { setManualMountingOverride(true); setMalgudiBrand(e.target.value); }}>
                   <option value="all">Brand / Series: All Malgudi (TEJ &amp; Loadmate)</option>
                   <option value="tej">TEJ (TCH Series)</option>
                   <option value="loadmate">Loadmate (EURO / SE Series)</option>
                 </select>
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: isWire ? '1fr 85px' : '1fr 85px', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 85px', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
               {!isWire ? (
-              <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => setHoistMounting(e.target.value)}>
+              <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => { setManualMountingOverride(true); setHoistMounting(e.target.value); }}>
                 <option value="hook">Just Hoist (Hook Mounted)</option>
                 {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>}
                 {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>}
@@ -261,17 +382,28 @@ export default function RateSheetPanel({
                 placeholder="Markup %"
               />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>
-              <span>{picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`)} × {qty}</span>
-              <strong>{fmt(unitRate * qty)}</strong>
-              {picked?.perMtr > 0 && (
-                <>
-                  <span style={{ fontSize: '11px', color: '#475569' }}>
-                    Base ({picked.baseLift}m): {fmt(picked.baseRate)} + Extra ({Math.max(0, hol - picked.baseLift)}m × {fmt(picked.perMtr)}/m)
-                  </span>
-                  <span style={{ fontSize: '11px', color: '#475569' }}>{fmt(baseUnitRate)}</span>
-                </>
-              )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '6px', columnGap: '8px' }}>
+              {entries.map((entry, idx) => (
+                <React.Fragment key={`${entry.id}-${idx}`}>
+                  <div>
+                    <span>{entries.length > 1 ? `${idx + 1}. ` : ''}{entry.title} × {entry.qty}</span>
+                    {entry.mounting && entries.length > 1 && (
+                      <div style={{ fontSize: '10.5px', color: '#64748b' }}>{entry.capText} | {entry.hol}m HOL | {entry.mounting}</div>
+                    )}
+                    {entry.perMtr > 0 && (
+                      <div style={{ fontSize: '11px', color: '#475569' }}>
+                        Base ({entry.baseLift}m): {fmt(entry.baseRate)} + Extra ({Math.max(0, entry.hol - entry.baseLift)}m × {fmt(entry.perMtr)}/m)
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <strong>{fmt(entry.unitRate * entry.qty)}</strong>
+                    {entry.perMtr > 0 && (
+                      <div style={{ fontSize: '11px', color: '#475569' }}>{fmt(entry.baseUnitRate)}</div>
+                    )}
+                  </div>
+                </React.Fragment>
+              ))}
               {isWire && (
                 <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', flexWrap: 'wrap', fontSize: '11px', marginTop: '2px' }}>
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
@@ -419,22 +551,27 @@ export default function RateSheetPanel({
               .filter(row => !panelPicker || !panelRows.includes(row) || row.id === selectedPanel)
               .filter((row) => (selectedModule !== 'CHAIN_HOIST' || (row.id !== 'cTrack' && row.id !== 'hoistPanel'))
                 && (selectedModule !== 'WIRE_ROPE_HOIST' || (row.id !== 'trolleyDrive' && row.id !== 'cTrack')))
-              .map((row) => {
-              let displayName = row.name;
-              let displayRate = row.rate;
-              if ((selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && row.id === 'hoistBase') {
-                const isWire = selectedModule === 'WIRE_ROPE_HOIST';
-                const cap = parseHoistCapacityTonnes(rfqInputs?.cap) || (isWire ? 1 : 0.25);
-                const hol = Number(rfqInputs?.hol) || (isWire ? 6 : 4);
-                const make = ['Carlstahl', 'Malgudi'].includes(rfqInputs?.hoistMake) ? rfqInputs.hoistMake : 'Malgudi';
-                const pickedList = getQuotationHoistOptions({ make, capacity: cap, lift: hol, flangeWidth: rfqInputs?.flangeWidth })
-                  .filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
-                const picked = pickedList.find((o) => o.rate != null) || pickedList[0];
-                const capText = cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`;
-                displayName = `${picked?.title || (isWire ? 'Electric Wire Rope Hoist' : 'Electric Chain Hoist')} (${capText}, ${hol}m HOL)`;
-                displayRate = picked?.rate ?? 0;
-              }
-              return (
+              .flatMap((row) => {
+                if (hoistEntriesData && row.id === 'hoistBase') {
+                  return hoistEntriesData.entries.map((entry, idx) => (
+                    <tr key={`${row.id}-${idx}`}>
+                      <td>{`${entry.title} (${entry.capText}, ${entry.hol}m HOL)`}{entry.qty > 1 ? ` × ${entry.qty}` : ''}</td>
+                      <td style={{ color: 'var(--muted-ink)', fontSize: '11px' }}>{row.unit}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        <input
+                          type="number"
+                          className="rate-cell-input"
+                          value={entry.unitRate}
+                          disabled
+                          onChange={() => {}}
+                        />
+                      </td>
+                    </tr>
+                  ));
+                }
+                const displayName = row.name;
+                const displayRate = row.rate;
+                return [(
                 <tr key={row.id}>
                   <td>{panelPicker && row.id === selectedPanel ? (
                     <strong>{displayName} · 1 per crane</strong>
@@ -451,13 +588,13 @@ export default function RateSheetPanel({
                       type="number"
                       className="rate-cell-input"
                       value={displayRate}
-                      disabled={!isAdmin || ((selectedModule === 'WIRE_ROPE_HOIST' || selectedModule === 'CHAIN_HOIST') && row.id === 'hoistBase')}
+                      disabled={!isAdmin}
                       onChange={(e) => handleRowRateChange(row.id, e.target.value)}
                     />
                   </td>
                 </tr>
-              );
-            })}
+                )];
+              })}
           </tbody>
         </table>
       </div>
@@ -474,7 +611,7 @@ export default function RateSheetPanel({
             type="button"
             className="submit-btn"
             style={{ padding: '9px 12px', fontSize: '12.5px' }}
-            onClick={() => onApplyNonEotSheet(selectedModule, currentSheet)}
+            onClick={() => onApplyNonEotSheet(selectedModule, currentSheet, hoistEntriesData?.entries || null)}
           >
             ⚡ Apply {selectedModule.replace('_', ' ')} Rates to Quote
           </button>

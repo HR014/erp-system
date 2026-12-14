@@ -122,6 +122,7 @@ public class AuthService {
                 user.getCompany().getName()
         );
         response.setCompanyProfile(CompanyProfile.from(user.getCompany()));
+        response.setAllowedModules(user.getAllowedModules());
         return response;
     }
 
@@ -234,6 +235,27 @@ public class AuthService {
 
         res.put("success", true);
         res.put("message", "Password reset request sent to Admin. Once approved, you can sign in with your new password.");
+        return res;
+    }
+
+    public Map<String, Object> changeOwnPassword(String authorization, String currentPassword, String newPassword) {
+        Map<String, Object> res = new HashMap<>();
+        User user = requireSession(authorization);
+        if (currentPassword == null || !AccountPasswords.matches(currentPassword, user.getPassword())) {
+            res.put("success", false);
+            res.put("message", "Current password is incorrect.");
+            return res;
+        }
+        String next = newPassword != null ? newPassword.trim() : "";
+        if (next.length() < 4 || next.length() > 128) {
+            res.put("success", false);
+            res.put("message", "New password must be between 4 and 128 characters.");
+            return res;
+        }
+        user.setPassword(AccountPasswords.hash(next));
+        userRepository.save(user);
+        res.put("success", true);
+        res.put("message", "Password updated successfully.");
         return res;
     }
 

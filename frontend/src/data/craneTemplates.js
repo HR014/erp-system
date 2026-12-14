@@ -1,4 +1,9 @@
-import { CARLSTAHL_HOIST_DATA, getEotPlateDimensions, getEotMainPlateWeight } from './eotCostingMaster.js';
+import {
+  CARLSTAHL_HOIST_DATA,
+  DEFAULT_MASTER_RATES,
+  computeEotCostingMaster,
+  getEotPlateDimensions
+} from './eotCostingMaster.js';
 
 const UPPER_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -143,20 +148,21 @@ function getMalgudiHoistSpec(isDoubleGirder, capacity) {
 }
 
 export function getEotHoistPricing({ isDoubleGirder, capacity, hol, hoistMake }) {
-  const rateCapacity = [1, 2, 3, 5, 7.5, 10, 15].reduce((nearest, option) =>
-    Math.abs(option - capacity) < Math.abs(nearest - capacity) ? option : nearest
-  );
-  const rateLift = hol <= 6 ? 6 : hol <= 9 ? 9 : 12;
-  const basePrice = HOIST_CATALOG[hoistMake]?.[rateCapacity]?.[rateLift] ?? 466372;
-  const model = hoistMake === 'Carlstahl'
-    ? CARLSTAHL_HOIST_DATA.find((row) => row.capKg === rateCapacity * 1000)?.model
-    : getMalgudiHoistSpec(isDoubleGirder, capacity)?.model;
-
+  const cap = Number(capacity) || 5;
+  const lift = Number(hol) || 6;
+  const master = computeEotCostingMaster({
+    craneType: isDoubleGirder ? 'DG EOT' : 'SG EOT',
+    capacity: cap,
+    span: 10,
+    hol: lift,
+    hoistMake: hoistMake || 'Malgudi',
+    noOfCranes: 1
+  });
   return {
-    model,
-    rateCapacity,
-    rateLift,
-    unitPrice: isDoubleGirder ? Math.round(basePrice * 1.65) : basePrice
+    model: master.hoist.model,
+    rateCapacity: cap,
+    rateLift: master.hoist.appliedHol,
+    unitPrice: master.hoist.hoistPriceUsed
   };
 }
 
@@ -191,7 +197,7 @@ export function calculateEotCosting({
   includeLoadCell = false,
   includeRrc = false,
   includeAntiCollision = false,
-  profitMarginPct = 30,
+  profitMarginPct = 35,
   plateOverrides = {},
   customSheet = null
 }) {
@@ -205,48 +211,84 @@ export function calculateEotCosting({
   const lift = Number(hol) || 9;
   const bay = Number(bayLength) || 0;
   const craneQty = Number(qty) || 1;
+  const typeLabel = isDoubleGirder ? 'DG EOT' : 'SG EOT';
 
-  // 1. Girder Steel Weight estimation (based on Malgudi Admin Rate Sheet)
-  const steelRatePerKg =
-    getRate('steelMaterial', 65) +
-    getRate('fabricationLabour', 25) +
-    getRate('shotBlasting', 8) +
-    getRate('steelTransport', 2);
-  const singleGirderKgPerMtr = 110 + cap * 14 + sp * 4.5;
-  const girderCount = isDoubleGirder ? 2 : 1;
-  const nominalGirderWeight = singleGirderKgPerMtr * sp * girderCount;
-  const plates = getEotPlateDimensions(isDoubleGirder ? 'DG EOT' : 'SG EOT', cap, sp, plateOverrides);
-  const plateWeight = getEotMainPlateWeight(plates.dimensions, sp, girderCount);
-  const basePlateWeight = getEotMainPlateWeight(plates.base, sp, girderCount);
-  // Adjust the existing estimate by the change in main plate weight.
-  const girderWtKg = (Number.isFinite(plateWeight)
-    ? (plates.reference ? Math.max(0, nominalGirderWeight + plateWeight - basePlateWeight) : plateWeight)
-    : nominalGirderWeight) * 1.05;
-  const girderCost = girderWtKg * steelRatePerKg;
+  const inputMargin = Number(profitMarginPct);
+  const marginPct = profitMarginPct === '' || profitMarginPct == null || !Number.isFinite(inputMargin)
+    ? DEFAULT_MASTER_RATES.profitMarginPct
+    : inputMargin;
 
-  // Maintenance Platform (required on DGEOT, optional short platform on SGEOT)
-  const platformWtKg = isDoubleGirder ? sp * 75 * 1.05 : 367.5;
-  const platformCost = platformWtKg * steelRatePerKg;
+  // Apply only explicit admin deltas over default rate-sheet baseline so Master Excel rates remain intact by default
+  const defaultSheetSteel = { steelMaterial: 65, fabricationLabour: 25, shotBlasting: 8, steelTransport: 2 };
+  const matDelta = getRate('steelMaterial', 65) - defaultSheetSteel.steelMaterial;
+  const labDelta = getRate('fabricationLabour', 25) - defaultSheetSteel.fabricationLabour;
+  const shotDelta = getRate('shotBlasting', 8) - defaultSheetSteel.shotBlasting;
+  const trpDelta = getRate('steelTransport', 2) - defaultSheetSteel.steelTransport;
 
-  // End Carriage Fabrication
-  const endCarriageCost = (30000 + sp * 1100) * (isDoubleGirder ? 1.35 : 1);
+  const applySteelDelta = (band) => ({
+    material: Math.max(0, band.material + matDelta),
+    labour: Math.max(0, band.labour + labDelta),
+    shot: Math.max(0, band.shot + shotDelta),
+    transport: Math.max(0, band.transport + trpDelta)
+  });
 
-  // 2. Hoist lookup and 3. wheel block lookup
-  const { rateCapacity, unitPrice: hoistCost } = getEotHoistPricing({ isDoubleGirder, capacity: cap, hol: lift, hoistMake });
+  const plates = getEotPlateDimensions(typeLabel, cap, sp, plateOverrides);
+  const masterRates = {
+    ...DEFAULT_MASTER_RATES,
+    profitMarginPct: marginPct,
+    sgGirder: applySteelDelta(DEFAULT_MASTER_RATES.sgGirder),
+    sgPlatform: applySteelDelta(DEFAULT_MASTER_RATES.sgPlatform),
+    sgEndCarriage: applySteelDelta(DEFAULT_MASTER_RATES.sgEndCarriage),
+    dgGirder: applySteelDelta(DEFAULT_MASTER_RATES.dgGirder),
+    dgPlatform: applySteelDelta(DEFAULT_MASTER_RATES.dgPlatform),
+    dgEndCarriage: applySteelDelta(DEFAULT_MASTER_RATES.dgEndCarriage)
+  };
+
+  const master = computeEotCostingMaster({
+    craneType: typeLabel,
+    capacity: cap,
+    span: sp,
+    hol: lift,
+    runwayLength: bay,
+    noOfCranes: craneQty,
+    hoistMake: hoistMake || 'Malgudi',
+    wheelBlockMake: hoistMake || 'Malgudi',
+    gantryIsmb: gantrySection,
+    railSize: railSection,
+    busbarMake,
+    overrideFlangeW: plates.dimensions?.topWidth,
+    overrideTopThk: plates.dimensions?.topThickness,
+    overrideBotThk: plates.dimensions?.bottomThickness,
+    overrideWebH: plates.dimensions?.webHeight,
+    overrideWebThk: plates.dimensions?.webThickness
+  }, masterRates);
+
+  // 1-3. Structural Fabrication, Platform, End Carriage, Hoist & Wheel Block from updated Master Engine
+  const girderCost = master.girder.cost;
+  const platformCost = master.platform.cost;
+  const endCarriageCost = master.endCarriage.cost + master.endCarriage.machiningCost;
+  const hoistCost = master.hoist.hoistPriceUsed;
+  const wheelBlockCost = master.wheelBlock.price + master.wheelBlock.ltWheelMachiningCost;
+  const wbDia = Number(String(master.wheelBlock.size || '160').replace(/\D+/g, '')) || 160;
+  const rateCapacity = [1, 2, 3, 5, 7.5, 10, 15].reduce((nearest, option) =>
+    Math.abs(option - cap) < Math.abs(nearest - cap) ? option : nearest
+  );
   const motorSpec = MOTOR_RATINGS[rateCapacity] || MOTOR_RATINGS[5];
-  const wbDia = isDoubleGirder ? Math.max(160, motorSpec.wheelDia) : motorSpec.wheelDia;
-  const wheelBlockEntry = WHEEL_BLOCK_CATALOG[wbDia] || WHEEL_BLOCK_CATALOG[160];
-  const wheelBlockCost = hoistMake === 'Carlstahl' ? wheelBlockEntry.carlstahl : wheelBlockEntry.malgudi;
 
-  // 4. Electricals, VFD Panel & Safety (pulled from Admin Rate Sheet)
+  // 4. Electricals, VFD Panel & Safety (honoring quotation scope toggles & admin rate sheet overrides)
   const panel = eotPanelChoice(isDoubleGirder, cap, panelChoice);
-  const vfdPanelCost = panel === 'none' ? 0 : getRate(panel, panel === 'vfdPanelDg' ? 165000 : 95000);
-  const limitsPendantCost = limitsPendant ? getRate('limitsPendant', 12000) : 0;
-  const festoonCableCost = festoonCable ? sp * getRate('festoonCable', 5000) : 0;
-  const currentCollectorCost = currentCollector ? getRate('currentCollector', 6000) : 0;
-  const loadCellCost = includeLoadCell ? getRate('loadCell', 75000) : 0;
-  const rrcCost = includeRrc ? getRate('rrc', 45000) : 0;
-  const antiCollisionCost = includeAntiCollision ? getRate('antiCollision', 15000) : 0;
+  const defaultPanelCost = panel === 'vfdPanelDg'
+    ? (hoistMake === 'Carlstahl' && isDoubleGirder ? 165000 : 165000)
+    : 95000;
+  const vfdPanelCost = panel === 'none' ? 0 : getRate(panel, defaultPanelCost);
+  const limitsPendantCost = limitsPendant ? getRate('limitsPendant', DEFAULT_MASTER_RATES.limitSwitchesPendant) : 0;
+  const festoonCableCost = festoonCable
+    ? sp * getRate('festoonCable', DEFAULT_MASTER_RATES.cablePerM + DEFAULT_MASTER_RATES.cableTrackPerM)
+    : 0;
+  const currentCollectorCost = currentCollector ? getRate('currentCollector', DEFAULT_MASTER_RATES.currentCollector) : 0;
+  const loadCellCost = includeLoadCell ? getRate('loadCell', DEFAULT_MASTER_RATES.loadCellRate) : 0;
+  const rrcCost = includeRrc ? getRate('rrc', DEFAULT_MASTER_RATES.rrcRate) : 0;
+  const antiCollisionCost = includeAntiCollision ? getRate('antiCollision', DEFAULT_MASTER_RATES.antiCollisionRate) : 0;
 
   const rawCraneCost =
     girderCost +
@@ -262,13 +304,9 @@ export function calculateEotCosting({
     rrcCost +
     antiCollisionCost;
 
-  const inputMargin = Number(profitMarginPct);
-  const marginPct = profitMarginPct === '' || profitMarginPct == null || !Number.isFinite(inputMargin)
-    ? 30
-    : inputMargin;
   const craneUnitSellingPrice = Math.round(rawCraneCost * (1 + marginPct / 100));
-  const craneWeightTon = Number(((girderWtKg + platformWtKg + 950) / 1000).toFixed(2));
-  const wheelLoadTon = Number(((craneWeightTon * 0.42) + cap * 0.38).toFixed(2));
+  const craneWeightTon = master.summary.totalCraneWeightTon;
+  const wheelLoadTon = master.summary.wheelLoadTon;
 
   // 5. Runway / Gantry / Busbar / Rail / I&C
   const runwayRailMtrs = bay * 2;

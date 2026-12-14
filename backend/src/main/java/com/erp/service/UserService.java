@@ -18,6 +18,7 @@ import java.util.Set;
 public class UserService {
     private static final Set<String> SUPPORTED_ROLES = Set.of(
             "ROLE_SALES", "ROLE_SERVICE", "ROLE_OPERATIONS_MANAGER", "ROLE_DESIGN", "ROLE_ACCOUNTS", "ROLE_ADMIN");
+    private static final Set<String> SUPPORTED_MODULES = Set.of("home", "quotations", "costing", "overview");
 
     private final UserRepository userRepository;
     private final CompanyRepository companyRepository;
@@ -118,5 +119,13 @@ public class UserService {
         target.setLoginId(login);
         target.setEmail(email);
         target.setRole(input.getRole());
+        if (input.getAllowedModules() != null) {
+            String cleaned = java.util.Arrays.stream(input.getAllowedModules().split(","))
+                    .map(String::trim)
+                    .filter(SUPPORTED_MODULES::contains)
+                    .distinct()
+                    .collect(java.util.stream.Collectors.joining(","));
+            target.setAllowedModules(cleaned);
+        }
     }
 }

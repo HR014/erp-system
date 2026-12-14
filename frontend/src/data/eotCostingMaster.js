@@ -1,18 +1,24 @@
 // MALGUDI EOT CRANE COSTING MASTER – SG / DG EOT
-// Exact engineering weights, hoist lookup, girder sizing, wheel block & option A/B pricing
+// Synchronized with updated 2026-27 SGEOT / DGEOT Costing Dashboard, Crane Reference, Price Reference & Workings
 
 export const DEFAULT_MASTER_RATES = {
   profitMarginPct: 35,
   steelDensity: 7.86,
   scrapPct: 5,
   machiningCostPerCrane: 2000,
+  roundBarMaterialRate: 0,
+  heatTreatmentRate: 0,
+  turningPct: 35,
+  gearCuttingPct: 30,
+  endCarriageTransportBasis: 'as_template',
   sgGirder: { material: 70, labour: 25, shot: 8, transport: 2 },
   sgPlatform: { material: 70, labour: 25, shot: 8, transport: 2 },
   sgEndCarriage: { material: 56, labour: 25, shot: 3, transport: 5 },
   dgGirder: { material: 65, labour: 25, shot: 5, transport: 5 },
   dgPlatform: { material: 65, labour: 25, shot: 5, transport: 5 },
   dgEndCarriage: { material: 65, labour: 25, shot: 5, transport: 5 },
-  panelCost: 165000,
+  panelCost: 165000, // Malgudi (B32)
+  panelCostCarlstahl: 65000, // Carlstahl (C32)
   limitSwitchesPendant: 12000,
   loadCellRate: 75000,
   rrcRate: 45000,
@@ -34,6 +40,7 @@ export const DEFAULT_MASTER_RATES = {
   carlstahlHoistEscalationPct: 0
 };
 
+// GIRDER SIZING fallback table (Type, Capacity MT, Span up to m, Flange, TopThk, BotThk, WebH, WebThk)
 export const GIRDER_SIZING_TABLE = [
   { type: 'SG EOT', cap: 1, spanUpTo: 7, flangeW: 350, topThk: 8, botThk: 12, webH: 450, webThk: 6 },
   { type: 'SG EOT', cap: 1, spanUpTo: 10, flangeW: 350, topThk: 8, botThk: 12, webH: 550, webThk: 6 },
@@ -65,61 +72,212 @@ export const GIRDER_SIZING_TABLE = [
   { type: 'SG EOT', cap: 10, spanUpTo: 16, flangeW: 350, topThk: 10, botThk: 16, webH: 1000, webThk: 6 },
   { type: 'SG EOT', cap: 10, spanUpTo: 20, flangeW: 450, topThk: 12, botThk: 20, webH: 1000, webThk: 6 },
   { type: 'SG EOT', cap: 10, spanUpTo: 30, flangeW: 450, topThk: 12, botThk: 22, webH: 1250, webThk: 6 },
-  { type: 'DG EOT', cap: 5, spanUpTo: 15, flangeW: 300, topThk: 8, botThk: 8, webH: 625, webThk: 6 },
-  { type: 'DG EOT', cap: 5, spanUpTo: 30, flangeW: 375, topThk: 8, botThk: 10, webH: 1000, webThk: 6 },
-  { type: 'DG EOT', cap: 7.5, spanUpTo: 15, flangeW: 300, topThk: 8, botThk: 10, webH: 750, webThk: 6 },
-  { type: 'DG EOT', cap: 7.5, spanUpTo: 30, flangeW: 412, topThk: 8, botThk: 12, webH: 1000, webThk: 6 },
-  { type: 'DG EOT', cap: 10, spanUpTo: 15, flangeW: 312, topThk: 10, botThk: 10, webH: 750, webThk: 6 },
-  { type: 'DG EOT', cap: 10, spanUpTo: 30, flangeW: 625, topThk: 18, botThk: 10, webH: 2000, webThk: 8 },
   { type: 'DG EOT', cap: 15, spanUpTo: 13, flangeW: 250, topThk: 10, botThk: 6, webH: 750, webThk: 6 },
   { type: 'DG EOT', cap: 15, spanUpTo: 15, flangeW: 350, topThk: 14, botThk: 10, webH: 1000, webThk: 6 },
-  { type: 'DG EOT', cap: 15, spanUpTo: 30, flangeW: 500, topThk: 16, botThk: 14, webH: 1250, webThk: 8 }
+  { type: 'DG EOT', cap: 10, spanUpTo: 30, flangeW: 625, topThk: 18, botThk: 10, webH: 2000, webThk: 8 }
+];
+
+// CRANE REFERENCE exact lookup rows: [type, cap, span, webH, webThk, flangeW, topThk, botThk, wheelBase]
+export const CRANE_REFERENCE_ROWS = [
+  ['SG EOT', 3, 5, 450, 4, 315, 8, 12, '130 1.8 M'],
+  ['SG EOT', 3, 6, 450, 4, 315, 8, 12, '130 1.8 M'],
+  ['SG EOT', 3, 7, 450, 4, 315, 8, 12, '130 1.8 M'],
+  ['SG EOT', 3, 8, 550, 0, 315, 8, 12, '130 1.8 M'],
+  ['SG EOT', 3, 9, 550, 0, 315, 8, 12, '130 2.4 M'],
+  ['SG EOT', 3, 10, 550, 0, 315, 8, 12, '130 2.4 M'],
+  ['SG EOT', 3, 11, 550, 0, 315, 8, 12, '130 2.4 M'],
+  ['SG EOT', 3, 12, 625, 0, 315, 8, 12, '130 2.4 M'],
+  ['SG EOT', 3, 13, 625, 0, 315, 8, 12, '130 2.4 M'],
+  ['SG EOT', 3, 14, 750, 4, 315, 8, 12, '130 2.4 M'],
+  ['SG EOT', 3, 15, 750, 4, 315, 8, 12, '160 3.5 M'],
+  ['SG EOT', 3, 16, 750, 4, 315, 8, 12, '160 3.5 M'],
+  ['SG EOT', 3, 17, 750, 0, 315, 8, 12, '160 3.5 M'],
+  ['SG EOT', 3, 18, 750, 0, 350, 8, 12, '160 3.5 M'],
+  ['SG EOT', 3, 19, 900, 0, 350, 8, 12, '160 3.5 M'],
+  ['SG EOT', 3, 20, 900, 0, 350, 8, 12, '160 3.5 M'],
+  ['SG EOT', 3, 21, 1000, 0, 415, 8, 12, '160 4.2 M'],
+  ['SG EOT', 3, 22, 1000, 4, 412, 5, 10, '160 4.2 M'],
+  ['SG EOT', 3, 25, 1000, 0, 415, 8, 12, '160 4.2 M'],
+  ['SG EOT', 3, 28, 1250, 0, 450, 8, 12, '200 4.0 M'],
+  ['SG EOT', 3, 30, 1250, 0, 575, 8, 12, '200 4.0 M'],
+  ['SG EOT', 5, 4, 450, 0, 315, 10, 16, '130 1.8 M'],
+  ['SG EOT', 5, 8, 450, 0, 315, 10, 16, '130 1.8 M'],
+  ['SG EOT', 5, 10, 550, 0, 315, 8, 8, '130 1.8 M'],
+  ['SG EOT', 5, 11, 550, 0, 315, 12, 12, '130 2.5 M'],
+  ['SG EOT', 5, 13, 750, 0, 315, 14, 14, '160 2.5M'],
+  ['SG EOT', 5, 15, 720, 0, 315, 16, 16, '160 3.5M'],
+  ['SG EOT', 5, 18, 1000, 0, 315, 14, 14, '160 3.5M'],
+  ['SG EOT', 5, 20, 1000, 0, 315, 14, 14, '160 3.5M'],
+  ['SG EOT', 5, 24, 1250, 0, 415, 12, 12, '200 4.2 M'],
+  ['SG EOT', 5, 28, 1250, 0, 450, 16, 16, '200 4.2 M'],
+  ['SG EOT', 5, 30, 1250, 0, 550, 12, 12, '200 4.2 M'],
+  ['SG EOT', 7.5, 8, 550, 0, 315, 10, 10, '160 1.8 M'],
+  ['SG EOT', 7.5, 9, 625, 0, 315, 10, 10, '160 1.8 M'],
+  ['SG EOT', 7.5, 10, 750, 0, 315, 10, 10, '160 1.8 M'],
+  ['SG EOT', 7.5, 11, 750, 0, 315, 12, 12, '160 2.5 M'],
+  ['SG EOT', 7.5, 13, 900, 0, 350, 12, 12, '200 2.5 M'],
+  ['SG EOT', 7.5, 15, 1000, 0, 350, 14, 14, '200 3.5 M'],
+  ['SG EOT', 7.5, 17, 1000, 0, 415, 14, 14, '200 3.5 M'],
+  ['SG EOT', 7.5, 20, 1000, 0, 415, 18, 18, '200 3.5 M'],
+  ['SG EOT', 7.5, 24, 1250, 0, 415, 20, 20, '250 4.2 M'],
+  ['SG EOT', 7.5, 27, 1250, 0, 450, 22, 22, '250 4.2 M'],
+  ['SG EOT', 7.5, 30, 1250, 0, 525, 20, 20, '250 4.2 M'],
+  ['SG EOT', 10, 8, 550, 0, 315, 10, 10, '200 1.8 M'],
+  ['SG EOT', 10, 9, 750, 0, 315, 10, 10, '200 1.8 M'],
+  ['SG EOT', 10, 10, 750, 0, 350, 10, 10, '200 1.8 M'],
+  ['SG EOT', 10, 11, 750, 0, 350, 12, 12, '250 2.5 M'],
+  ['SG EOT', 10, 13, 900, 0, 350, 14, 14, '250 2.5 M'],
+  ['SG EOT', 10, 15, 1000, 0, 360, 16, 16, '250 3.5 M'],
+  ['SG EOT', 10, 19, 1000, 0, 415, 18, 18, '250 3.5 M'],
+  ['SG EOT', 10, 22, 1250, 0, 415, 20, 20, '250 4.2 M'],
+  ['SG EOT', 10, 25, 1250, 0, 450, 22, 22, '250 4.2 M'],
+  ['SG EOT', 10, 28, 1250, 0, 525, 20, 20, '320 4.2 M'],
+  ['SG EOT', 10, 30, 1325, 0, 575, 20, 20, '320 4.2 M'],
+  ['DG EOT', 5, 10, 625, 6, 250, 6, 6, '160 3.0 M'],
+  ['DG EOT', 5, 11, 625, 4, 250, 4, 4, '160 3.0 M'],
+  ['DG EOT', 5, 12, 625, 6, 250, 6, 6, '160 3.0 M'],
+  ['DG EOT', 5, 13, 625, 6, 300, 5, 6, '160 3.0 M'],
+  ['DG EOT', 5, 15, 750, 4, 300, 5, 6, '160 3.0 M'],
+  ['DG EOT', 5, 18, 750, 4, 330, 5, 8, '160 3.0 M'],
+  ['DG EOT', 5, 19, 750, 4, 375, 6, 8, '160 3.0 M'],
+  ['DG EOT', 5, 22, 1000, 4, 412, 5, 6, '160 3.5 M'],
+  ['DG EOT', 5, 25, 1000, 4, 412, 5, 8, '200 4.0 M'],
+  ['DG EOT', 7.5, 10, 625, 6, 250, 5, 6, '160 3.0 M'],
+  ['DG EOT', 7.5, 11, 625, 6, 250, 5, 8, '160 3.0 M'],
+  ['DG EOT', 7.5, 12, 750, 6, 250, 5, 8, '160 3.0 M'],
+  ['DG EOT', 7.5, 14, 750, 6, 300, 5, 8, '160 3.0 M'],
+  ['DG EOT', 7.5, 15, 750, 6, 300, 5, 10, '160 3.0 M'],
+  ['DG EOT', 7.5, 17, 750, 6, 375, 6, 10, '200 3.0 M'],
+  ['DG EOT', 7.5, 19, 1000, 6, 375, 5, 6, '200 3.0 M'],
+  ['DG EOT', 7.5, 21, 1000, 6, 375, 5, 8, '200 3.5 M'],
+  ['DG EOT', 7.5, 22, 1000, 6, 412, 6, 8, '200 3.5 M'],
+  ['DG EOT', 7.5, 25, 1000, 4, 412, 6, 12, '200 4.0 M'],
+  ['DG EOT', 10, 10, 625, 5, 250, 5, 8, '200X4 3.0 M'],
+  ['DG EOT', 10, 11, 625, 5, 250, 6, 10, '200X4 3.0 M'],
+  ['DG EOT', 10, 12, 750, 5, 250, 6, 8, '200X4 3.0 M'],
+  ['DG EOT', 10, 13, 750, 5, 250, 6, 10, '200X4 3.0 M'],
+  ['DG EOT', 10, 14, 750, 5, 312, 5, 10, '200X4 3.0 M'],
+  ['DG EOT', 10, 15, 1000, 5, 312, 5, 6, '200X4 3.0 M'],
+  ['DG EOT', 10, 16, 1000, 5, 312, 5, 8, '250X4 3.0 M'],
+  ['DG EOT', 10, 18, 1000, 5, 330, 5, 10, '250X4 3.0 M'],
+  ['DG EOT', 10, 19, 1000, 5, 375, 5, 8, '250X4 3.0 M'],
+  ['DG EOT', 10, 21, 1000, 5, 375, 5, 12, '250X4 3.5 M'],
+  ['DG EOT', 10, 23, 1000, 5, 412, 6, 12, '250X4 4.0 M'],
+  ['DG EOT', 10, 24, 1250, 5, 450, 6, 8, '250X4 4.0 M'],
+  ['DG EOT', 10, 26, 1250, 5, 500, 6, 8, '250X4 4.5 M'],
+  ['DG EOT', 10, 28, 1250, 5, 500, 6, 12, '250X4 4.5 M'],
+  ['DG EOT', 10, 30, 1250, 5, 500, 6, 14, '250X4 5.0 M'],
+  ['DG EOT', 15, 11, 750, 5, 250, 6, 12, '250X4 3.0 M'],
+  ['DG EOT', 15, 15, 1000, 5, 312, 5, 10, '250X4 3.0 M'],
+  ['DG EOT', 15, 18, 1000, 5, 330, 8, 16, '250X4 3.0 M'],
+  ['DG EOT', 15, 20, 1000, 5, 375, 8, 16, '250X4 3.5 M'],
+  ['DG EOT', 15, 24, 1250, 6, 500, 6, 10, '200X8 2.0 M'],
+  ['DG EOT', 15, 29, 1250, 6, 500, 8, 18, '200X8 2.0 M'],
+  ['DG EOT', 15, 33, 1250, 6, 500, 10, 20, '200X8 2.0 M'],
+  ['DG EOT', 20, 11, 750, 6, 250, 8, 16, '320X4 3.0 M'],
+  ['DG EOT', 20, 15, 1000, 6, 315, 6, 14, '320X4 3.0 M'],
+  ['DG EOT', 20, 19, 1000, 6, 412, 10, 16, '320X4 3.0 M'],
+  ['DG EOT', 20, 22, 1250, 6, 412, 6, 16, '320X4 3.5 M'],
+  ['DG EOT', 20, 25, 1250, 6, 500, 8, 16, '250X8 2.0 M'],
+  ['DG EOT', 20, 28, 1500, 6, 500, 8, 16, '250X8 2.0 M'],
+  ['DG EOT', 20, 30, 1500, 6, 550, 8, 16, '250X8 2.0 M'],
+  ['DG EOT', 30, 14, 1000, 6, 412, 8, 12, '250X8 2.0 M'],
+  ['DG EOT', 30, 20, 1250, 6, 500, 10, 12, '320X8 2.0 M'],
+  ['DG EOT', 30, 26, 1500, 6, 550, 8, 16, '320X8 2.0 M'],
+  ['DG EOT', 30, 30, 1500, 6, 625, 12, 18, '320X8 2.0 M'],
+  ['DG EOT', 40, 18, 1250, 6, 500, 12, 16, '320X8 2.0 M'],
+  ['DG EOT', 40, 22, 1500, 6, 550, 10, 16, '320X8 2.0 M'],
+  ['DG EOT', 40, 26, 1500, 6, 625, 12, 20, '400X8 2.0 M'],
+  ['DG EOT', 40, 30, 1500, 8, 625, 16, 25, '400X8 2.0 M'],
+  ['DG EOT', 50, 18, 1250, 6, 550, 14, 18, '400X8 2.0 M'],
+  ['DG EOT', 50, 24, 1500, 6, 625, 16, 20, '400X8 2.0 M'],
+  ['DG EOT', 50, 30, 2000, 8, 625, 10, 20, '400X8 2.0 M']
+];
+
+export const LT_WHEEL_BANDS = [
+  { type: 'SG EOT', cap: 2, upTo: 12, wheelD: 100, ltKw: 0.37, wheelF: 100 },
+  { type: 'SG EOT', cap: 2, upTo: 18, wheelD: 100, ltKw: 0.75, wheelF: 160 },
+  { type: 'SG EOT', cap: 2, upTo: 30, wheelD: 100, ltKw: 1.1, wheelF: 200 },
+  { type: 'SG EOT', cap: 3, upTo: 12, wheelD: 100, ltKw: 0.37, wheelF: 100 },
+  { type: 'SG EOT', cap: 3, upTo: 18, wheelD: 100, ltKw: 0.75, wheelF: 160 },
+  { type: 'SG EOT', cap: 3, upTo: 30, wheelD: 100, ltKw: 1.1, wheelF: 200 },
+  { type: 'SG EOT', cap: 5, upTo: 12, wheelD: 100, ltKw: 0.37, wheelF: 100 },
+  { type: 'SG EOT', cap: 5, upTo: 18, wheelD: 100, ltKw: 0.75, wheelF: 160 },
+  { type: 'SG EOT', cap: 5, upTo: 30, wheelD: 100, ltKw: 1.1, wheelF: 200 },
+  { type: 'SG EOT', cap: 7.5, upTo: 12, wheelD: 140, ltKw: 0.75, wheelF: 160 },
+  { type: 'SG EOT', cap: 7.5, upTo: 18, wheelD: 140, ltKw: 1.1, wheelF: 200 },
+  { type: 'SG EOT', cap: 7.5, upTo: 30, wheelD: 140, ltKw: 1.5, wheelF: 250 },
+  { type: 'SG EOT', cap: 10, upTo: 12, wheelD: 140, ltKw: 0.75, wheelF: 160 },
+  { type: 'SG EOT', cap: 10, upTo: 18, wheelD: 140, ltKw: 1.1, wheelF: 200 },
+  { type: 'SG EOT', cap: 10, upTo: 30, wheelD: 140, ltKw: 1.5, wheelF: 250 },
+  { type: 'DG EOT', cap: 5, upTo: 12, wheelD: 112, ltKw: 0.37, wheelF: 130 },
+  { type: 'DG EOT', cap: 5, upTo: 18, wheelD: 112, ltKw: 0.75, wheelF: 160 },
+  { type: 'DG EOT', cap: 5, upTo: 30, wheelD: 112, ltKw: 1.1, wheelF: 200 },
+  { type: 'DG EOT', cap: 7.5, upTo: 12, wheelD: 125, ltKw: 0.37, wheelF: 130 },
+  { type: 'DG EOT', cap: 7.5, upTo: 18, wheelD: 125, ltKw: 0.75, wheelF: 160 },
+  { type: 'DG EOT', cap: 7.5, upTo: 30, wheelD: 125, ltKw: 1.1, wheelF: 200 },
+  { type: 'DG EOT', cap: 10, upTo: 12, wheelD: 125, ltKw: 0.37, wheelF: 100 },
+  { type: 'DG EOT', cap: 10, upTo: 18, wheelD: 125, ltKw: 0.75, wheelF: 160 },
+  { type: 'DG EOT', cap: 10, upTo: 30, wheelD: 125, ltKw: 1.1, wheelF: 200 },
+  { type: 'DG EOT', cap: 15, upTo: 12, wheelD: 180, ltKw: 0.75, wheelF: 160 },
+  { type: 'DG EOT', cap: 15, upTo: 18, wheelD: 180, ltKw: 1.1, wheelF: 200 },
+  { type: 'DG EOT', cap: 15, upTo: 30, wheelD: 180, ltKw: 1.5, wheelF: 260 },
+  { type: 'DG EOT', cap: 20, upTo: 12, wheelD: 250, ltKw: 0.75, wheelF: 160 },
+  { type: 'DG EOT', cap: 20, upTo: 18, wheelD: 250, ltKw: 1.1, wheelF: 200 },
+  { type: 'DG EOT', cap: 20, upTo: 30, wheelD: 250, ltKw: 1.5, wheelF: 260 },
+  { type: 'DG EOT', cap: 25, upTo: 12, wheelD: 250, ltKw: 0.75, wheelF: 160 },
+  { type: 'DG EOT', cap: 25, upTo: 18, wheelD: 250, ltKw: 1.1, wheelF: 200 },
+  { type: 'DG EOT', cap: 25, upTo: 30, wheelD: 250, ltKw: 1.5, wheelF: 260 },
+  { type: 'DG EOT', cap: 30, upTo: 12, wheelD: 250, ltKw: 1.5, wheelF: 250 },
+  { type: 'DG EOT', cap: 30, upTo: 30, wheelD: 250, ltKw: 2.2, wheelF: 300 },
+  { type: 'DG EOT', cap: 40, upTo: 12, wheelD: 250, ltKw: 1.5, wheelF: 250 },
+  { type: 'DG EOT', cap: 40, upTo: 30, wheelD: 250, ltKw: 2.2, wheelF: 300 }
 ];
 
 export const CARLSTAHL_HOIST_DATA = [
-  { capKg: 500, hol: 6, wb: 560, hd: 100, wt: 270, price: 315417, model: 'CLH 0.5' },
-  { capKg: 500, hol: 9, wb: 655, hd: 150, wt: 280, price: 331378, model: 'CLH 0.5' },
-  { capKg: 500, hol: 12, wb: 750, hd: 200, wt: 285, price: 353639, model: 'CLH 0.5' },
-  { capKg: 500, hol: 18, wb: 940, hd: 300, wt: 310, price: 379261, model: 'CLH 0.5' },
-  { capKg: 500, hol: 24, wb: 1130, hd: 400, wt: 325, price: 404883, model: 'CLH 0.5' },
-  { capKg: 1000, hol: 6, wb: 560, hd: 100, wt: 270, price: 328111, model: 'CLH 01' },
-  { capKg: 1000, hol: 9, wb: 655, hd: 150, wt: 280, price: 344828, model: 'CLH 01' },
-  { capKg: 1000, hol: 12, wb: 750, hd: 200, wt: 285, price: 369343, model: 'CLH 01' },
-  { capKg: 1000, hol: 18, wb: 940, hd: 300, wt: 310, price: 396015, model: 'CLH 01' },
-  { capKg: 1000, hol: 24, wb: 1130, hd: 400, wt: 325, price: 422856, model: 'CLH 01' },
-  { capKg: 1600, hol: 6, wb: 560, hd: 100, wt: 270, price: 339910, model: 'CLH 1.5' },
-  { capKg: 1600, hol: 9, wb: 655, hd: 150, wt: 280, price: 363305, model: 'CLH 1.5' },
-  { capKg: 1600, hol: 12, wb: 750, hd: 200, wt: 285, price: 386700, model: 'CLH 1.5' },
-  { capKg: 1600, hol: 18, wb: 940, hd: 300, wt: 310, price: 413456, model: 'CLH 1.5' },
-  { capKg: 1600, hol: 24, wb: 1130, hd: 400, wt: 325, price: 440213, model: 'CLH 1.5' },
-  { capKg: 2000, hol: 6, wb: 760, hd: 100, wt: 375, price: 346147, model: 'CLH 02' },
-  { capKg: 2000, hol: 9, wb: 950, hd: 150, wt: 405, price: 368408, model: 'CLH 02' },
-  { capKg: 2000, hol: 12, wb: 1140, hd: 210, wt: 435, price: 390669, model: 'CLH 02' },
-  { capKg: 3000, hol: 6, wb: 760, hd: 100, wt: 375, price: 374087, model: 'CLH 03' },
-  { capKg: 3000, hol: 9, wb: 950, hd: 150, wt: 405, price: 397482, model: 'CLH 03' },
-  { capKg: 3000, hol: 12, wb: 1140, hd: 210, wt: 435, price: 420877, model: 'CLH 03' },
-  { capKg: 3000, hol: 15, wb: 1350, hd: 250, wt: 480, price: 529512, model: 'CLH 03' },
-  { capKg: 3000, hol: 18, wb: 1560, hd: 300, wt: 500, price: 552813, model: 'CLH 03' },
-  { capKg: 3000, hol: 21, wb: 1760, hd: 350, wt: 520, price: 576234, model: 'CLH 03' },
-  { capKg: 3000, hol: 24, wb: 1960, hd: 400, wt: 540, price: 599546, model: 'CLH 03' },
-  { capKg: 5000, hol: 6, wb: 760, hd: 100, wt: 480, price: 454108, model: 'CLH 05' },
-  { capKg: 5000, hol: 9, wb: 950, hd: 150, wt: 520, price: 477503, model: 'CLH 05' },
-  { capKg: 5000, hol: 12, wb: 1140, hd: 210, wt: 560, price: 500898, model: 'CLH 05' },
-  { capKg: 5000, hol: 15, wb: 1300, hd: 250, wt: 570, price: 622003, model: 'CLH 05' },
-  { capKg: 5000, hol: 18, wb: 1480, hd: 300, wt: 600, price: 652554, model: 'CLH 05' },
-  { capKg: 5000, hol: 21, wb: 1660, hd: 350, wt: 620, price: 679755, model: 'CLH 05' },
-  { capKg: 5000, hol: 24, wb: 1840, hd: 400, wt: 650, price: 707107, model: 'CLH 05' },
-  { capKg: 7500, hol: 6, wb: 870, hd: 100, wt: 925, price: 727717, model: 'CLH 7' },
-  { capKg: 7500, hol: 9, wb: 1050, hd: 150, wt: 975, price: 755564, model: 'CLH 7' },
-  { capKg: 7500, hol: 12, wb: 1230, hd: 200, wt: 1025, price: 783422, model: 'CLH 7' },
-  { capKg: 7500, hol: 18, wb: 1610, hd: 300, wt: 1150, price: 839137, model: 'CLH 7' },
-  { capKg: 10000, hol: 6, wb: 870, hd: 100, wt: 950, price: 788953, model: 'CLH 10' },
-  { capKg: 10000, hol: 9, wb: 1050, hd: 150, wt: 1000, price: 816800, model: 'CLH 10' },
-  { capKg: 10000, hol: 12, wb: 1230, hd: 200, wt: 1050, price: 844658, model: 'CLH 10' },
-  { capKg: 10000, hol: 18, wb: 1610, hd: 300, wt: 1175, price: 900373, model: 'CLH 10' },
-  { capKg: 15000, hol: 6, wb: 1090, hd: 150, wt: 1150, price: 1236316, model: 'CLH 11' },
-  { capKg: 15000, hol: 8, wb: 1270, hd: 200, wt: 1200, price: 1283917, model: 'CLH 11' },
-  { capKg: 15000, hol: 12, wb: 1650, hd: 300, wt: 1300, price: 1364376, model: 'CLH 11' }
+  { capKg: 500, hol: 6, wb: 560, hd: 100, wt: 270, price: 315416.85, model: 'CLH 0.5' },
+  { capKg: 500, hol: 9, wb: 655, hd: 150, wt: 280, price: 331377.9, model: 'CLH 0.5' },
+  { capKg: 500, hol: 12, wb: 750, hd: 200, wt: 285, price: 353638.95, model: 'CLH 0.5' },
+  { capKg: 500, hol: 18, wb: 940, hd: 300, wt: 310, price: 379261.05, model: 'CLH 0.5' },
+  { capKg: 500, hol: 24, wb: 1130, hd: 400, wt: 325, price: 404883.15, model: 'CLH 0.5' },
+  { capKg: 1000, hol: 6, wb: 560, hd: 100, wt: 270, price: 328110.85, model: 'CLH 01' },
+  { capKg: 1000, hol: 9, wb: 655, hd: 150, wt: 280, price: 344827.9, model: 'CLH 01' },
+  { capKg: 1000, hol: 12, wb: 750, hd: 200, wt: 285, price: 369343.3, model: 'CLH 01' },
+  { capKg: 1000, hol: 18, wb: 940, hd: 300, wt: 310, price: 396015.4, model: 'CLH 01' },
+  { capKg: 1000, hol: 24, wb: 1130, hd: 400, wt: 325, price: 422855.5, model: 'CLH 01' },
+  { capKg: 1600, hol: 6, wb: 560, hd: 100, wt: 270, price: 339910.2, model: 'CLH 1.5' },
+  { capKg: 1600, hol: 9, wb: 655, hd: 150, wt: 280, price: 363305.25, model: 'CLH 1.5' },
+  { capKg: 1600, hol: 12, wb: 750, hd: 200, wt: 285, price: 386700.3, model: 'CLH 1.5' },
+  { capKg: 1600, hol: 18, wb: 940, hd: 300, wt: 310, price: 413456.4, model: 'CLH 1.5' },
+  { capKg: 1600, hol: 24, wb: 1130, hd: 400, wt: 325, price: 440212.5, model: 'CLH 1.5' },
+  { capKg: 2000, hol: 6, wb: 760, hd: 100, wt: 375, price: 346147.2, model: 'CLH 02' },
+  { capKg: 2000, hol: 9, wb: 950, hd: 150, wt: 405, price: 368408.25, model: 'CLH 02' },
+  { capKg: 2000, hol: 12, wb: 1140, hd: 210, wt: 435, price: 390669.3, model: 'CLH 02' },
+  { capKg: 3000, hol: 6, wb: 760, hd: 100, wt: 375, price: 374087.2, model: 'CLH 03' },
+  { capKg: 3000, hol: 9, wb: 950, hd: 150, wt: 405, price: 397482.25, model: 'CLH 03' },
+  { capKg: 3000, hol: 12, wb: 1140, hd: 210, wt: 435, price: 420877.3, model: 'CLH 03' },
+  { capKg: 3000, hol: 15, wb: 1350, hd: 250, wt: 480, price: 529512.35, model: 'CLH 03' },
+  { capKg: 3000, hol: 18, wb: 1560, hd: 300, wt: 500, price: 552813.4, model: 'CLH 03' },
+  { capKg: 3000, hol: 21, wb: 1760, hd: 350, wt: 520, price: 576234.45, model: 'CLH 03' },
+  { capKg: 3000, hol: 24, wb: 1960, hd: 400, wt: 540, price: 599545.5, model: 'CLH 03' },
+  { capKg: 5000, hol: 6, wb: 760, hd: 100, wt: 480, price: 454108.2, model: 'CLH 05' },
+  { capKg: 5000, hol: 9, wb: 950, hd: 150, wt: 520, price: 477503.25, model: 'CLH 05' },
+  { capKg: 5000, hol: 12, wb: 1140, hd: 210, wt: 560, price: 500898.3, model: 'CLH 05' },
+  { capKg: 5000, hol: 15, wb: 1300, hd: 250, wt: 570, price: 622003.35, model: 'CLH 05' },
+  { capKg: 5000, hol: 18, wb: 1480, hd: 300, wt: 600, price: 652554.4, model: 'CLH 05' },
+  { capKg: 5000, hol: 21, wb: 1660, hd: 350, wt: 620, price: 679755.45, model: 'CLH 05' },
+  { capKg: 5000, hol: 24, wb: 1840, hd: 400, wt: 650, price: 707106.5, model: 'CLH 05' },
+  { capKg: 7500, hol: 6, wb: 870, hd: 100, wt: 925, price: 727717.2, model: 'CLH 7' },
+  { capKg: 7500, hol: 9, wb: 1050, hd: 150, wt: 975, price: 755564.25, model: 'CLH 7' },
+  { capKg: 7500, hol: 12, wb: 1230, hd: 200, wt: 1025, price: 783421.8, model: 'CLH 7' },
+  { capKg: 7500, hol: 18, wb: 1610, hd: 300, wt: 1150, price: 839136.9, model: 'CLH 7' },
+  { capKg: 10000, hol: 6, wb: 870, hd: 100, wt: 950, price: 788953.2, model: 'CLH 10' },
+  { capKg: 10000, hol: 9, wb: 1050, hd: 150, wt: 1000, price: 816800.25, model: 'CLH 10' },
+  { capKg: 10000, hol: 12, wb: 1230, hd: 200, wt: 1050, price: 844657.8, model: 'CLH 10' },
+  { capKg: 10000, hol: 18, wb: 1610, hd: 300, wt: 1175, price: 900372.9, model: 'CLH 10' },
+  { capKg: 15000, hol: 6, wb: 1090, hd: 150, wt: 1150, price: 1236316.2, model: 'CLH 11' },
+  { capKg: 15000, hol: 8, wb: 1270, hd: 200, wt: 1200, price: 1283916.9, model: 'CLH 11' },
+  { capKg: 15000, hol: 12, wb: 1650, hd: 300, wt: 1300, price: 1364376.3, model: 'CLH 11' }
 ];
 
 export const MALGUDI_HOIST_DATA = [
@@ -141,6 +299,32 @@ export const MALGUDI_HOIST_DATA = [
   { capKg: 10000, hol: 6, model: 'UMH-H-ICB-10', reeving: '4/1', liftSpeed: '3.75 Mtr/Min', ctSpeed: '15 Mtr/Min', price: 355000, wt: 950 },
   { capKg: 10000, hol: 9, model: 'UMH-H-ICB-10', reeving: '4/1', liftSpeed: '3.75 Mtr/Min', ctSpeed: '15 Mtr/Min', price: 370000, wt: 1000 },
   { capKg: 10000, hol: 12, model: 'UMH-H-ICB-10', reeving: '4/1', liftSpeed: '3.75 Mtr/Min', ctSpeed: '15 Mtr/Min', price: 385000, wt: 1050 }
+];
+
+// Direct DG EOT Crab / Hoist Price Reference (Malgudi Modular Crab NORD + Carlstahl Crab)
+export const PRICE_REFERENCE_DG = [
+  { capT: 5, carlstahlPrice: 565700, carlstahlHol: 6, nordWt: 900, nordPrice: 407000, elec: 71300, mhKw: 4, ctKw: 0.25 },
+  { capT: 7.5, carlstahlPrice: 762400, carlstahlHol: 6, nordWt: 1100, nordPrice: 490000, elec: 74700, mhKw: 5.5, ctKw: 0.37 },
+  { capT: 10, carlstahlPrice: 883000, carlstahlHol: 6, nordWt: 1300, nordPrice: 550000, elec: 89200, mhKw: 9.2, ctKw: 0.37 },
+  { capT: 12.5, carlstahlPrice: null, carlstahlHol: 6, nordWt: null, nordPrice: null, elec: 91700, mhKw: 9.2, ctKw: 0.75 },
+  { capT: 15, carlstahlPrice: 1122000, carlstahlHol: 8, nordWt: 2000, nordPrice: 840000, elec: 93200, mhKw: 11, ctKw: 0.75 },
+  { capT: 20, carlstahlPrice: 1806000, carlstahlHol: 6, nordWt: 2500, nordPrice: 1035000, elec: 120200, mhKw: 15, ctKw: 1.1 },
+  { capT: 25, carlstahlPrice: 2058500, carlstahlHol: 6, nordWt: 3200, nordPrice: 1135000, elec: 160300, mhKw: 18.5, ctKw: 1.1 },
+  { capT: 30, carlstahlPrice: 2113000, carlstahlHol: 6.7, nordWt: 4500, nordPrice: 1525000, elec: 160300, mhKw: 18.5, ctKw: 1.1 },
+  { capT: 40, carlstahlPrice: null, carlstahlHol: 8, nordWt: 6000, nordPrice: 1250000, elec: 375400, mhKw: 15, ctKw: 1.5 },
+  { capT: 50, carlstahlPrice: null, carlstahlHol: 8, nordWt: 7500, nordPrice: 1450000, elec: 384800, mhKw: 15, ctKw: 2.2 }
+];
+
+export const CARLSTAHL_CRAB_SPECS = [
+  { capKg: 5000, model: 'CLHD 05-16', stdLift: 9, gauge: 1250, wt: 660, hd: 150, wb: 1000, rope: '8 mm', falls: '4/1', mhKw: '4', liftSpeed: '1–4', ctKw: '0.37 (2 Nos)', ctSpeed: '5–20' },
+  { capKg: 7500, model: 'CLHD 05-16', stdLift: 9, gauge: 1400, wt: 965, hd: 150, wb: 1000, rope: '11 mm', falls: '4/1', mhKw: '7.5', liftSpeed: '1.2–4.7', ctKw: '0.55 (2 Nos)', ctSpeed: '5–20' },
+  { capKg: 10000, model: 'CLHD 05-16', stdLift: 9, gauge: 1400, wt: 980, hd: 150, wb: 1000, rope: '11 mm', falls: '4/1', mhKw: '9.2', liftSpeed: '1.2–4.7', ctKw: '0.55 (2 Nos)', ctSpeed: '5–20' },
+  { capKg: 16000, model: 'CLHD 05-16', stdLift: 8, gauge: 1400, wt: 1620, hd: 150, wb: 1250, rope: '14 mm', falls: '4/1', mhKw: '15', liftSpeed: '1.2–4.7', ctKw: '0.75 (2 Nos)', ctSpeed: '5–20' },
+  { capKg: 20000, model: 'CLHD 20', stdLift: 8, gauge: 1800, wt: 2490, hd: 135, wb: 1250, rope: '14 mm', falls: '6/1', mhKw: '15', liftSpeed: '0.75~3', ctKw: '1.1 (x 2 Nos.)', ctSpeed: '5–20' },
+  { capKg: 25000, model: 'CLHD 25', stdLift: 8, gauge: 1800, wt: 2490, hd: 135, wb: 1250, rope: '14 mm', falls: '6/1', mhKw: '15', liftSpeed: '0.75~3', ctKw: '1.1 (x 2 Nos.)', ctSpeed: '5–20' },
+  { capKg: 30000, model: 'CR 20', stdLift: 6.7, gauge: 1800, wt: 2720, hd: 130, wb: 1520, rope: '16.2 mm', falls: '6/1', mhKw: '15', liftSpeed: '0.6~2.47', ctKw: '1.5 (x 2 Nos)', ctSpeed: '5–20' },
+  { capKg: 40000, model: 'CR 32 (4 fall)', stdLift: 8, gauge: 2240, wt: 3789, hd: 170, wb: 1520, rope: '22 mm', falls: '4/1', mhKw: '30', liftSpeed: '0.93~3.7', ctKw: '2.2 (x 2 Nos)', ctSpeed: '5–20' },
+  { capKg: 50000, model: 'CR 32 (6 fall)', stdLift: 8, gauge: 2500, wt: 5610, hd: 157, wb: 1750, rope: '22 mm', falls: '6/1', mhKw: '24', liftSpeed: '0.6~2.47', ctKw: '2.2 (x 2 Nos)', ctSpeed: '5–20' }
 ];
 
 export const DG_TROLLEY_UPLIFT = {
@@ -184,29 +368,29 @@ export const RAIL_MASTER = {
 };
 
 export const CRANE_MOTOR_RATINGS_MASTER = [
-  { type: 'SG EOT', cap: 2, hoistKw: '1.5', hoistSpeed: '0.33 / 4', ctKw: '0.25 or 0.37', ctSpeed: '5 × 15', ltKw: '0.37 × 2', ltSpeed: '5 × 15' },
+  { type: 'SG EOT', cap: 2, hoistKw: '1.5', hoistSpeed: '0.33', ctKw: '0.25 or 0.37', ctSpeed: '5 × 15', ltKw: '0.37 × 2', ltSpeed: '5 × 15' },
   { type: 'SG EOT', cap: 3, hoistKw: '2.2', hoistSpeed: '3 / 1', ctKw: '0.25 or 0.37', ctSpeed: '5 × 15', ltKw: '0.37 × 2 (15 m span)', ltSpeed: '5 × 15' },
-  { type: 'SG EOT', cap: 5, hoistKw: '4.0', hoistSpeed: '0.33 / 3.75', ctKw: '0.37', ctSpeed: '5 × 15', ltKw: '0.37 × 2 (upto 10 m) / 0.75 (10–20 m span)', ltSpeed: '5 × 15' },
+  { type: 'SG EOT', cap: 5, hoistKw: '4', hoistSpeed: '0.33', ctKw: '0.37', ctSpeed: '5 × 15', ltKw: '0.37 × 2 (upto 10 m) / 0.75 (10–20 m span)', ltSpeed: '5 × 15' },
   { type: 'SG EOT', cap: 7.5, hoistKw: '5.5', hoistSpeed: '1 / 3', ctKw: '0.75', ctSpeed: '5 × 15', ltKw: '0.75 (upto 12 m) / 1.5 × 2 (> 12 m)', ltSpeed: '5 × 15' },
   { type: 'SG EOT', cap: 10, hoistKw: '7.5', hoistSpeed: '1 / 3', ctKw: '0.75', ctSpeed: '5 × 15', ltKw: '0.75 (upto 12 m) / 1.5 × 2 (> 12 m)', ltSpeed: '5 × 15' },
-  { type: 'DG EOT', cap: 5, hoistKw: '4.0', hoistSpeed: '0.33 / 4', ctKw: '0.37 × 2', ctSpeed: '5 × 15', ltKw: '0.37 × 2 (upto 10 m) / 0.75 (10–20 m span)', ltSpeed: '5 × 15' },
+  { type: 'DG EOT', cap: 5, hoistKw: '4', hoistSpeed: '0.33', ctKw: '0.37 × 2', ctSpeed: '5 × 15', ltKw: '0.37 × 2 (upto 10 m) / 0.75 (10–20 m span)', ltSpeed: '5 × 15' },
   { type: 'DG EOT', cap: 7.5, hoistKw: '5.5', hoistSpeed: '1 / 3', ctKw: '0.37 × 2', ctSpeed: '5 × 15', ltKw: '0.75 × 2 (upto 12 m) / 1.5 × 2 (> 12 m)', ltSpeed: '5 × 15' },
   { type: 'DG EOT', cap: 10, hoistKw: '7.5', hoistSpeed: '1 / 3', ctKw: '0.37 × 2', ctSpeed: '5 × 15', ltKw: '0.75 × 2 (upto 12 m) / 1.5 × 2 (> 12 m)', ltSpeed: '5 × 15' }
 ];
 
 export const UNISON_HOIST_SPECS_MASTER = [
-  { type: 'SG EOT', cap: 1, rope: '6 mm, 6X19 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.6 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '1.1 Kw. - 1 No.', ctMotor: '0.18 Kw. - 1 No.', ctWheel: 'Dia.80 mm, Single Flange.' },
-  { type: 'SG EOT', cap: 2, rope: '8 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '4 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '2.2 Kw. - 1 No.', ctMotor: '0.37 Kw. - 1 No.', ctWheel: 'Dia.100 mm, Single Flange.' },
-  { type: 'SG EOT', cap: 3, rope: '8 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '4 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '3.0 Kw. - 1 No.', ctMotor: '0.37 Kw. - 1 No.', ctWheel: 'Dia.100 mm, Single Flange.' },
-  { type: 'SG EOT', cap: 5, rope: '10 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.75 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '4.0 Kw. - 1 No.', ctMotor: '0.55 Kw. - 1 No.', ctWheel: 'Dia.125 mm, Single Flange.' },
-  { type: 'SG EOT', cap: 7.5, rope: '12 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.5 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '5.5 Kw. - 1 No.', ctMotor: '0.55 Kw. - 1 No.', ctWheel: 'Dia.160 mm, Single Flange.' },
-  { type: 'SG EOT', cap: 10, rope: '14 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.5 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '7.5 Kw. - 1 No.', ctMotor: '0.37 Kw. - 2 Nos.', ctWheel: 'Dia.160 mm, Single Flange.' },
-  { type: 'DG EOT', cap: 2, rope: '8 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '4 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '2.2 Kw. - 1 No.', ctMotor: '0.18 Kw. - 2 Nos.', ctWheel: 'Dia.100 mm, Double Flange.' },
-  { type: 'DG EOT', cap: 3, rope: '8 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '4 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '3.0 Kw. - 1 No.', ctMotor: '0.18 Kw. - 2 Nos.', ctWheel: 'Dia.100 mm, Double Flange.' },
-  { type: 'DG EOT', cap: 5, rope: '10 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '4 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '4.0 Kw. - 1 No.', ctMotor: '0.37 Kw. - 2 Nos.', ctWheel: 'Dia.130 mm, Double Flange.' },
-  { type: 'DG EOT', cap: 7.5, rope: '12 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.5 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '5.5 Kw. - 1 No.', ctMotor: '0.37 Kw. - 2 Nos.', ctWheel: 'Dia.130 mm, Double Flange.' },
-  { type: 'DG EOT', cap: 10, rope: '14 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.5 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '7.5 Kw. - 1 No.', ctMotor: '0.37 Kw. - 2 Nos.', ctWheel: 'Dia.130 mm, Double Flange.' },
-  { type: 'DG EOT', cap: 15, rope: '18 mm, 6X36 Construction, Steel Core.', falls: '4 Falls.', hoistSpeed: '3.5 Mtr. / Min.', ctSpeed: '15 Mtr. / Min.', hoistMotor: '11.0 Kw. - 1 No.', ctMotor: '0.75 Kw. - 2 Nos.', ctWheel: 'Dia.160 mm, Double Flange.' }
+  { type: 'SG EOT', cap: 1, model: 'Modular crab', rope: '6 mm', falls: '4', hoistSpeed: '3.6 m/min', ctSpeed: '15 m/min', hoistMotor: '1.1 x 1', ctMotor: '0.18 x 1', ctWheel: 'Dia.80 mm, Single Flange.' },
+  { type: 'SG EOT', cap: 2, model: 'Modular crab', rope: '8 mm', falls: '4', hoistSpeed: '4 m/min', ctSpeed: '15 m/min', hoistMotor: '2.2 x 1', ctMotor: '0.37 x 1', ctWheel: 'Dia.100 mm, Single Flange.' },
+  { type: 'SG EOT', cap: 3, model: 'Modular crab', rope: '8 mm', falls: '4', hoistSpeed: '4 m/min', ctSpeed: '15 m/min', hoistMotor: '3.0 x 1', ctMotor: '0.37 x 1', ctWheel: 'Dia.100 mm, Single Flange.' },
+  { type: 'SG EOT', cap: 5, model: 'Modular crab', rope: '10 mm', falls: '4', hoistSpeed: '3.75 m/min', ctSpeed: '15 m/min', hoistMotor: '4.0 x 1', ctMotor: '0.55 x 1', ctWheel: 'Dia.125 mm, Single Flange.' },
+  { type: 'SG EOT', cap: 7.5, model: 'Modular crab', rope: '12 mm', falls: '4', hoistSpeed: '3.5 m/min', ctSpeed: '15 m/min', hoistMotor: '5.5 x 1', ctMotor: '0.55 x 1', ctWheel: 'Dia.160 mm, Single Flange.' },
+  { type: 'SG EOT', cap: 10, model: 'Modular crab', rope: '14 mm', falls: '4', hoistSpeed: '3.5 m/min', ctSpeed: '15 m/min', hoistMotor: '7.5 x 1', ctMotor: '0.37 x 2', ctWheel: 'Dia.160 mm, Single Flange.' },
+  { type: 'DG EOT', cap: 2, model: 'Modular crab', rope: '8 mm', falls: '4', hoistSpeed: '4 m/min', ctSpeed: '15 m/min', hoistMotor: '2.2 x 1', ctMotor: '0.18 x 2', ctWheel: 'Dia.100 mm, Double Flange.' },
+  { type: 'DG EOT', cap: 3, model: 'Modular crab', rope: '8 mm', falls: '4', hoistSpeed: '4 m/min', ctSpeed: '15 m/min', hoistMotor: '3.0 x 1', ctMotor: '0.18 x 2', ctWheel: 'Dia.100 mm, Double Flange.' },
+  { type: 'DG EOT', cap: 5, model: 'Modular crab', rope: '10 mm', falls: '4', hoistSpeed: '3.75 m/min', ctSpeed: '15 m/min', hoistMotor: '4.0 x 1', ctMotor: '0.37 x 2', ctWheel: 'Dia.130 mm, Double Flange.' },
+  { type: 'DG EOT', cap: 7.5, model: 'Modular crab', rope: '12 mm', falls: '4', hoistSpeed: '3.5 m/min', ctSpeed: '15 m/min', hoistMotor: '5.5 x 1', ctMotor: '0.37 x 2', ctWheel: 'Dia.130 mm, Double Flange.' },
+  { type: 'DG EOT', cap: 10, model: 'Modular crab', rope: '14 mm', falls: '4', hoistSpeed: '3.5 m/min', ctSpeed: '15 m/min', hoistMotor: '7.5 x 1', ctMotor: '0.37 x 2', ctWheel: 'Dia.130 mm, Double Flange.' },
+  { type: 'DG EOT', cap: 15, model: 'Modular crab', rope: '18 mm', falls: '4', hoistSpeed: '3.25 m/min', ctSpeed: '15 m/min', hoistMotor: '11.0 x 1', ctMotor: '0.75 x 2', ctWheel: 'Dia.160 mm, Double Flange.' }
 ];
 
 function autoWheelBlockSize(capacityMt) {
@@ -218,11 +402,35 @@ function autoWheelBlockSize(capacityMt) {
 }
 
 export function getEotGirderSection(craneType, capacity, span) {
-  const rows = GIRDER_SIZING_TABLE.filter((row) => row.type === craneType)
-    .sort((first, second) => first.cap - second.cap || first.spanUpTo - second.spanUpTo);
-  const selectedCapacity = (rows.find((row) => row.cap >= capacity) ?? rows.at(-1)).cap;
-  const spanBands = rows.filter((row) => row.cap === selectedCapacity);
-  return spanBands.find((row) => row.spanUpTo >= span) ?? spanBands.at(-1);
+  // Prefer exact/next match from Crane Reference table, filling any missing web thickness from Girder Sizing
+  const refRows = CRANE_REFERENCE_ROWS
+    .filter((r) => r[0] === craneType)
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  const refCap = (refRows.find((r) => r[1] >= capacity) ?? refRows.at(-1))?.[1];
+  const refCand = refRows.filter((r) => r[1] === refCap);
+  const refRow = refCand.find((r) => r[2] >= span) ?? refCand.at(-1);
+
+  const sizingRows = GIRDER_SIZING_TABLE
+    .filter((row) => row.type === craneType)
+    .sort((a, b) => a.cap - b.cap || a.spanUpTo - b.spanUpTo);
+  const sizingCap = (sizingRows.find((r) => r.cap >= capacity) ?? sizingRows.at(-1))?.cap;
+  const sizingCand = sizingRows.filter((r) => r.cap === sizingCap);
+  const fallback = sizingCand.find((r) => r.spanUpTo >= span) ?? sizingCand.at(-1) ?? GIRDER_SIZING_TABLE[0];
+
+  if (refRow && refRow[1] >= capacity && refRow[2] >= span) {
+    return {
+      source: 'Reference',
+      cap: refRow[1],
+      spanUpTo: refRow[2],
+      webH: refRow[3] || fallback.webH,
+      webThk: refRow[4] || fallback.webThk,
+      flangeW: refRow[5] || fallback.flangeW,
+      topThk: refRow[6] || fallback.topThk,
+      botThk: refRow[7] || fallback.botThk,
+      wheelBase: refRow[8] || ''
+    };
+  }
+  return { ...fallback, source: 'Girder Sizing', wheelBase: refRow?.[8] || '' };
 }
 
 export function getEotPlateDimensions(craneType, capacity, span, overrides = {}) {
@@ -254,29 +462,60 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
   const capKg = Math.round(cap * 1000);
   const span = Number(inputs.span) || 10;
   const reqHol = Number(inputs.hol) || 6;
-  const runwayLen = Number(inputs.runwayLength) || 40;
+  const runwayLen = inputs.runwayLength !== undefined && inputs.runwayLength !== '' ? Number(inputs.runwayLength) : 40;
   const qty = Number(inputs.noOfCranes) || 1;
   const colSpacing = Number(inputs.columnSpacing) || 6;
 
-  // 1. Hoist Lookup (HOL rounded up to available standard HOL)
-  const hoistTable = inputs.hoistMake === 'Carlstahl' ? CARLSTAHL_HOIST_DATA : MALGUDI_HOIST_DATA;
-  const capMatches = hoistTable.filter((h) => h.capKg >= capKg).sort((a, b) => a.capKg - b.capKg);
-  const targetCapKg = capMatches.length ? capMatches[0].capKg : hoistTable[hoistTable.length - 1].capKg;
-  const holCandidates = hoistTable.filter((h) => h.capKg === targetCapKg).sort((a, b) => a.hol - b.hol);
-  const pickedHoist = holCandidates.find((h) => h.hol >= reqHol) || holCandidates[holCandidates.length - 1];
-
+  // 1. Hoist Selection
+  // DG EOT uses direct Modular Crab (NORD) or Carlstahl Crab Price Reference; SG EOT uses Hoist Data rounded up by HOL.
   const escalationPct =
     inputs.hoistMake === 'Carlstahl'
       ? (Number(rates.carlstahlHoistEscalationPct) || 0)
       : (Number(rates.malgudiHoistEscalationPct) || 0);
-  const dgUplift = isDG ? (DG_TROLLEY_UPLIFT[targetCapKg] || 0) : 0;
+
+  let pickedHoist;
+  let dgUplift = 0;
+
+  if (isDG) {
+    const priceRef = PRICE_REFERENCE_DG.find((p) => p.capT >= cap) || PRICE_REFERENCE_DG[PRICE_REFERENCE_DG.length - 1];
+    if (inputs.hoistMake === 'Carlstahl') {
+      const crabSpec = CARLSTAHL_CRAB_SPECS.find((c) => c.capKg >= capKg) || CARLSTAHL_CRAB_SPECS[CARLSTAHL_CRAB_SPECS.length - 1];
+      const baseList = priceRef.carlstahlPrice || 883000;
+      pickedHoist = {
+        hol: Math.max(reqHol, crabSpec.stdLift),
+        model: crabSpec.model,
+        price: baseList,
+        wt: crabSpec.wt,
+        wb: crabSpec.wb,
+        hd: crabSpec.hd
+      };
+    } else {
+      const nordWt = priceRef.nordWt || 1300;
+      const nordPrice = priceRef.nordPrice || 550000;
+      pickedHoist = {
+        hol: reqHol,
+        model: 'Modular crab',
+        price: nordPrice,
+        wt: nordWt,
+        wb: 'n/a',
+        hd: 'n/a'
+      };
+    }
+  } else {
+    const hoistTable = inputs.hoistMake === 'Carlstahl' ? CARLSTAHL_HOIST_DATA : MALGUDI_HOIST_DATA;
+    const capMatches = hoistTable.filter((h) => h.capKg >= capKg).sort((a, b) => a.capKg - b.capKg);
+    const targetCapKg = capMatches.length ? capMatches[0].capKg : hoistTable[hoistTable.length - 1].capKg;
+    const holCandidates = hoistTable.filter((h) => h.capKg === targetCapKg).sort((a, b) => a.hol - b.hol);
+    pickedHoist = holCandidates.find((h) => h.hol >= reqHol) || holCandidates[holCandidates.length - 1];
+  }
+
   const autoHoistPrice = Math.round(pickedHoist.price * (1 + escalationPct / 100) * (1 + dgUplift));
   const hoistPriceUsed =
     inputs.hoistPriceOverride !== '' && inputs.hoistPriceOverride !== undefined && Number(inputs.hoistPriceOverride) > 0
       ? Number(inputs.hoistPriceOverride)
       : autoHoistPrice;
 
-  // 2. Girder Section Lookup
+  // 2. Girder Section Lookup (Crane Reference + Girder Sizing fallback)
   const baseGirder = getEotGirderSection(typeLabel, cap, span);
 
   const flangeW = Number(inputs.overrideFlangeW) || baseGirder.flangeW;
@@ -285,7 +524,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
   const webH = Number(inputs.overrideWebH) || baseGirder.webH;
   const webThk = Number(inputs.overrideWebThk) || baseGirder.webThk;
 
-  // 3. Weights (Exact Master Sheet Formulas)
+  // 3. Weights (Exact Updated Workings Formulas)
   const density = Number(rates.steelDensity) || 7.86;
   const scrapFactor = 1 + (Number(rates.scrapPct) || 5) / 100;
   const spanMm = span * 1000;
@@ -315,28 +554,36 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
   const platformRatePerKg = platformRates.material + platformRates.labour + platformRates.shot + platformRates.transport;
   const platformCost = platformWt * platformRatePerKg;
 
-  // End Carriage (standard plate sum = 395.559216 kg per set)
-  const oneSetEcWt = 395.559216;
+  // End Carriage (exact plate sum = 481.0312454 kg per set)
+  // As template formula: H * (mat + lab + shot + 1) + (transport * sets)
+  const oneSetEcWt = 481.0312454;
   const totalEcWt = oneSetEcWt * scrapFactor * endCarriageSets;
   const ecRates = isDG ? rates.dgEndCarriage : rates.sgEndCarriage;
-  const ecFabRate = ecRates.material + ecRates.labour + ecRates.shot + (isDG ? ecRates.transport : 1);
-  const ecTransportFlat = isDG ? 0 : (415.3371768 * (ecRates.transport - 1) - 1661.3487 + 1661.35 * 0); // matches template 85/kg * wt
-  const ecCost = isDG
+  const ecCost = rates.endCarriageTransportBasis === 'per_kg'
     ? totalEcWt * (ecRates.material + ecRates.labour + ecRates.shot + ecRates.transport)
-    : totalEcWt * (ecRates.material + ecRates.labour + ecRates.shot + 1) + 4; // 415.337 * 85 + 0 ~ 35308.66
+    : totalEcWt * (ecRates.material + ecRates.labour + ecRates.shot + 1) + ecRates.transport * endCarriageSets;
   const machiningCost = Number(rates.machiningCostPerCrane) || 2000;
+
+  // LT Wheel Round Bar (152.5557225 kg raw weight; rate is 0 when wheel blocks are bought out)
+  const roundBarRawWt = 152.5557225;
+  const roundBarRate = Number(rates.roundBarMaterialRate) || 0;
+  const ltWheelMachiningCost = roundBarRate > 0
+    ? roundBarRawWt * (roundBarRate + (Number(rates.heatTreatmentRate) || 0)) * (1 + (Number(rates.turningPct) || 35) / 100 + (Number(rates.gearCuttingPct) || 30) / 100)
+    : 0;
 
   // Wheel Block
   const wbSize = inputs.wheelBlockSize && inputs.wheelBlockSize !== 'Auto' ? inputs.wheelBlockSize : autoWheelBlockSize(cap);
   const wbRow = WHEEL_BLOCK_TABLE.find((w) => w.size === wbSize) || WHEEL_BLOCK_TABLE[0];
   const wbPrice = inputs.wheelBlockMake === 'Carlstahl' ? wbRow.carlstahlPrice : wbRow.malgudiPrice;
 
-  // Electrical & Accessories
+  // Electrical & Accessories (Panel cost: 165,000 for Malgudi / 65,000 for Carlstahl)
   const loadCellQty = Number(inputs.loadCellQty) || 0;
   const rrcQty = Number(inputs.rrcQty) || 0;
   const antiCollisionQty = Number(inputs.antiCollisionQty) || 0;
 
-  const panelCost = Number(rates.panelCost) || 165000;
+  const panelCost = inputs.hoistMake === 'Carlstahl'
+    ? (Number(rates.panelCostCarlstahl) || 65000)
+    : (Number(rates.panelCost) || 165000);
   const limitPendant = Number(rates.limitSwitchesPendant) || 12000;
   const loadCellCost = loadCellQty * (Number(rates.loadCellRate) || 75000);
   const rrcCost = rrcQty * (Number(rates.rrcRate) || 45000);
@@ -347,17 +594,19 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
   const electricalExclHoist = panelCost + limitPendant + loadCellCost + rrcCost + cableCost + cableTrackCost + collectorCost + antiCollisionCost;
 
   // Crane Cost & Selling Price
-  const companyCost = girderCost + platformCost + ecCost + machiningCost + wbPrice + hoistPriceUsed + electricalExclHoist;
+  const companyCost = girderCost + platformCost + ecCost + machiningCost + ltWheelMachiningCost + wbPrice + hoistPriceUsed + electricalExclHoist;
   const companyCostExclHoist = companyCost - hoistPriceUsed;
-  const marginMult = 1 + (Number(rates.profitMarginPct ?? inputs.profitMarginPct) || 35) / 100;
+  const marginPct = Number(rates.profitMarginPct ?? inputs.profitMarginPct) || 35;
+  const marginMult = 1 + marginPct / 100;
   const craneSellingPrice = Math.round(companyCost * marginMult);
   const craneSellingPriceExclHoist = Math.round(companyCostExclHoist * marginMult);
 
   // Structure Weight & Wheel Load
-  const structureWeightKg = totalGirderWt + platformWt + totalEcWt + 152.5557225;
+  const structureWeightKg = totalGirderWt + platformWt + totalEcWt + roundBarRawWt;
   const totalCraneWeightTon = Number(((structureWeightKg + pickedHoist.wt) / 1000).toFixed(3));
-  const wheelLoadTon = Number(((structureWeightKg / 2 + capKg + pickedHoist.wt) / 2000).toFixed(3));
-  const noOfColumns = Math.floor(runwayLen / colSpacing) + 1;
+  const wheelCount = /X8/i.test(baseGirder.wheelBase || '') ? 8 : 4;
+  const wheelLoadTon = Number((((structureWeightKg / 2 + capKg + pickedHoist.wt) / (wheelCount / 2)) / 1000).toFixed(3));
+  const noOfColumns = runwayLen > 0 ? Math.floor(runwayLen / colSpacing) + 1 : 0;
 
   // Option A & Option B Line Items
   const gantryRate = (GANTRY_ISMB_MASTER[inputs.gantryIsmb] || GANTRY_ISMB_MASTER['ISMB 300']).costPerM;
@@ -378,7 +627,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
       unitPrice: craneSellingPrice
     }
   ];
-  if (inputs.supplyGantry) {
+  if (inputs.supplyGantry && runwayLen > 0) {
     optionAItems.push({
       itemName: `Design, manufacture and supply of gantry girder (${inputs.gantryIsmb})`,
       description: `Runway length ${runwayLen}m x 2 sides`,
@@ -387,7 +636,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
       unitPrice: gantryRate
     });
   }
-  if (inputs.supplyBusbar) {
+  if (inputs.supplyBusbar && runwayLen > 0) {
     optionAItems.push({
       itemName: `Supply of bus bar 125A (${inputs.busbarMake})`,
       description: `Shrouded DSL busbar for ${runwayLen}m runway`,
@@ -396,7 +645,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
       unitPrice: busbarRate
     });
   }
-  if (inputs.supplyRail) {
+  if (inputs.supplyRail && runwayLen > 0) {
     optionAItems.push({
       itemName: `Supply of rail ${inputs.railSize}`,
       description: `Square bar rail for ${runwayLen}m x 2 sides`,
@@ -406,13 +655,13 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
     });
   }
   if (inputs.includeIc) {
-    if (inputs.supplyGantry) {
+    if (inputs.supplyGantry && runwayLen > 0) {
       optionAItems.push({ itemName: 'Installation and commissioning of gantry', description: '', quantity: runwayLen * 2, unit: 'MTR', unitPrice: icGantryRate });
     }
-    if (inputs.supplyBusbar) {
+    if (inputs.supplyBusbar && runwayLen > 0) {
       optionAItems.push({ itemName: 'Installation and commissioning of bus bar', description: '', quantity: runwayLen, unit: 'MTR', unitPrice: icBusbarRate });
     }
-    if (inputs.supplyRail) {
+    if (inputs.supplyRail && runwayLen > 0) {
       optionAItems.push({ itemName: 'Installation and commissioning of rail', description: '', quantity: runwayLen * 2, unit: 'MTR', unitPrice: icRailRate });
     }
     optionAItems.push({ itemName: 'Installation and commissioning of crane', description: '', quantity: qty, unit: 'NOS', unitPrice: icCraneRate });
@@ -427,51 +676,59 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
       unit: 'NOS',
       unitPrice: craneSellingPriceExclHoist
     },
-    {
-      itemName: 'Installation and commissioning of crane and existing hoist',
-      description: '',
-      quantity: qty,
-      unit: 'NOS',
-      unitPrice: icCraneRate
-    }
+    ...(inputs.includeIc
+      ? [{
+          itemName: 'Installation and commissioning of crane and existing hoist',
+          description: '',
+          quantity: qty,
+          unit: 'NOS',
+          unitPrice: icCraneRate
+        }]
+      : [])
   ];
 
   const optionATotal = optionAItems.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
   const optionBTotal = optionBItems.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
 
   // 24-Row Technical Summary
+  const ltBand = LT_WHEEL_BANDS.find((b) => b.type === typeLabel && b.cap >= cap && b.upTo >= span)
+    || LT_WHEEL_BANDS.find((b) => b.type === typeLabel && b.cap >= cap)
+    || LT_WHEEL_BANDS[1];
   const motorRef =
     CRANE_MOTOR_RATINGS_MASTER.find((m) => m.type === typeLabel && m.cap >= cap) ||
     CRANE_MOTOR_RATINGS_MASTER[1];
   const unisonRef =
     UNISON_HOIST_SPECS_MASTER.find((u) => u.type === typeLabel && u.cap >= cap) ||
     UNISON_HOIST_SPECS_MASTER[2];
+  const crabTech = isDG && inputs.hoistMake === 'Carlstahl'
+    ? (CARLSTAHL_CRAB_SPECS.find((c) => c.capKg >= capKg) || CARLSTAHL_CRAB_SPECS[2])
+    : null;
 
   const technicalSummary = [
     { key: 'Type of crane', value: `${isDG ? 'Double' : 'Single'} Girder EOT crane` },
     { key: 'Capacity', value: `${cap} T` },
     { key: 'Span', value: `${span} m` },
-    { key: 'Height of lift', value: `${pickedHoist.hol} m (standard; required ${reqHol} m)` },
-    { key: 'Runway length / rails', value: `${runwayLen} m runway; ${inputs.supplyRail ? `${runwayLen * 2} m rail (${inputs.railSize})` : 'rail not included'}` },
+    { key: 'Height of lift', value: `${pickedHoist.hol} m${reqHol !== pickedHoist.hol ? ` (required ${reqHol} m)` : ''}` },
+    { key: 'Runway length / rails', value: `${runwayLen} m runway; ${inputs.supplyRail ? `${runwayLen * 2} m rail (${inputs.railSize})` : `0 m rail (${inputs.railSize})`}` },
     { key: 'No. of cranes', value: String(qty) },
     { key: 'Hoist make / model', value: `${inputs.hoistMake} – ${pickedHoist.model}` },
     { key: 'Wheel block', value: `${inputs.wheelBlockMake} make, ${wbSize}` },
-    { key: 'Gantry girder / bus bar', value: [`${inputs.gantryIsmb}`, inputs.supplyBusbar ? inputs.busbarMake + ' bus bar' : 'bus bar not included'].join(' / ') },
-    { key: 'Class of duty', value: 'M5 (Class II) As per IS 3177, IS3938 & IS 807' },
-    { key: 'Wire rope', value: unisonRef.rope },
-    { key: 'No. of falls', value: unisonRef.falls },
-    { key: 'Hoist motor (kW)', value: motorRef.hoistKw },
-    { key: 'Hoisting speed', value: motorRef.hoistSpeed },
-    { key: 'Cross travel motor (kW)', value: motorRef.ctKw },
-    { key: 'Cross travel speed', value: motorRef.ctSpeed },
-    { key: 'Long travel motor (kW)', value: motorRef.ltKw },
+    { key: 'Gantry girder / bus bar', value: `${inputs.gantryIsmb} / ${inputs.busbarMake} bus bar` },
+    { key: 'Class of duty', value: 'II (M5) as per IS 3177 & IS 807' },
+    { key: 'Wire rope', value: crabTech ? crabTech.rope : unisonRef.rope },
+    { key: 'Falls / reeving', value: crabTech ? crabTech.falls : unisonRef.falls },
+    { key: 'Hoist motor (kW)', value: crabTech ? crabTech.mhKw : unisonRef.hoistMotor },
+    { key: 'Hoisting speed', value: crabTech ? `${crabTech.liftSpeed} m/min` : unisonRef.hoistSpeed },
+    { key: 'Cross travel motor (kW)', value: crabTech ? crabTech.ctKw : unisonRef.ctMotor },
+    { key: 'Cross travel speed', value: crabTech ? `${crabTech.ctSpeed} m/min` : unisonRef.ctSpeed },
+    { key: 'Long travel motor (kW)', value: `${ltBand?.ltKw || motorRef.ltKw} kW each` },
     { key: 'Long travel speed', value: motorRef.ltSpeed },
-    { key: 'Type of control', value: 'Variable Frequency Drive (VFD)' },
-    { key: 'Brake', value: 'DC Electromagnetic Disc Brake.' },
-    { key: 'Limit switches', value: 'Rotary & Gravity for Hoisting. Lever type for Cross Travel.' },
-    { key: 'Hook', value: 'Single Shank Swiveling Type.' },
-    { key: 'Power supply', value: '415 V, 3 Phase AC, 50 Hz.' },
-    { key: 'Control voltage', value: '110V.' }
+    { key: 'Type of control', value: isDG && inputs.hoistMake === 'Malgudi' ? 'VFD panel excluded from crab supply' : 'Variable Frequency Drive (VFD)' },
+    { key: 'Brake', value: inputs.hoistMake === 'Malgudi' ? 'DC disc brake – NORD' : 'Electromagnetic Disc Brake' },
+    { key: 'Limit switches', value: 'Hoisting: rotary + gravity; cross travel: lever type' },
+    { key: 'Hook', value: 'Single shank type C hook as per IS 3815 / IS 15560' },
+    { key: 'Power supply', value: '415 V ± 10%, 3 phase, 50 Hz AC' },
+    { key: 'Control voltage', value: '110 V AC' }
   ];
 
   return {
@@ -487,6 +744,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
       hookDispMm: pickedHoist.hd || 'n/a'
     },
     girder: {
+      source: baseGirder.source,
       spanBand: baseGirder.spanUpTo,
       flangeW,
       topThk,
@@ -506,7 +764,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
     },
     platform: { weightKg: platformWt, ratePerKg: platformRatePerKg, cost: platformCost },
     endCarriage: { oneSetWt: oneSetEcWt, totalWt: totalEcWt, cost: ecCost, machiningCost },
-    wheelBlock: { size: wbSize, modelCode: wbRow.modelCode, price: wbPrice },
+    wheelBlock: { size: wbSize, modelCode: wbRow.modelCode, price: wbPrice, ltWheelMachiningCost },
     electrical: {
       hoist: hoistPriceUsed,
       panel: panelCost,
@@ -523,7 +781,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
     summary: {
       companyCost,
       companyCostExclHoist,
-      profitMarginPct: Number(rates.profitMarginPct ?? inputs.profitMarginPct) || 35,
+      profitMarginPct: marginPct,
       craneSellingPrice,
       craneSellingPriceExclHoist,
       structureWeightKg,

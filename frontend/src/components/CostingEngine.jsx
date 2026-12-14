@@ -755,8 +755,12 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
                   <input type="number" className="input-field" value={rates.carlstahlHoistEscalationPct} onChange={(e) => updateRate('carlstahlHoistEscalationPct', e.target.value)} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">VFD Panel Cost (₹)</label>
+                  <label className="form-label">VFD Panel Cost — Malgudi (₹)</label>
                   <input type="number" className="input-field" value={rates.panelCost} onChange={(e) => updateRate('panelCost', e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">VFD Panel Cost — Carlstahl (₹)</label>
+                  <input type="number" className="input-field" value={rates.panelCostCarlstahl ?? 65000} onChange={(e) => updateRate('panelCostCarlstahl', e.target.value)} />
                 </div>
               </div>
               <div className="form-row-3">
