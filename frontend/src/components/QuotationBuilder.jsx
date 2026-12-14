@@ -221,6 +221,78 @@ export default function QuotationBuilder({
   const [savedProductFilter, setSavedProductFilter] = useState("ALL");
   const [savedSort, setSavedSort] = useState("DATE_DESC");
   const [uploadMissingModal, setUploadMissingModal] = useState(null);
+  const [folderQuotesInfo, setFolderQuotesInfo] = useState({ dir: "", files: [] });
+  const [syncingFolder, setSyncingFolder] = useState(false);
+
+  const loadFolderQuotations = async () => {
+    try {
+      const res = await fetch(`${hubApi}/admin/quotation-folders/list?category=${isServiceRole ? "SERVICE" : "SALES"}`);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setFolderQuotesInfo({ dir: data.dir || "", files: Array.isArray(data.files) ? data.files : [] });
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (subTab === "saved") loadFolderQuotations();
+  }, [subTab, isServiceRole]);
+
+  const syncMissingFromFolder = async (missingFiles) => {
+    if (!missingFiles.length || syncingFolder) return;
+    setSyncingFolder(true);
+    let added = 0;
+    try {
+      for (const f of missingFiles) {
+        const pRes = await fetch(`${hubApi}/admin/quotation-folders/parse-file`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName: f.fileName, category: isServiceRole ? "SERVICE" : "SALES" }),
+        });
+        if (!pRes.ok) continue;
+        const parsed = await pRes.json();
+        const code = String(parsed.productCode || "").toUpperCase();
+        const prod = /DGEOT/.test(code) ? "Double Girder EOT (DGEOT)"
+          : /SGEOT/.test(code) ? "Single Girder EOT (SGEOT)"
+          : /^JC$/.test(code) ? "Jib Crane"
+          : /^KBK$/.test(code) ? "KBK / LCS Crane"
+          : /^WRH$/.test(code) ? "Electric Wire Rope Hoist"
+          : /^ECH$|^CH$/.test(code) ? "Electric Chain Hoist"
+          : /GANTRY/.test(code) ? "Gantry / Goliath Crane"
+          : /^GL$/.test(code) ? "Goods Lift"
+          : /^(SVC|AMC|INST|HC|SPARES)$/.test(code) ? "Service"
+          : "Single Girder EOT (SGEOT)";
+        const qRes = await fetch("/api/quotations", {
+          method: "POST",
+          headers: { ...authorization, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyId: userSession.companyId,
+            quoteNumber: parsed.quoteNumber,
+            customerName: parsed.customerName || "CUSTOMER",
+            quotationCategory: isServiceRole || prod === "Service" ? "SERVICE" : "SALES",
+            productType: prod,
+            quoteDate: parsed.quoteDate || new Date().toISOString().slice(0, 10),
+            gstType: "IGST",
+            gstRate: 18,
+            status: "SENT",
+            createdBy: userSession.name || "Admin",
+            subject: `Offer for supply of ${prod}`,
+            items: [{ itemName: `Supply of ${prod}`, description: parsed.quoteNumber, quantity: 1, unit: "NOS", unitPrice: parsed.basicTotal || 0 }],
+          }),
+        });
+        if (qRes.ok) {
+          const created = await qRes.json();
+          setSavedQuotes((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
+          added++;
+        }
+      }
+      setStatusMessage({ type: "info", text: `Synced ${added} missing quotation(s) from ${folderQuotesInfo.dir || "quotation folder"} into ERP.` });
+    } catch (err) {
+      setStatusMessage({ type: "danger", text: err.message || "Could not sync missing quotations from folder." });
+    } finally {
+      setSyncingFolder(false);
+    }
+  };
   const [leadRef, setLeadRef] = useState("");
   const [serviceLeadId, setServiceLeadId] = useState("");
   const [serviceFormat, setServiceFormat] = useState("CUSTOM");
@@ -10141,6 +10213,8 @@ export default function QuotationBuilder({
           const setS = new Set(seqNums);
           for (let i = minS; i <= maxS; i++) if (!setS.has(i)) missingSeqs.push(i);
         }
+        const missingSeqSet = new Set(missingSeqs);
+        const folderMissingFiles = (folderQuotesInfo.files || []).filter((f) => f.seq && missingSeqSet.has(f.seq));
         const productOpts = [...new Set(savedQuotes.map((q) => q.productType).filter(Boolean))].sort();
         const qTerm = savedSearch.trim().toLowerCase();
         const filteredSaved = savedQuotes
@@ -10161,23 +10235,43 @@ export default function QuotationBuilder({
         return (
         <div className="info-card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "12px" }}>
-            <h3 style={{ margin: 0 }}>📂 Saved Quotations — {companyName}</h3>
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ width: "auto", padding: "7px 14px", fontSize: "12.5px" }}
-              onClick={() => setUploadMissingModal({
-                quoteNumber: missingSeqs.length ? `${missingSeqs[0]}-CUSTOMER-SGEOT-5T-${new Date().getDate()}-${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][new Date().getMonth()]}-${String(new Date().getFullYear()).slice(-2)}` : "",
-                customerName: "",
-                productType: "Single Girder EOT (SGEOT)",
-                quoteDate: new Date().toISOString().slice(0, 10),
-                grandTotal: "",
-                detectStatus: "",
-                error: "",
-              })}
-            >
-              📤 Upload Missing Quotation
-            </button>
+            <div>
+              <h3 style={{ margin: 0 }}>📂 Saved Quotations — {companyName}</h3>
+              {folderQuotesInfo.dir && (
+                <div style={{ fontSize: "11.5px", color: "var(--muted-ink)", marginTop: "2px" }}>
+                  📁 Synced Folder: <code>{folderQuotesInfo.dir}</code> ({folderQuotesInfo.files.length} PDFs)
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {folderMissingFiles.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "12.5px", borderColor: "#10b981", color: "#10b981" }}
+                  disabled={syncingFolder}
+                  onClick={() => syncMissingFromFolder(folderMissingFiles)}
+                >
+                  {syncingFolder ? "⏳ Syncing..." : `🔄 Sync ${folderMissingFiles.length} Missing from Folder`}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: "auto", padding: "7px 14px", fontSize: "12.5px" }}
+                onClick={() => setUploadMissingModal({
+                  quoteNumber: missingSeqs.length ? `${missingSeqs[0]}-CUSTOMER-SGEOT-5T-${new Date().getDate()}-${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][new Date().getMonth()]}-${String(new Date().getFullYear()).slice(-2)}` : "",
+                  customerName: "",
+                  productType: "Single Girder EOT (SGEOT)",
+                  quoteDate: new Date().toISOString().slice(0, 10),
+                  grandTotal: "",
+                  detectStatus: "",
+                  error: "",
+                })}
+              >
+                📤 Upload Missing Quotation
+              </button>
+            </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", marginBottom: "12px" }}>
