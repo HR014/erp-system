@@ -104,3 +104,15 @@ Before handover, have the office team verify startup after a Windows sign-in, ac
 - **Client-PC Outlook Drafts & Scope Fixes**:
   - Local Outlook COM auto-attach (`POST /api/quotations/open-outlook-draft`) runs only on the host PC (`localhost` / `127.0.0.1`); remote office PCs download the PDF locally and open `mailto:` on their own PC.
   - The `Runway supply (Included)` line only prints when Runway rail, DSL bus bar, or Gantry girder is actually included in the quoted items.
+
+---
+
+## 🛡️ Working Engine Admin Lock, Folder Sync & User Guides (Dec 2026)
+
+- **Detailed ERP Guide**: See [ERP User & Admin Guide](docs/ERP_USER_GUIDE.md) for complete Sales, Service, Costing Engine, and Admin instructions.
+- **Working Engine Admin Lock (`CostingEngine.jsx`)**: Base Master Rates & Hoist Escalation (**🔧 Rates — Blue Cells — Admin Only**) are strictly locked to `ROLE_ADMIN`.
+- **Saved Quotations Enhancements (`QuotationBuilder.jsx`)**:
+  - **Software-Only Filter & Cleanup**: Filter by **ERP Software Only** or click **`🧹 Keep Software Only`**.
+  - **Duplicate Prevention & Cleanup**: Checks sequence + revision (`622-R0`) on sync and provides **`🧹 Remove Duplicates`**.
+  - **Direct Folder PDF (`📄 PDF`) & Auto-Migration**: Streams exact original PDFs from the configured folder and migrates any older `Saved on this browser` records to the ERP database automatically.
+  - **Multi-Product Normalization (`craneTemplates.js`)**: Combined quotations like `DG EOT-10T AND SG EOT 5T` normalize cleanly into **`SGEOT / DGEOT`** across filters and Product Mix.
