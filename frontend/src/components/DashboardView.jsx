@@ -23,14 +23,34 @@ export default function DashboardView({
   const roleLabel = (userSession.role || "").replace(/^ROLE_/, "").split("_")
     .map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
   const isAdmin = String(userSession?.role || "").toUpperCase().includes("ADMIN");
+  const [liveAllowedModules, setLiveAllowedModules] = useState(userSession?.allowedModules ?? null);
+
+  useEffect(() => {
+    setLiveAllowedModules(userSession?.allowedModules ?? null);
+  }, [userSession?.allowedModules, userSession?.userId]);
+
+  useEffect(() => {
+    if (!userSession?.token) return;
+    fetch("/api/auth/me", {
+      headers: { Authorization: `Bearer ${userSession.token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && !isAdmin) {
+          setLiveAllowedModules(data.allowedModules ?? "");
+        }
+      })
+      .catch(() => {});
+  }, [userSession?.token, isAdmin]);
+
   const allowedModuleSet = useMemo(() => {
     const standard = ["home", "quotations", "costing", "overview"];
     if (isAdmin) return new Set([...standard, "admin", "company"]);
-    const raw = String(userSession?.allowedModules || "").trim();
+    const raw = String(liveAllowedModules ?? userSession?.allowedModules ?? "").trim();
     if (!raw) return new Set(standard);
     const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
     return new Set(list.length ? list : standard);
-  }, [isAdmin, userSession?.allowedModules]);
+  }, [isAdmin, liveAllowedModules, userSession?.allowedModules]);
 
   const [activeModule, setActiveModule] = useState(() => {
     if (
@@ -526,17 +546,6 @@ export default function DashboardView({
               title="Override the automatic theme until 6 AM or 6 PM">
               {theme === "light" ? "☾ Dark" : "☀ Light"}
             </button>
-            {isAdmin && (
-              <button
-                type="button"
-                className={activeModule === "admin" ? "tab-btn active" : "btn-secondary"}
-                style={activeModule === "admin" ? { padding: "7px 12px", fontSize: "13px" } : undefined}
-                onClick={() => openModule("admin")}
-                title="Open Admin Approvals, User Accounts & Module Access Control"
-              >
-                🛡️ Admin Panel{pendingApprovalsCount > 0 ? ` (${pendingApprovalsCount})` : ""}
-              </button>
-            )}
             <button type="button" className="btn-secondary"
               onClick={() => setChangePassModal({ currentPassword: "", newPassword: "", confirmPassword: "", msg: "", error: "", saving: false })}
               title="Change your own ERP login password">

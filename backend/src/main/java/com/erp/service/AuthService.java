@@ -336,6 +336,7 @@ public class AuthService {
                     m.put("loginId", u.getLoginId());
                     m.put("email", u.getEmail());
                     m.put("role", u.getRole());
+                    m.put("allowedModules", u.getAllowedModules());
                     m.put("status", u.getStatus() != null ? u.getStatus() : "APPROVED");
                     m.put("createdAt", u.getCreatedAt() != null ? u.getCreatedAt().toString() : null);
                     return m;

@@ -71,6 +71,18 @@ public class AuthController {
         return ResponseEntity.ok(result);
     }
 
+    @GetMapping("/auth/me")
+    public ResponseEntity<Map<String, Object>> currentSession(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        var user = authService.requireTenantSession(authorization);
+        Map<String, Object> res = new java.util.HashMap<>();
+        res.put("success", true);
+        res.put("userId", user.getId());
+        res.put("role", user.getRole());
+        res.put("allowedModules", user.getAllowedModules());
+        return ResponseEntity.ok(res);
+    }
+
     @GetMapping("/admin/overview")
     public ResponseEntity<Map<String, Object>> adminOverview(@RequestParam Long companyId,
                                                              @RequestHeader(value = "Authorization", required = false) String authorization) {

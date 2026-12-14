@@ -188,6 +188,44 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
     }
   };
 
+  const toggleUserModule = async (u, moduleId) => {
+    if (savingUser || u.role === 'ROLE_ADMIN') return;
+    const raw = String(u.allowedModules || '').trim();
+    const current = raw
+      ? raw.split(',').map((s) => s.trim()).filter(Boolean)
+      : [...ALL_MODULE_IDS];
+    const next = current.includes(moduleId)
+      ? current.filter((id) => id !== moduleId)
+      : [...new Set([...current, moduleId])];
+    if (next.length === 0) {
+      setFeedback({ type: 'error', text: `Keep at least 1 module enabled for ${u.name}.` });
+      return;
+    }
+    const nextStr = next.join(',');
+    setSavingUser(true);
+    setFeedback({ type: '', text: '' });
+    try {
+      const response = await fetch(`${API_BASE}/users/${u.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: authorization },
+        body: JSON.stringify({
+          name: u.name || '',
+          loginId: u.loginId || '',
+          email: u.email || '',
+          role: ROLE_OPTIONS.some((r) => r.value === u.role) ? u.role : 'ROLE_SALES',
+          allowedModules: nextStr
+        })
+      });
+      if (!response.ok) throw new Error((await response.json()).message || 'Could not update module access.');
+      setUsers((prev) => prev.map((row) => (row.id === u.id ? { ...row, allowedModules: nextStr } : row)));
+      setFeedback({ type: 'success', text: `Updated module access for ${u.name}.` });
+    } catch (error) {
+      setFeedback({ type: 'error', text: error.message || 'Could not update module access.' });
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
   const deleteCompanyUser = async (user) => {
     if (savingUser || user.id === userSession.userId) return;
     if (!window.confirm(`Delete the ERP account for ${user.name} (${user.loginId})?`)) return;
@@ -468,18 +506,37 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
             <tbody>
               {users.map((u) => {
                 const modRaw = String(u.allowedModules || '').trim();
-                const modDisplay = u.role === 'ROLE_ADMIN'
-                  ? 'All Modules + Admin'
-                  : !modRaw
-                    ? 'All Standard (Default)'
-                    : modRaw.split(',').map((id) => MODULE_OPTIONS.find((m) => m.id === id.trim())?.label || id).join(', ');
+                const activeMods = modRaw
+                  ? modRaw.split(',').map((s) => s.trim()).filter(Boolean)
+                  : [...ALL_MODULE_IDS];
                 return (
                 <tr key={u.id} style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
                   <td style={{ padding: '8px', fontWeight: 600 }}>{u.name}</td>
                   <td style={{ padding: '8px', fontFamily: 'monospace' }}>{u.loginId}</td>
                   <td style={{ padding: '8px' }}>{u.email || '—'}</td>
                   <td style={{ padding: '8px' }}>{u.role}</td>
-                  <td style={{ padding: '8px', fontSize: '12px', color: 'var(--muted-ink)' }}>{modDisplay}</td>
+                  <td style={{ padding: '8px', fontSize: '12px' }}>
+                    {u.role === 'ROLE_ADMIN' ? (
+                      <span style={{ color: 'var(--link-ink)', fontWeight: 600 }}>All Modules + Admin</span>
+                    ) : (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {MODULE_OPTIONS.map((mod) => {
+                          const checked = activeMods.includes(mod.id);
+                          return (
+                            <label key={mod.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={savingUser}
+                                onChange={() => toggleUserModule(u, mod.id)}
+                              />
+                              <span>{mod.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </td>
                   <td style={{ padding: '8px' }}>
                     <span style={statusBadgeStyle(u.status)}>{u.status}</span>
                   </td>
