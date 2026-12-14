@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { getHubApiBase } from '../utils/hubConfig';
 
 const API_BASE = '/api';
 
@@ -42,7 +43,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
   const [serviceQuotDir, setServiceQuotDir] = useState('');
   const [quotCounts, setQuotCounts] = useState({ sales: 0, service: 0 });
   const [quotFolderMsg, setQuotFolderMsg] = useState('');
-  const hubApiBase = `http://${window.location.hostname}:3000/api`;
+  const hubApiBase = getHubApiBase();
 
   const loadQuotationFolders = useCallback(async () => {
     try {

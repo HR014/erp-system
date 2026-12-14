@@ -12,6 +12,7 @@ import {
   computeKbkCostingSheet
 } from '../data/eotCostingMaster';
 import { parseCapacityTon } from '../data/craneTemplates';
+import { getHubApiBase } from '../utils/hubConfig';
 
 const formatINR = (num) =>
   new Intl.NumberFormat('en-IN', {
@@ -22,7 +23,7 @@ const formatINR = (num) =>
 
 export default function CostingEngine({ userSession, onPushToQuotation }) {
   const isAdmin = String(userSession?.role || '').toUpperCase().includes('ADMIN');
-  const hubApi = `http://${window.location.hostname}:3000/api`;
+  const hubApi = getHubApiBase();
 
   const [productFamily, setProductFamily] = useState('EOT'); // 'EOT' | 'KBK'
   const [workMode, setWorkMode] = useState('direct'); // 'direct' | 'rfq'

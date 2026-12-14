@@ -6,6 +6,7 @@ import { formatDisplayDate, normalizeProductCategory, matchesProductFilter } fro
 import CostingEngine from "./CostingEngine";
 import AdminApprovalsPanel from "./AdminApprovalsPanel";
 import CompanySettings from "./CompanySettings";
+import { getHubOrigin, getHubApiBase, isErpDemoMode } from "../utils/hubConfig";
 
 export default function DashboardView({
   userSession,
@@ -15,8 +16,7 @@ export default function DashboardView({
   onLogout,
   onCompanyProfileChange,
 }) {
-  const hubUrl = new URL(window.location.origin);
-  hubUrl.port = "3000";
+  const hubUrl = new URL(getHubOrigin());
 
   const [quoteSearch, setQuoteSearch] = useState("");
   const displayName = userSession.name?.trim() || "User";
@@ -176,7 +176,7 @@ export default function DashboardView({
         r.onerror = () => reject(new Error("Could not read PDF"));
         r.readAsDataURL(file);
       });
-      const hubApi = `http://${window.location.hostname}:3000/api`;
+      const hubApi = getHubApiBase();
       const res = await fetch(`${hubApi}/rfq/upload-parse`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -533,7 +533,11 @@ export default function DashboardView({
             </h1>
           </div>
 
-          {['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="http://127.0.0.1:4311/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">Demo Mode ↗</a>}
+          {isErpDemoMode() ? (
+            <span className="badge-pill" style={{ background: "rgba(245,158,11,0.16)", color: "#f59e0b", border: "1px solid rgba(245,158,11,0.45)", fontWeight: 700 }} title="Isolated Fictional Demo Mode (Port 4311)">🧪 DEMO MODE</span>
+          ) : (
+            ['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="/api/demo/open" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">Demo Mode ↗</a>
+          )}
           <div className="dash-user-info">
             <div className="erp-profile">
               <span className="erp-initial" aria-hidden="true">{displayName[0].toUpperCase()}</span>

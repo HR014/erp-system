@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import CompanyBrandingFields from './CompanyBrandingFields';
+import { isErpDemoMode } from '../utils/hubConfig';
 
 const API_BASE = '/api';
 
@@ -64,7 +65,7 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
           const matched = preferredCode
             ? data.find((c) => c.code.toUpperCase() === preferredCode.toUpperCase())
             : null;
-          setSelectedCompanyId(matched ? String(matched.id) : '');
+          setSelectedCompanyId(matched ? String(matched.id) : (isErpDemoMode() && data.length === 1 ? String(data[0].id) : ''));
           setCompanyLinkNotice(preferredCode && !matched
             ? 'The linked company is unavailable. Select an enabled company or contact HR Groups.'
             : '');
@@ -269,7 +270,18 @@ export default function LoginPage({ onLoginSuccess, theme = 'dark', onToggleThem
           </p>
         </div>
 
-        {['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="http://127.0.0.1:4311/" target="_blank" rel="noopener noreferrer" style={{display:'block', textAlign:'center', marginBottom:14}}>Demo Mode ↗</a>}
+        {isErpDemoMode() ? (
+          <div style={{ marginBottom: 14, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', fontSize: '12.5px' }}>
+            <div style={{ fontWeight: 800, color: '#f59e0b', marginBottom: 6 }}>🧪 DEMO MODE ACTIVE (Fictional Data · Port 4311)</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="btn-secondary" style={{ fontSize: '11.5px', padding: '4px 8px' }} onClick={() => { if (companies[0]) setSelectedCompanyId(String(companies[0].id)); setLoginId('admin'); setPassword('demo123'); }}>Admin (demo123)</button>
+              <button type="button" className="btn-secondary" style={{ fontSize: '11.5px', padding: '4px 8px' }} onClick={() => { if (companies[0]) setSelectedCompanyId(String(companies[0].id)); setLoginId('sales'); setPassword('demo123'); }}>Sales (demo123)</button>
+              <button type="button" className="btn-secondary" style={{ fontSize: '11.5px', padding: '4px 8px' }} onClick={() => { if (companies[0]) setSelectedCompanyId(String(companies[0].id)); setLoginId('service'); setPassword('demo123'); }}>Service (demo123)</button>
+            </div>
+          </div>
+        ) : (
+          ['localhost','127.0.0.1'].includes(window.location.hostname) && <a href="/api/demo/open" target="_blank" rel="noopener noreferrer" style={{display:'block', textAlign:'center', marginBottom:14}}>Demo Mode ↗</a>
+        )}
           {/* Sign In / Sign Up / Forgot / Register Company Switcher */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
           <button

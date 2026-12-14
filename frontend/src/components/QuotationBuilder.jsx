@@ -10,6 +10,7 @@ import {
 } from "../data/commercialTableParser";
 import WorkingCostTable, { eotWorkingRows } from "./WorkingCostTable";
 import { fitTechnicalAnnexures } from "./fitTechnicalAnnexures";
+import { getHubApiBase, getHubPort, isErpDemoMode } from "../utils/hubConfig";
 import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import html2pdf from "html2pdf.js";
@@ -126,7 +127,7 @@ const technicalValue = (value) => (isTechnicalZero(value) ? "N/A" : value);
 const rfqValue = (value, unit) =>
   value === "" ? "" : technicalValue(unit ? `${value} ${unit}` : String(value));
 
-const hubApi = `http://${window.location.hostname}:3000/api`;
+const hubApi = getHubApiBase();
 
 const normalizeQuoteNumber = (value) =>
   String(value ?? "")
@@ -1738,7 +1739,7 @@ export default function QuotationBuilder({
       );
       return true;
     } catch (err) {
-      lastSyncErrorRef.current = err?.message || "Could not reach BI Hub on port 3000.";
+      lastSyncErrorRef.current = err?.message || `Could not reach BI Hub on port ${getHubPort()}.`;
       return false;
     }
   };
@@ -3574,9 +3575,13 @@ export default function QuotationBuilder({
             }),
           });
           if (res.ok) {
+            const okPayload = await res.json().catch(() => ({}));
+            if (okPayload?.simulated) {
+              await buildQuotationPdf(printSheetRef.current, fileName).save();
+            }
             setStatusMessage({
               type: "info",
-              text: "Outlook draft opened with PDF attached. After sending, click Mark as Shared.",
+              text: okPayload?.message || "Outlook draft opened with PDF attached. After sending, click Mark as Shared.",
             });
             return;
           }
@@ -5063,7 +5068,7 @@ export default function QuotationBuilder({
           )}
           <span className="badge-pill">
             {leadsSource === "live"
-              ? "🟢 BI Hub Connected (Port 3000)"
+              ? `🟢 BI Hub Connected (Port ${getHubPort()}${isErpDemoMode() ? " · Demo" : ""})`
               : "🟡 BI Hub Standby Leads"}
           </span>
         </div>

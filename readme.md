@@ -34,6 +34,13 @@ Install Java 17 or later, Maven, MySQL and a Node.js version supported by Vite 7
 
 Run `mvn spring-boot:run` from `backend/` and `npm ci` followed by `npm run dev` from `frontend/`. Open [ERP on port 5173](http://localhost:5173/) and check the [backend on port 8080](http://localhost:8080/api/hello). Start BI Hub separately on port 3000 for live leads. Use these terminal commands if the Windows launchers expect a different checkout layout.
 
+### PC2 / Personal Laptop Demo Mode (Zero MySQL / Java Required)
+
+On PC2 or any clean clone without company data or MySQL:
+- Double-click **`Start_Demo_Mode.bat`** (or run `node docs/demo/run-demo.js` / `npm --prefix frontend run demo`).
+- Automatically installs `node_modules` on first run if missing and launches **ERP Demo** (`http://127.0.0.1:4311/?companyCode=DEMO-CRANES`) paired with **BI Hub Demo** (`http://127.0.0.1:4310/login.html`).
+- Fictional Demo Logins: **`admin` / `demo123`**, **`sales` / `demo123`**, **`service` / `demo123`**.
+
 Vite proxies ERP requests from /api to the backend on port 8080. The browser connects to BI Hub on the ERP host at port 3000. If serving the built frontend separately, route /api to the ERP backend and configure the allowed origins for BI Hub. Keep demo login and automatic schema updates in development.
 
 ## ERP sign-in and company setup
