@@ -1426,8 +1426,9 @@ export default function QuotationBuilder({
       specValues: rfq?.specValues,
     });
     if (newType === "Jib Crane") {
-      setProductImageUrl((rfq?.rotation && /motor/i.test(rfq.rotation)) ? "/jib-motorized.png" : "/jib-manual.png");
-    } else if (productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") {
+      setPrimaryTechnicalImage((rfq?.rotation && /motor/i.test(rfq.rotation)) ? "/jib-motorized.png" : "/jib-manual.png");
+    }
+    if (productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") {
       setProductImageUrl("");
     }
     resetServiceFields(newType, rfqMatchesProduct ? linkedRfq["Capacity / Specs"] : "");
@@ -1744,7 +1745,11 @@ export default function QuotationBuilder({
     setAdditionalTechnicalSheets([]);
     setPrimaryTechnicalBay("");
     setPrimaryTechnicalTab("");
-    setPrimaryTechnicalImage("");
+    setPrimaryTechnicalImage(
+      matchedProduct === "Jib Crane"
+        ? (/motor/i.test(rotation || "") ? "/jib-motorized.png" : "/jib-manual.png")
+        : ""
+    );
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
     resetComponentScope(matchedProduct);
@@ -4367,8 +4372,9 @@ export default function QuotationBuilder({
         editorId: ++technicalSheetSequence.current,
       })),
     );
-    setPrimaryTechnicalImage(technical.primaryTechnicalImage || "");
-    setProductImageUrl(technical.productImageUrl || "");
+    const savedJibCoverImg = technical.productImageUrl === "/jib-manual.png" || technical.productImageUrl === "/jib-motorized.png" ? technical.productImageUrl : "";
+    setPrimaryTechnicalImage(technical.primaryTechnicalImage || savedJibCoverImg);
+    setProductImageUrl(savedJibCoverImg ? "" : (technical.productImageUrl || ""));
     setGalleryImageUrl(technical.galleryImageUrl || defaultGallery);
     setPrimaryTechnicalBay(technical.primaryTechnicalBay || "");
     setPrimaryTechnicalTab(technical.primaryTechnicalTab || "");
@@ -4450,8 +4456,8 @@ export default function QuotationBuilder({
           ),
       ),
     ]);
-    if (!productImageUrl || productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") {
-      setProductImageUrl(rotation === "Motorized" ? "/jib-motorized.png" : "/jib-manual.png");
+    if (!primaryTechnicalImage || primaryTechnicalImage === "/jib-manual.png" || primaryTechnicalImage === "/jib-motorized.png") {
+      setPrimaryTechnicalImage(rotation === "Motorized" ? "/jib-motorized.png" : "/jib-manual.png");
     }
   };
 
@@ -7049,19 +7055,19 @@ export default function QuotationBuilder({
                     </select>
                   </label>
                   <div className="form-group" style={{ gridColumn: "1 / -1", marginTop: "4px" }}>
-                    <span className="form-label">Jib Crane Offer Image (Page 1 Visual Reference)</span>
+                    <span className="form-label">Jib Crane Technical Sheet Image (Printed in Technical Sheet Only)</span>
                     <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                       {[
                         { url: "/jib-manual.png", label: "1. Manual Jib Crane" },
                         { url: "/jib-motorized.png", label: "2. Motorized Jib Crane" },
                       ].map((opt) => {
-                        const active = productImageUrl === opt.url;
+                        const active = primaryTechnicalImage === opt.url;
                         return (
                           <button
                             key={opt.url}
                             type="button"
                             className="btn-secondary"
-                            onClick={() => setProductImageUrl(opt.url)}
+                            onClick={() => setPrimaryTechnicalImage(opt.url)}
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
@@ -7078,8 +7084,8 @@ export default function QuotationBuilder({
                           </button>
                         );
                       })}
-                      {(productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") && (
-                        <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setProductImageUrl("")}>
+                      {(primaryTechnicalImage === "/jib-manual.png" || primaryTechnicalImage === "/jib-motorized.png") && (
+                        <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setPrimaryTechnicalImage("")}>
                           Clear Image
                         </button>
                       )}
@@ -7430,6 +7436,35 @@ export default function QuotationBuilder({
                   >
                     + Add Parameter
                   </button>
+                  {productType === "Jib Crane" && (
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
+                      {[
+                        { url: "/jib-manual.png", label: "1. Manual Jib Crane" },
+                        { url: "/jib-motorized.png", label: "2. Motorized Jib Crane" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.url}
+                          type="button"
+                          className="btn-secondary"
+                          style={{
+                            fontSize: "11.5px",
+                            padding: "4px 9px",
+                            border: sheet.image === opt.url ? "2px solid #2563eb" : undefined,
+                            fontWeight: sheet.image === opt.url ? 700 : 500,
+                          }}
+                          onClick={() =>
+                            setAdditionalTechnicalSheets((previous) =>
+                              previous.map((entry) =>
+                                entry.editorId === sheet.editorId ? { ...entry, image: opt.url } : entry,
+                              ),
+                            )
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <TechnicalAnnexureImage
                     src={sheet.image}
                     onChange={(image) =>
@@ -9442,36 +9477,6 @@ export default function QuotationBuilder({
                   Drag &amp; drop image, click here &amp; press{" "}
                   <strong>Ctrl+V</strong> (paste screenshot), or upload
                 </div>
-                {/\bjib\b/i.test(productType || "") && (
-                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      style={{
-                        fontSize: "11px",
-                        padding: "3px 8px",
-                        border: productImageUrl === "/jib-manual.png" ? "2px solid #2563eb" : undefined,
-                        fontWeight: productImageUrl === "/jib-manual.png" ? 700 : 500,
-                      }}
-                      onClick={() => setProductImageUrl("/jib-manual.png")}
-                    >
-                      Manual Jib Crane
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      style={{
-                        fontSize: "11px",
-                        padding: "3px 8px",
-                        border: productImageUrl === "/jib-motorized.png" ? "2px solid #2563eb" : undefined,
-                        fontWeight: productImageUrl === "/jib-motorized.png" ? 700 : 500,
-                      }}
-                      onClick={() => setProductImageUrl("/jib-motorized.png")}
-                    >
-                      Motorized Jib Crane
-                    </button>
-                  </div>
-                )}
               </div>
               <div
                 style={{ display: "flex", gap: "6px", alignItems: "center" }}
