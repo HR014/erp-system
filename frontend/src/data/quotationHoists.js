@@ -268,6 +268,38 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
   return options;
 }
 
+const SAVED_HOIST_RATES_KEY = 'erp_saved_hoist_rates';
+
+export function getSavedHoistRates() {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const parsed = JSON.parse(localStorage.getItem(SAVED_HOIST_RATES_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveCustomHoistRates(entries = {}) {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const current = getSavedHoistRates();
+    let changed = false;
+    for (const [k, v] of Object.entries(entries || {})) {
+      const key = String(k || '').trim().toLowerCase();
+      const val = Number(v);
+      if (key && Number.isFinite(val) && val > 0) {
+        current[key] = Math.round(val);
+        changed = true;
+      }
+    }
+    if (changed) localStorage.setItem(SAVED_HOIST_RATES_KEY, JSON.stringify(current));
+    return current;
+  } catch {
+    return {};
+  }
+}
+
 export function resolveHoistFromSpecs(specRows = [], fallbackObj = {}, context = {}) {
   const {
     defaultMake = 'Malgudi',
@@ -276,7 +308,8 @@ export function resolveHoistFromSpecs(specRows = [], fallbackObj = {}, context =
     defaultQty = 1,
     flangeWidth = '',
     isWire = false,
-    items = []
+    items = [],
+    savedRates = getSavedHoistRates()
   } = context;
 
   const specMap = {};
@@ -373,7 +406,14 @@ export function resolveHoistFromSpecs(specRows = [], fallbackObj = {}, context =
   const catalogRate = matchedOpt?.rate != null ? Number(matchedOpt.rate) : null;
   const fallbackRate = fallbackObj.rate != null && Number(fallbackObj.rate) > 0 ? Number(fallbackObj.rate) : null;
   const existingItemPrice = matchingItem ? Number(matchingItem.unitPrice) : null;
-  const baseUnitRate = catalogRate ?? fallbackRate ?? existingItemPrice ?? 0;
+  const matchedModelToken = String(matchedOpt?.specs?.find((r) => /model/i.test(r.key))?.value || sModel || '').trim().toLowerCase();
+  const savedRateRaw = savedRates?.[matchedModelToken]
+    ?? savedRates?.[modelToken]
+    ?? savedRates?.[String(matchedOpt?.id || '').toLowerCase()]
+    ?? savedRates?.[String(fallbackObj.id || '').toLowerCase()]
+    ?? null;
+  const savedRate = savedRateRaw != null && Number(savedRateRaw) > 0 ? Number(savedRateRaw) : null;
+  const baseUnitRate = catalogRate ?? fallbackRate ?? existingItemPrice ?? savedRate ?? 0;
 
   return {
     id: matchedOpt?.id || fallbackObj.id || `${sModel || fallbackObj.title || 'hoist'}-${sMnt}`,
@@ -391,6 +431,7 @@ export function resolveHoistFromSpecs(specRows = [], fallbackObj = {}, context =
     baseUnitRate,
     hasCatalogRate: catalogRate != null,
     fromExistingItem: catalogRate == null && fallbackRate == null && existingItemPrice != null,
+    fromSavedRate: catalogRate == null && fallbackRate == null && existingItemPrice == null && savedRate != null,
     hasExplicitModel: Boolean(modelToken || matchedOpt)
   };
 }

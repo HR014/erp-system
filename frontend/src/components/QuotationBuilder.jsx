@@ -12,7 +12,12 @@ import html2pdf from "html2pdf.js";
 import * as XLSX from "xlsx";
 import RateSheetPanel from "./RateSheetPanel";
 import EquipmentDiagram from "./EquipmentDiagram";
-import { getQuotationHoistOptions, resolveHoistFromSpecs } from "../data/quotationHoists";
+import {
+  getQuotationHoistOptions,
+  getSavedHoistRates,
+  resolveHoistFromSpecs,
+  saveCustomHoistRates,
+} from "../data/quotationHoists";
 import {
   computeKbkCostingSheet,
   DEFAULT_KBK_RATES,
@@ -554,6 +559,28 @@ export default function QuotationBuilder({
       setEotSupply({ includeRail, includeBusbar });
       setCalcIncludeGantry(includeGantry === true);
     }
+    if (initialWorking.gantrySection) {
+      setCalcGantry(
+        GANTRY_ISMB_RATES[initialWorking.gantrySection]
+          ? initialWorking.gantrySection
+          : "ISMB 300",
+      );
+    }
+    if (initialWorking.railSection) {
+      const matchedRail = Object.keys(RAIL_RATES).find((k) =>
+        k.toLowerCase().replace(/\s+/g, "").includes(initialWorking.railSection.toLowerCase().replace(/\s+/g, "")),
+      );
+      if (matchedRail) setCalcRail(matchedRail);
+    }
+    if (initialWorking.busbarMake) {
+      const matchedBusbar = Object.keys(BUSBAR_RATES).find((k) =>
+        k.toLowerCase().includes(initialWorking.busbarMake.toLowerCase()),
+      );
+      if (matchedBusbar) setCalcBusbar(matchedBusbar);
+    }
+    if (initialWorking.eotMarginPct !== undefined && initialWorking.eotMarginPct !== "") {
+      setCalcProfitPct(Number(initialWorking.eotMarginPct) || 35);
+    }
     setEotPlateOverrides({});
     if (initialWorking.mode !== "direct" && initialWorking.workingRef && !initialWorking.leadMeta)
       setLeadRef(initialWorking.workingRef);
@@ -790,7 +817,12 @@ export default function QuotationBuilder({
           const merged = loadStoredRateSheets();
           list.forEach((item) => {
             try {
-              merged[item.moduleKey] = JSON.parse(item.ratesJson);
+              if (item.moduleKey === "HOIST_CUSTOM_PRICES") {
+                const parsedRates = JSON.parse(item.ratesJson || "{}");
+                saveCustomHoistRates(parsedRates);
+              } else {
+                merged[item.moduleKey] = JSON.parse(item.ratesJson);
+              }
             } catch {}
           });
           setRateSheets(resolveRateSheets(merged));
@@ -2697,21 +2729,46 @@ export default function QuotationBuilder({
           items,
         },
       );
-      const useSpecPrimary =
-        !cfg.mountingTouched && specResolvedPrimary.hasExplicitModel;
-      const picked = useSpecPrimary
+      // Keep the Technical Sheet's selected model (e.g. CA3216F-1-100-C) even when switching Mounting/Trolley
+      const sameModelMountingMatch =
+        cfg.mountingTouched && specResolvedPrimary.hasExplicitModel
+          ? opts.find((o) => {
+              if (!matchMounting(o)) return false;
+              const tok = specResolvedPrimary.modelNo.trim().toLowerCase();
+              if (!tok) return false;
+              const optModel = String(
+                o.specs?.find((r) => /model/i.test(r.key))?.value || "",
+              )
+                .trim()
+                .toLowerCase();
+              return (
+                optModel === tok ||
+                String(o.id || "").toLowerCase().includes(tok) ||
+                String(o.title || "").toLowerCase().includes(tok)
+              );
+            })
+          : null;
+      const useSpecPrimary = specResolvedPrimary.hasExplicitModel;
+      const picked = sameModelMountingMatch
         ? {
-            id: specResolvedPrimary.id,
-            title: specResolvedPrimary.title,
-            model: specResolvedPrimary.modelNo,
-            baseLift: specResolvedPrimary.baseLift,
-            baseRate: specResolvedPrimary.baseRate,
-            perMtr: specResolvedPrimary.perMtr,
-            rate: specResolvedPrimary.baseUnitRate,
-            hasCatalogRate: specResolvedPrimary.hasCatalogRate,
-            fromExistingItem: specResolvedPrimary.fromExistingItem,
+            ...sameModelMountingMatch,
+            hasCatalogRate: sameModelMountingMatch.rate != null,
+            fromExistingItem: false,
           }
-        : pickedFromSidebar;
+        : useSpecPrimary
+          ? {
+              id: specResolvedPrimary.id,
+              title: specResolvedPrimary.title,
+              model: specResolvedPrimary.modelNo,
+              baseLift: specResolvedPrimary.baseLift,
+              baseRate: specResolvedPrimary.baseRate,
+              perMtr: specResolvedPrimary.perMtr,
+              rate: specResolvedPrimary.baseUnitRate,
+              hasCatalogRate: specResolvedPrimary.hasCatalogRate,
+              fromExistingItem: specResolvedPrimary.fromExistingItem,
+              fromSavedRate: specResolvedPrimary.fromSavedRate,
+            }
+          : pickedFromSidebar;
       const hoistSheet = isWire
         ? rateSheets.WIRE_ROPE_HOIST || DEFAULT_RATE_SHEETS.WIRE_ROPE_HOIST
         : rateSheets.CHAIN_HOIST || DEFAULT_RATE_SHEETS.CHAIN_HOIST;
@@ -2727,16 +2784,18 @@ export default function QuotationBuilder({
           : defaultPerMtr;
       const catalogBase = picked?.baseRate ?? picked?.rate ?? 0;
       const autoHoistPrice =
-        useSpecPrimary && !specResolvedPrimary.hasCatalogRate
+        useSpecPrimary && !picked?.hasCatalogRate
           ? specResolvedPrimary.baseUnitRate
           : picked?.baseRate != null
             ? Math.round(catalogBase + extraMeters * perMtr)
             : (picked?.rate ?? 0);
       const marginPct = Number(cfg.eotMarginPct) || 0;
+      const keepSavedOrExisting =
+        useSpecPrimary && !picked?.hasCatalogRate && (picked?.fromExistingItem || picked?.fromSavedRate);
       const unitRate =
         cfg.kbkPriceOverride !== "" && Number(cfg.kbkPriceOverride) > 0
           ? Number(cfg.kbkPriceOverride)
-          : useSpecPrimary && specResolvedPrimary.fromExistingItem
+          : keepSavedOrExisting
             ? specResolvedPrimary.baseUnitRate
             : Math.round(autoHoistPrice * (1 + marginPct / 100));
       const panelRate =
@@ -2808,9 +2867,10 @@ export default function QuotationBuilder({
             unitPrice: sUnit,
           };
         });
-      const primaryDescMounting = useSpecPrimary
-        ? specResolvedPrimary.mounting || mountingLabel
-        : mountingLabel;
+      const primaryDescMounting =
+        useSpecPrimary && !cfg.mountingTouched
+          ? specResolvedPrimary.mounting || mountingLabel
+          : mountingLabel;
       const rows = [
         {
           description: `Supply of ${picked?.title || productType} (${activeCap < 1 ? `${Math.round(activeCap * 1000)} Kg` : `${activeCap}T`}, ${activeHol}m HOL${!isWire && primaryDescMounting ? `, ${primaryDescMounting}` : ""})`,
@@ -2880,8 +2940,10 @@ export default function QuotationBuilder({
           autoHoistPrice,
           unitRate,
           model: picked?.title,
+          rateKey: specResolvedPrimary?.modelNo || picked?.id || "",
           hasCatalogRate: picked?.hasCatalogRate !== false,
           fromExistingItem: Boolean(picked?.fromExistingItem),
+          fromSavedRate: Boolean(picked?.fromSavedRate),
         },
         rows,
         structureWorking: null,
@@ -3442,20 +3504,60 @@ export default function QuotationBuilder({
       });
   };
 
+  const persistSavedHoistUnitPrices = (itemList, overrideModel = "", overridePrice = 0) => {
+    const updates = {};
+    if (overrideModel && Number(overridePrice) > 0) {
+      updates[String(overrideModel).trim().toLowerCase()] = Number(overridePrice);
+    }
+    (itemList || []).forEach((it) => {
+      const price = Number(it?.unitPrice);
+      if (!(price > 0)) return;
+      const name = String(it?.itemName || "");
+      const m = name.match(/(?:Supply of\s+)?(?:Electric\s+(?:Chain|Wire Rope)\s+Hoist|Chain Hoist|Wire Rope Hoist)\s*[-–]\s*([A-Za-z0-9._/-]+(?:\s+[A-Za-z0-9._/-]+)?)/i);
+      if (m && m[1]) {
+        updates[m[1].trim().toLowerCase()] = Math.round(price);
+      }
+    });
+    if (Object.keys(updates).length > 0) {
+      const merged = saveCustomHoistRates(updates);
+      fetch("/api/rates/HOIST_CUSTOM_PRICES", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...authorization },
+        body: JSON.stringify({
+          ratesJson: JSON.stringify(merged),
+          updatedBy: userSession?.name || "User",
+        }),
+      }).catch(() => {});
+    }
+  };
+
   const handleLaunchEmailDraft = async () => {
     setIsPreparingEmail(true);
+    setShareModalError("");
     try {
       const quote = savedQuoteRecord || (await handleSaveQuotation());
-      if (!quote) return;
+      if (!quote) {
+        setShareModalError("Could not save quotation before opening Outlook.");
+        return;
+      }
 
       const fileName = `${quote.quoteNumber || "Quotation"}.pdf`;
       const isHostPc = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+      if (!printSheetRef.current) {
+        setShareModalError("Quotation preview is not ready yet. Please scroll once or refresh preview.");
+        return;
+      }
       let pdfBase64 = "";
-      if (isHostPc && printSheetRef.current) {
-        pdfBase64 = await buildQuotationPdf(
-          printSheetRef.current,
-          fileName,
-        ).outputPdf("datauristring");
+      if (isHostPc) {
+        try {
+          pdfBase64 = await buildQuotationPdf(
+            printSheetRef.current,
+            fileName,
+          ).outputPdf("datauristring");
+        } catch (pdfErr) {
+          setShareModalError("PDF generation failed: " + (pdfErr?.message || "Canvas error"));
+          return;
+        }
       }
 
       if (isHostPc && pdfBase64) {
@@ -3488,22 +3590,25 @@ export default function QuotationBuilder({
           if (res.ok) {
             setStatusMessage({
               type: "info",
-              text: "Outlook draft opened. After sending, click Mark as Shared.",
+              text: "Outlook draft opened with PDF attached. After sending, click Mark as Shared.",
             });
             return;
           }
-        } catch {}
+          const errPayload = await res.json().catch(() => ({}));
+          setShareModalError(errPayload.error || errPayload.message || "Outlook launch returned HTTP " + res.status + " — falling back to PDF + mailto.");
+        } catch (reqErr) {
+          setShareModalError("Could not reach Outlook launcher (" + (reqErr?.message || "network error") + ") — downloading PDF + opening mailto.");
+        }
       }
 
-      // Fallback if Outlook COM backend endpoint is unavailable: download PDF + open mailto
-      if (printSheetRef.current) {
-        await buildQuotationPdf(printSheetRef.current, fileName).save();
-      }
+      // Fallback if Outlook COM backend endpoint is unavailable or on a remote PC: download PDF + open short mailto
+      await buildQuotationPdf(printSheetRef.current, fileName).save();
       const params = new URLSearchParams();
       if (mailCc.trim()) params.set("cc", mailCc.trim());
       if (mailBcc.trim()) params.set("bcc", mailBcc.trim());
       params.set("subject", mailSubject);
-      params.set("body", mailBody);
+      const safeBody = mailBody.length > 1300 ? mailBody.slice(0, 1300) + "\n..." : mailBody;
+      params.set("body", safeBody);
       const toAddr = encodeURIComponent(mailTo.trim());
       window.location.href = `mailto:${toAddr}?${params.toString().replace(/\+/g, "%20")}`;
       setStatusMessage({
@@ -3866,6 +3971,7 @@ export default function QuotationBuilder({
         saveLocation = "in this browser";
       }
       if (pendingEotItems) applyGeneratedEotWorking(pendingEotItems);
+      persistSavedHoistUnitPrices(payload.items);
       setSavedQuotes((records) => replaceSaved(records, saved));
       setSavedQuoteRecord(saved);
       setCustomQuoteNumber(saved.quoteNumber);
@@ -6538,7 +6644,30 @@ export default function QuotationBuilder({
                       <select
                         className="select-field"
                         value={calcGantry}
-                        onChange={(e) => setCalcGantry(e.target.value)}
+                        onChange={(e) => {
+                          const nextIsmb = e.target.value;
+                          setCalcGantry(nextIsmb);
+                          setItems((prev) =>
+                            prev.map((it) => {
+                              if (/gantry\s+girder\s*\(/i.test(it.itemName || "")) {
+                                const updatedName = it.itemName.replace(/\(ISMB\s*\d+\)/i, `(${nextIsmb})`);
+                                return {
+                                  ...it,
+                                  itemName: updatedName,
+                                  unitPrice: GANTRY_ISMB_RATES[nextIsmb] || it.unitPrice,
+                                };
+                              }
+                              return it;
+                            }),
+                          );
+                          setSpecs((prev) =>
+                            prev.map((s) =>
+                              /gantry\s*girder/i.test(s.key || "") && /ISMB/i.test(s.value || "")
+                                ? { ...s, value: s.value.replace(/ISMB\s*\d+/i, nextIsmb) }
+                                : s,
+                            ),
+                          );
+                        }}
                       >
                         {Object.keys(GANTRY_ISMB_RATES).map((g) => (
                           <option key={g} value={g}>
@@ -8010,7 +8139,9 @@ export default function QuotationBuilder({
                                   <strong>{preview.hoistMeta.model}</strong>{" "}
                                   {preview.hoistMeta.fromExistingItem
                                     ? `(Loaded Commercial Price: ${formatINR(preview.hoistMeta.unitRate)})`
-                                    : `(Custom / D-Series rate — enter override if needed)`}
+                                    : preview.hoistMeta.fromSavedRate
+                                      ? `(Saved Model Unit Price: ${formatINR(preview.hoistMeta.unitRate)})`
+                                      : `(No catalog rate for D-Series — enter Unit Rate Override below to use & save it)`}
                                 </>
                               )}
                             </div>
@@ -8176,22 +8307,27 @@ export default function QuotationBuilder({
                               setCalcIncludeGantry(includeGantry);
                               setCalcProfitPct(workingModal.eotMarginPct);
                               applyGeneratedEotWorking(preview.lineItems);
-                            } else
-                              setItems(
-                                preview.rows.map((r) => ({
-                                  itemName: r.description,
-                                  description: [
-                                    r.span ? `Span: ${r.span}` : "",
-                                    r.liftHeight ? `HOL: ${r.liftHeight}` : "",
-                                    r.bayLength ? `Bay: ${r.bayLength}m` : "",
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" | "),
-                                  quantity: r.qty || 1,
-                                  unit: r.uom || "NOS",
-                                  unitPrice: r.unitPrice || 0,
-                                })),
+                            } else {
+                              const nextItems = preview.rows.map((r) => ({
+                                itemName: r.description,
+                                description: [
+                                  r.span ? `Span: ${r.span}` : "",
+                                  r.liftHeight ? `HOL: ${r.liftHeight}` : "",
+                                  r.bayLength ? `Bay: ${r.bayLength}m` : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" | "),
+                                quantity: r.qty || 1,
+                                unit: r.uom || "NOS",
+                                unitPrice: r.unitPrice || 0,
+                              }));
+                              setItems(nextItems);
+                              persistSavedHoistUnitPrices(
+                                nextItems,
+                                preview.hoistMeta?.rateKey,
+                                workingModal.kbkPriceOverride || preview.hoistMeta?.unitRate,
                               );
+                            }
                             setWorkingModal(null);
                             setStatusMessage({
                               type: "info",

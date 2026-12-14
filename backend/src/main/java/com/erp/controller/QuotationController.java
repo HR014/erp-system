@@ -111,17 +111,54 @@ public class QuotationController {
             Path htmlPath = tempDir.resolve("malgudi_mail_body.html");
             Files.writeString(htmlPath, htmlBody, StandardCharsets.UTF_8);
 
-            String psEscape = ""; // helper inline below
+            // Also generate an RFC-822 draft (.eml with X-Unsent: 1) so Outlook opens cleanly even if COM automation is blocked
+            String boundary = "----=_MalgudiPart_" + System.currentTimeMillis();
+            String emlBase = rawName.replaceFirst("(?i)\\.pdf$", "") + ".eml";
+            Path emlPath = tempDir.resolve(emlBase);
+            StringBuilder eml = new StringBuilder();
+            eml.append("X-Unsent: 1\r\n");
+            if (!to.isBlank()) eml.append("To: ").append(to.replace(";", ",")).append("\r\n");
+            if (!cc.isBlank()) eml.append("Cc: ").append(cc.replace(";", ",")).append("\r\n");
+            if (!bcc.isBlank()) eml.append("Bcc: ").append(bcc.replace(";", ",")).append("\r\n");
+            eml.append("Subject: ").append(subject.replaceAll("[\\r\\n]+", " ")).append("\r\n");
+            eml.append("MIME-Version: 1.0\r\n");
+            eml.append("Content-Type: multipart/mixed; boundary=\"").append(boundary).append("\"\r\n\r\n");
+            eml.append("--").append(boundary).append("\r\n");
+            eml.append("Content-Type: text/html; charset=\"UTF-8\"\r\n");
+            eml.append("Content-Transfer-Encoding: base64\r\n\r\n");
+            eml.append(Base64.getMimeEncoder(76, new byte[]{'\r', '\n'}).encodeToString(htmlBody.getBytes(StandardCharsets.UTF_8))).append("\r\n\r\n");
+            eml.append("--").append(boundary).append("\r\n");
+            eml.append("Content-Type: application/pdf; name=\"").append(rawName).append("\"\r\n");
+            eml.append("Content-Transfer-Encoding: base64\r\n");
+            eml.append("Content-Disposition: attachment; filename=\"").append(rawName).append("\"\r\n\r\n");
+            eml.append(Base64.getMimeEncoder(76, new byte[]{'\r', '\n'}).encodeToString(pdfBytes)).append("\r\n\r\n");
+            eml.append("--").append(boundary).append("--\r\n");
+            Files.writeString(emlPath, eml.toString(), StandardCharsets.UTF_8);
+
             String script = ""
-                + "$outlook = New-Object -ComObject Outlook.Application\r\n"
-                + "$mail = $outlook.CreateItem(0)\r\n"
-                + "$mail.To = '" + to.replace("'", "''") + "'\r\n"
-                + "$mail.CC = '" + cc.replace("'", "''") + "'\r\n"
-                + "$mail.BCC = '" + bcc.replace("'", "''") + "'\r\n"
-                + "$mail.Subject = '" + subject.replace("'", "''") + "'\r\n"
-                + "$mail.HTMLBody = Get-Content -Raw -Encoding UTF8 '" + htmlPath.toAbsolutePath().toString().replace("'", "''") + "'\r\n"
-                + "$mail.Attachments.Add('" + pdfPath.toAbsolutePath().toString().replace("'", "''") + "') | Out-Null\r\n"
-                + "$mail.Display()\r\n";
+                + "$opened = $false\r\n"
+                + "try {\r\n"
+                + "  $outlook = New-Object -ComObject Outlook.Application\r\n"
+                + "  $mail = $outlook.CreateItem(0)\r\n"
+                + "  $mail.To = '" + to.replace("'", "''") + "'\r\n"
+                + "  $mail.CC = '" + cc.replace("'", "''") + "'\r\n"
+                + "  $mail.BCC = '" + bcc.replace("'", "''") + "'\r\n"
+                + "  $mail.Subject = '" + subject.replace("'", "''") + "'\r\n"
+                + "  $mail.HTMLBody = Get-Content -Raw -Encoding UTF8 '" + htmlPath.toAbsolutePath().toString().replace("'", "''") + "'\r\n"
+                + "  $mail.Attachments.Add('" + pdfPath.toAbsolutePath().toString().replace("'", "''") + "') | Out-Null\r\n"
+                + "  $mail.Display($false)\r\n"
+                + "  try { $insp = $mail.GetInspector; if ($insp) { $insp.WindowState = 2; $insp.Activate() } } catch {}\r\n"
+                + "  try {\r\n"
+                + "    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class WinFG { [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); }' -ErrorAction SilentlyContinue\r\n"
+                + "    Get-Process OUTLOOK -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [WinFG]::ShowWindow($_.MainWindowHandle, 9) | Out-Null; [WinFG]::SetForegroundWindow($_.MainWindowHandle) | Out-Null }\r\n"
+                + "  } catch {}\r\n"
+                + "  $opened = $true\r\n"
+                + "} catch {\r\n"
+                + "  $opened = $false\r\n"
+                + "}\r\n"
+                + "if (-not $opened) {\r\n"
+                + "  Start-Process -FilePath '" + emlPath.toAbsolutePath().toString().replace("'", "''") + "'\r\n"
+                + "}\r\n";
 
             Path psPath = tempDir.resolve("malgudi_open_outlook.ps1");
             Files.writeString(psPath, script, StandardCharsets.UTF_8);
@@ -130,7 +167,13 @@ public class QuotationController {
                 "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", psPath.toAbsolutePath().toString()
             );
             Process proc = pb.start();
-            int exit = proc.waitFor();
+            boolean finished = proc.waitFor(25, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) {
+                proc.destroyForcibly();
+                new ProcessBuilder("cmd", "/c", "start", "", emlPath.toAbsolutePath().toString()).start();
+                return ResponseEntity.ok(Map.of("status", "ok", "mode", "eml", "attachmentPath", pdfPath.toAbsolutePath().toString()));
+            }
+            int exit = proc.exitValue();
             if (exit != 0) {
                 String err = new String(proc.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
                 return ResponseEntity.internalServerError().body(Map.of("error", err));

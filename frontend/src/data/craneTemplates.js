@@ -53,6 +53,7 @@ export const WHEEL_BLOCK_CATALOG = {
 };
 
 export const GANTRY_ISMB_RATES = {
+  'ISMB 150': 2134,
   'ISMB 200': 3007,
   'ISMB 250': 4268,
   'ISMB 300': 4559,
