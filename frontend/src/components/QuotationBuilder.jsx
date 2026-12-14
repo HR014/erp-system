@@ -12,7 +12,7 @@ import html2pdf from "html2pdf.js";
 import * as XLSX from "xlsx";
 import RateSheetPanel from "./RateSheetPanel";
 import EquipmentDiagram from "./EquipmentDiagram";
-import { getQuotationHoistOptions } from "../data/quotationHoists";
+import { getQuotationHoistOptions, resolveHoistFromSpecs } from "../data/quotationHoists";
 import {
   computeKbkCostingSheet,
   DEFAULT_KBK_RATES,
@@ -2680,15 +2680,46 @@ export default function QuotationBuilder({
           return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
         return /hook/i.test(lbl);
       };
-      const picked =
+      const pickedFromSidebar =
         opts.find((o) => matchMounting(o) && o.rate != null) ||
         opts.find((o) => o.rate != null) ||
         opts[0];
+      const specResolvedPrimary = resolveHoistFromSpecs(
+        specs,
+        { ...(selectedHoist || {}), qty, capacity: cap, hol, make },
+        {
+          defaultMake: make,
+          defaultCapacity: cap,
+          defaultLift: hol,
+          defaultQty: qty,
+          flangeWidth: calcFlangeWidth,
+          isWire,
+          items,
+        },
+      );
+      const useSpecPrimary =
+        !cfg.mountingTouched && specResolvedPrimary.hasExplicitModel;
+      const picked = useSpecPrimary
+        ? {
+            id: specResolvedPrimary.id,
+            title: specResolvedPrimary.title,
+            model: specResolvedPrimary.modelNo,
+            baseLift: specResolvedPrimary.baseLift,
+            baseRate: specResolvedPrimary.baseRate,
+            perMtr: specResolvedPrimary.perMtr,
+            rate: specResolvedPrimary.baseUnitRate,
+            hasCatalogRate: specResolvedPrimary.hasCatalogRate,
+            fromExistingItem: specResolvedPrimary.fromExistingItem,
+          }
+        : pickedFromSidebar;
       const hoistSheet = isWire
         ? rateSheets.WIRE_ROPE_HOIST || DEFAULT_RATE_SHEETS.WIRE_ROPE_HOIST
         : rateSheets.CHAIN_HOIST || DEFAULT_RATE_SHEETS.CHAIN_HOIST;
       const baseLift = picked?.baseLift ?? 3;
-      const extraMeters = Math.max(0, hol - baseLift);
+      const activeHol = useSpecPrimary ? specResolvedPrimary.hol : hol;
+      const activeCap = useSpecPrimary ? specResolvedPrimary.capacity : cap;
+      const activeQty = useSpecPrimary ? specResolvedPrimary.qty : qty;
+      const extraMeters = Math.max(0, activeHol - baseLift);
       const defaultPerMtr = picked?.perMtr ?? 0;
       const perMtr =
         cfg.perMtrOverride !== "" && cfg.perMtrOverride != null
@@ -2696,14 +2727,18 @@ export default function QuotationBuilder({
           : defaultPerMtr;
       const catalogBase = picked?.baseRate ?? picked?.rate ?? 0;
       const autoHoistPrice =
-        picked?.baseRate != null
-          ? Math.round(catalogBase + extraMeters * perMtr)
-          : (picked?.rate ?? 0);
+        useSpecPrimary && !specResolvedPrimary.hasCatalogRate
+          ? specResolvedPrimary.baseUnitRate
+          : picked?.baseRate != null
+            ? Math.round(catalogBase + extraMeters * perMtr)
+            : (picked?.rate ?? 0);
       const marginPct = Number(cfg.eotMarginPct) || 0;
       const unitRate =
         cfg.kbkPriceOverride !== "" && Number(cfg.kbkPriceOverride) > 0
           ? Number(cfg.kbkPriceOverride)
-          : Math.round(autoHoistPrice * (1 + marginPct / 100));
+          : useSpecPrimary && specResolvedPrimary.fromExistingItem
+            ? specResolvedPrimary.baseUnitRate
+            : Math.round(autoHoistPrice * (1 + marginPct / 100));
       const panelRate =
         isWire && cfg.includeWirePanel
           ? hoistSheet?.rows?.find(
@@ -2745,75 +2780,41 @@ export default function QuotationBuilder({
             (sheet.kind === "hoist" || /hoist/i.test(sheet.title || "")),
         )
         .map((sheet) => {
-          const specMap = Object.fromEntries(
-            (sheet.specs || []).map((s) => [s.key, s.value]),
-          );
-          const sSwl = specMap["Load Capacity (SWL)"] || "";
-          const sHol = specMap["Height of Clear Lift"] || "";
-          const sMnt = specMap["Mounting"] || "";
-          const sMakeRaw = specMap["Make"] || "";
-          const sMake = /carl/i.test(sMakeRaw)
-            ? "Carlstahl"
-            : /malgudi|tej|loadmate/i.test(sMakeRaw)
-              ? "Malgudi"
-              : make;
-          let rawRate = Number(sheet.rate ?? sheet.baseRate ?? 0);
-          const parsedCap = parseHoistCapacityTonnes(sSwl);
-          const parsedHol =
-            parseFloat(String(sHol || "").replace(/[^0-9.]/g, "")) || hol;
-          if (parsedCap > 0) {
-            const liveOpts = getQuotationHoistOptions({
-              make: sMake,
-              capacity: parsedCap,
-              lift: parsedHol,
-              flangeWidth: calcFlangeWidth,
-            });
-            const mntLow = sMnt.toLowerCase();
-            const liveMatch =
-              (mntLow &&
-                liveOpts.find(
-                  (o) =>
-                    String(o.label || "")
-                      .toLowerCase()
-                      .includes(mntLow) && o.rate != null,
-                )) ||
-              (mntLow &&
-                liveOpts.find((o) => {
-                  if (o.rate == null) return false;
-                  const l = String(o.label || "").toLowerCase();
-                  if (/power|electric/.test(mntLow))
-                    return /power|electric/.test(l);
-                  if (/manual|geared/.test(mntLow))
-                    return /manual|geared/.test(l);
-                  if (/lcs|double|single/.test(mntLow))
-                    return /lcs|double|single/.test(l);
-                  return /hook/.test(l);
-                })) ||
-              liveOpts.find((o) => o.rate != null);
-            if (liveMatch && liveMatch.rate != null)
-              rawRate = Number(liveMatch.rate);
-          }
+          const resolved = resolveHoistFromSpecs(sheet.specs, sheet, {
+            defaultMake: make,
+            defaultCapacity: activeCap || cap,
+            defaultLift: activeHol || hol,
+            defaultQty: 1,
+            flangeWidth: calcFlangeWidth,
+            isWire,
+            items,
+          });
+          const rawRate = resolved.baseUnitRate;
           const sUnit =
-            rawRate > 0 ? Math.round(rawRate * (1 + marginPct / 100)) : 0;
-          const sQty = Number(sheet.qty) > 0 ? Number(sheet.qty) : 1;
+            resolved.fromExistingItem || rawRate <= 0
+              ? rawRate
+              : Math.round(rawRate * (1 + marginPct / 100));
           const details = [
-            sSwl,
-            sHol && sHol !== "N/A" ? `${sHol} HOL` : "",
-            sMnt,
+            resolved.capText,
+            resolved.hol > 0 ? `${resolved.hol} m HOL` : "",
+            resolved.mounting,
           ]
             .filter(Boolean)
             .join(", ");
           return {
-            description: `Supply of ${sheet.title || "Hoist"}${details ? ` (${details})` : ""}`,
-            qty: sQty,
+            description: `Supply of ${resolved.title || sheet.title || "Hoist"}${details ? ` (${details})` : ""}`,
+            qty: resolved.qty,
             uom: "NOS",
             unitPrice: sUnit,
           };
         });
+      const primaryDescMounting = useSpecPrimary
+        ? specResolvedPrimary.mounting || mountingLabel
+        : mountingLabel;
       const rows = [
         {
-          description: `Supply of ${picked?.title || productType} (${cap < 1 ? `${Math.round(cap * 1000)} Kg` : `${cap}T`}, ${hol}m HOL${!isWire ? `, ${mountingLabel}` : ""})`,
-          qty,
+          description: `Supply of ${picked?.title || productType} (${activeCap < 1 ? `${Math.round(activeCap * 1000)} Kg` : `${activeCap}T`}, ${activeHol}m HOL${!isWire && primaryDescMounting ? `, ${primaryDescMounting}` : ""})`,
+          qty: activeQty,
           uom: "NOS",
           unitPrice: unitRate,
         },
@@ -2879,6 +2880,8 @@ export default function QuotationBuilder({
           autoHoistPrice,
           unitRate,
           model: picked?.title,
+          hasCatalogRate: picked?.hasCatalogRate !== false,
+          fromExistingItem: Boolean(picked?.fromExistingItem),
         },
         rows,
         structureWorking: null,
@@ -2952,6 +2955,7 @@ export default function QuotationBuilder({
     setWorkingModal({
       travel: "manual",
       hoistMounting: detectMountingKeyFromSpecs(),
+      mountingTouched: false,
       perMtrOverride: "",
       withStructure: true,
       includeIc: true,
@@ -4381,8 +4385,31 @@ export default function QuotationBuilder({
       : productType === "Electric Chain Hoist"
         ? allHoistOptions.filter((option) => !option.id.startsWith("wire-rope"))
         : allHoistOptions;
+  const primarySpecModelToken = String(
+    (specs || []).find((s) => /model/i.test(s.key))?.value || "",
+  )
+    .trim()
+    .toLowerCase();
   const selectedHoist =
     hoistOptions.find((option) => option.id === hoistSheetType) ||
+    (primarySpecModelToken
+      ? hoistOptions.find((option) => {
+          const optModel = String(
+            option.specs?.find((r) => /model/i.test(r.key))?.value || "",
+          )
+            .trim()
+            .toLowerCase();
+          return (
+            optModel === primarySpecModelToken ||
+            String(option.id || "")
+              .toLowerCase()
+              .includes(primarySpecModelToken) ||
+            String(option.title || "")
+              .toLowerCase()
+              .includes(primarySpecModelToken)
+          );
+        })
+      : null) ||
     hoistOptions[0];
   const canIncludeHoistPrice =
     priceMode === "single" &&
@@ -7324,6 +7351,7 @@ export default function QuotationBuilder({
               selectedHoist={isHoistProduct ? selectedHoist : null}
               primarySpecs={specs}
               additionalTechnicalSheets={additionalTechnicalSheets}
+              items={items}
             />
           )}
         </div>
@@ -7780,6 +7808,7 @@ export default function QuotationBuilder({
                                       setWorkingModal((m) => ({
                                         ...m,
                                         hoistMounting: e.target.value,
+                                        mountingTouched: true,
                                         perMtrOverride: "",
                                         kbkPriceOverride: "",
                                       }))
@@ -7964,14 +7993,26 @@ export default function QuotationBuilder({
                                 borderRadius: "6px",
                               }}
                             >
-                              <strong>Auto-Fetched Hoist Working:</strong> Base
-                              ({preview.hoistMeta.baseLift}m):{" "}
-                              {formatINR(preview.hoistMeta.catalogBase)}
-                              {preview.hoistMeta.extraMeters > 0 &&
-                                ` + Extra Lift (${preview.hoistMeta.extraMeters}m × ${formatINR(preview.hoistMeta.perMtr)}/m)`}
-                              {` = ${formatINR(preview.hoistMeta.autoHoistPrice)}`}
-                              {Number(workingModal.eotMarginPct) > 0 &&
-                                ` + ${workingModal.eotMarginPct}% Markup = ${formatINR(preview.hoistMeta.unitRate)}`}
+                              <strong>Auto-Fetched Hoist Working:</strong>{" "}
+                              {preview.hoistMeta.hasCatalogRate ? (
+                                <>
+                                  Base ({preview.hoistMeta.baseLift}m):{" "}
+                                  {formatINR(preview.hoistMeta.catalogBase)}
+                                  {preview.hoistMeta.extraMeters > 0 &&
+                                    ` + Extra Lift (${preview.hoistMeta.extraMeters}m × ${formatINR(preview.hoistMeta.perMtr)}/m)`}
+                                  {` = ${formatINR(preview.hoistMeta.autoHoistPrice)}`}
+                                  {Number(workingModal.eotMarginPct) > 0 &&
+                                    ` + ${workingModal.eotMarginPct}% Markup = ${formatINR(preview.hoistMeta.unitRate)}`}
+                                </>
+                              ) : (
+                                <>
+                                  Technical Sheet Model:{" "}
+                                  <strong>{preview.hoistMeta.model}</strong>{" "}
+                                  {preview.hoistMeta.fromExistingItem
+                                    ? `(Loaded Commercial Price: ${formatINR(preview.hoistMeta.unitRate)})`
+                                    : `(Custom / D-Series rate — enter override if needed)`}
+                                </>
+                              )}
                             </div>
                           )}
                         </>

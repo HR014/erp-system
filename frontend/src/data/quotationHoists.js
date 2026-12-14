@@ -267,3 +267,130 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
   }
   return options;
 }
+
+export function resolveHoistFromSpecs(specRows = [], fallbackObj = {}, context = {}) {
+  const {
+    defaultMake = 'Malgudi',
+    defaultCapacity = 1,
+    defaultLift = 3,
+    defaultQty = 1,
+    flangeWidth = '',
+    isWire = false,
+    items = []
+  } = context;
+
+  const specMap = {};
+  for (const row of Array.isArray(specRows) ? specRows : []) {
+    if (row?.key) specMap[String(row.key).trim().toLowerCase()] = String(row.value ?? '').trim();
+  }
+
+  const sModel = specMap['model no.'] || specMap['model'] || '';
+  const sSwl = specMap['load capacity (swl)'] || specMap['capacity'] || specMap['swl'] || '';
+  const sHol = specMap['height of clear lift'] || specMap['hol'] || specMap['lift'] || '';
+  const sMnt = specMap['mounting'] || specMap['trolley / suspension'] || specMap['trolley'] || fallbackObj.label || '';
+  const sMakeRaw = specMap['make'] || specMap['hoist make'] || fallbackObj.make || '';
+
+  const sMake = /carl/i.test(sMakeRaw)
+    ? 'Carlstahl'
+    : (/malgudi|tej|loadmate|unison/i.test(sMakeRaw) ? 'Malgudi' : defaultMake);
+
+  const parseSwlTonnes = (raw) => {
+    const clean = String(raw || '').replace(/,/g, '').trim();
+    const m = clean.match(/(\d+(?:\.\d+)?)\s*(kg|kgs|t|ton|tons|tonne|tonnes|mt)?/i);
+    if (!m) return 0;
+    const val = Number(m[1]);
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    const unit = (m[2] || '').toLowerCase();
+    return unit.startsWith('kg') ? val / 1000 : (val >= 50 ? val / 1000 : val);
+  };
+
+  const parsedCap = parseSwlTonnes(sSwl) || Number(fallbackObj.capacity) || Number(defaultCapacity) || 1;
+  const parsedHol = parseFloat(String(sHol || '').replace(/[^0-9.]/g, '')) || Number(fallbackObj.hol) || Number(defaultLift) || 3;
+  const qty = Math.max(1, Number(fallbackObj.qty) || Number(defaultQty) || 1);
+
+  const allOpts = getQuotationHoistOptions({
+    make: sMake,
+    capacity: parsedCap,
+    lift: parsedHol,
+    flangeWidth
+  });
+  const liveOpts = allOpts.filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
+
+  const modelToken = sModel.trim().toLowerCase();
+  const mntLow = sMnt.trim().toLowerCase();
+  const modelMatches = (o) => {
+    if (!modelToken) return false;
+    const optModel = String(o.specs?.find((r) => /model/i.test(r.key))?.value || '').trim().toLowerCase();
+    if (optModel && optModel === modelToken) return true;
+    return String(o.id || '').toLowerCase().includes(modelToken) || String(o.title || '').toLowerCase().includes(modelToken);
+  };
+  const mntMatches = (o) => {
+    if (!mntLow) return false;
+    const l = String(o.label || '').toLowerCase();
+    if (l.includes(mntLow) || mntLow.includes(l)) return true;
+    if (/power|electric|motor/.test(mntLow)) return /power|electric|motor/.test(l);
+    if (/manual|geared/.test(mntLow)) return /manual|geared/.test(l);
+    if (/push/.test(mntLow)) return /push/.test(l);
+    if (/single hole.*6-way/.test(mntLow)) return /single hole.*6-way/.test(l);
+    if (/single hole.*4-way/.test(mntLow)) return /single hole.*4-way/.test(l);
+    if (/single hole/.test(mntLow)) return /single hole/.test(l);
+    if (/double hole.*6-way|lcs.*6-way/.test(mntLow)) return /double hole.*6-way/.test(l);
+    if (/double hole.*4-way|lcs.*4-way/.test(mntLow)) return /double hole.*4-way/.test(l);
+    if (/lcs|double|eye|suspension/.test(mntLow)) return /lcs|double|eye|suspension/.test(l);
+    if (/hook/.test(mntLow)) return /hook/.test(l);
+    return false;
+  };
+
+  let matchedOpt = (fallbackObj.id && liveOpts.find((o) => o.id === fallbackObj.id)) || null;
+  if (!matchedOpt && modelToken) {
+    matchedOpt =
+      liveOpts.find((o) => modelMatches(o) && mntMatches(o)) ||
+      liveOpts.find((o) => modelMatches(o)) ||
+      null;
+  }
+  if (!matchedOpt && fallbackObj.title) {
+    matchedOpt = liveOpts.find((o) => o.title === fallbackObj.title) || null;
+  }
+  if (!matchedOpt && !modelToken) {
+    matchedOpt =
+      liveOpts.find((o) => mntMatches(o) && o.rate != null) ||
+      liveOpts.find((o) => o.rate != null) ||
+      liveOpts[0] ||
+      null;
+  }
+
+  // Also check commercial items if matched model has no catalog rate (e.g. D Series)
+  const matchingItem = (!matchedOpt?.rate && Array.isArray(items))
+    ? items.find((it) => {
+        const hay = `${it?.itemName || ''} ${it?.description || ''}`.toLowerCase();
+        if (modelToken && hay.includes(modelToken)) return Number(it.unitPrice) > 0;
+        if (fallbackObj.title && hay.includes(String(fallbackObj.title).toLowerCase())) return Number(it.unitPrice) > 0;
+        return false;
+      })
+    : null;
+
+  const entryCapText = parsedCap < 1 ? `${Math.round(parsedCap * 1000)} Kg` : `${parsedCap}T`;
+  const catalogRate = matchedOpt?.rate != null ? Number(matchedOpt.rate) : null;
+  const fallbackRate = fallbackObj.rate != null && Number(fallbackObj.rate) > 0 ? Number(fallbackObj.rate) : null;
+  const existingItemPrice = matchingItem ? Number(matchingItem.unitPrice) : null;
+  const baseUnitRate = catalogRate ?? fallbackRate ?? existingItemPrice ?? 0;
+
+  return {
+    id: matchedOpt?.id || fallbackObj.id || `${sModel || fallbackObj.title || 'hoist'}-${sMnt}`,
+    modelNo: String(matchedOpt?.specs?.find((r) => /model/i.test(r.key))?.value || sModel || ''),
+    title: matchedOpt?.title || fallbackObj.title || (sModel ? `${isWire ? 'Electric Wire Rope Hoist' : 'Electric Chain Hoist'} - ${sModel}` : (isWire ? `Wire Rope Hoist ${entryCapText}` : `Chain Hoist ${entryCapText}`)),
+    mounting: matchedOpt?.label || sMnt || '',
+    make: sMake,
+    capacity: parsedCap,
+    capText: entryCapText,
+    hol: parsedHol,
+    qty,
+    baseLift: matchedOpt?.baseLift ?? fallbackObj.baseLift ?? 3,
+    baseRate: catalogRate != null ? (matchedOpt?.baseRate ?? catalogRate) : (fallbackObj.baseRate ?? baseUnitRate),
+    perMtr: matchedOpt?.perMtr ?? fallbackObj.perMtr ?? 0,
+    baseUnitRate,
+    hasCatalogRate: catalogRate != null,
+    fromExistingItem: catalogRate == null && fallbackRate == null && existingItemPrice != null,
+    hasExplicitModel: Boolean(modelToken || matchedOpt)
+  };
+}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { KbkStandardRates } from './KbkCostingPanel';
 import { getEotHoistPricing } from '../data/craneTemplates';
 import { getEotPlateDimensions } from '../data/eotCostingMaster';
-import { getQuotationHoistOptions } from '../data/quotationHoists';
+import { getQuotationHoistOptions, resolveHoistFromSpecs } from '../data/quotationHoists';
 import { parseHoistCapacityTonnes } from '../data/quotationRfq';
 import {
   RATE_SHEET_MODULES,
@@ -35,7 +35,8 @@ export default function RateSheetPanel({
   onEotPlateOverridesChange,
   selectedHoist = null,
   primarySpecs = null,
-  additionalTechnicalSheets = []
+  additionalTechnicalSheets = [],
+  items = []
 }) {
   const [selectedModule, setSelectedModule] = useState(() =>
     getModuleKeyForProduct(activeProductType)
@@ -198,71 +199,49 @@ export default function RateSheetPanel({
       : pickedFromSidebar;
 
     const resolveFromSpecs = (specRows, fallbackObj = {}) => {
-      const specMap = Object.fromEntries((specRows || []).map((s) => [s.key, s.value]));
-      const sModel = specMap['Model No.'] || '';
-      const sSwl = specMap['Load Capacity (SWL)'] || '';
-      const sHol = specMap['Height of Clear Lift'] || '';
-      const sMnt = specMap['Mounting'] || fallbackObj.label || '';
-      const sMakeRaw = specMap['Make'] || fallbackObj.make || '';
-      const sMake = /carl/i.test(sMakeRaw) ? 'Carlstahl' : (/malgudi|tej|loadmate/i.test(sMakeRaw) ? 'Malgudi' : make);
-      const parsedCap = Number(fallbackObj.capacity) || parseHoistCapacityTonnes(sSwl) || cap;
-      const parsedHol = Number(fallbackObj.hol) || parseFloat(String(sHol || '').replace(/[^0-9.]/g, '')) || hol;
-      const liveOpts = getQuotationHoistOptions({
-        make: sMake,
-        capacity: parsedCap,
-        lift: parsedHol,
-        flangeWidth: rfqInputs?.flangeWidth
-      }).filter((o) => (isWire ? o.id.startsWith('wire-rope') : !o.id.startsWith('wire-rope')));
-      const mntLow = String(sMnt || '').toLowerCase();
-      const matchedOpt = (fallbackObj.id && liveOpts.find((o) => o.id === fallbackObj.id))
-        || (sModel && liveOpts.find((o) => o.id.toLowerCase().includes(sModel.toLowerCase()) || String(o.specs?.find(r => r.key === 'Model No.')?.value || '').toLowerCase() === sModel.toLowerCase()))
-        || (mntLow && liveOpts.find((o) => String(o.label || '').toLowerCase().includes(mntLow) && o.rate != null))
-        || (fallbackObj.title && liveOpts.find((o) => o.title === fallbackObj.title))
-        || null;
-      const entryCapText = parsedCap < 1 ? `${Math.round(parsedCap * 1000)} Kg` : `${parsedCap}T`;
-      const baseUnitRate = matchedOpt?.rate ?? fallbackObj.rate ?? 0;
-      const unitRate = Math.round(baseUnitRate * (1 + (Number(hoistMarkupPct) || 0) / 100));
-      return {
-        id: matchedOpt?.id || fallbackObj.id || `${sModel || fallbackObj.title || 'hoist'}-${sMnt}`,
-        title: matchedOpt?.title || fallbackObj.title || (isWire ? `Wire Rope Hoist ${entryCapText}` : `Chain Hoist ${entryCapText}`),
-        mounting: matchedOpt?.label || sMnt || '',
-        make: sMake,
-        capText: entryCapText,
-        hol: parsedHol,
-        qty: Math.max(1, Number(fallbackObj.qty) || qty),
-        baseLift: matchedOpt?.baseLift ?? fallbackObj.baseLift ?? 3,
-        baseRate: matchedOpt?.baseRate ?? fallbackObj.baseRate ?? baseUnitRate,
-        perMtr: matchedOpt?.perMtr ?? fallbackObj.perMtr ?? 0,
-        baseUnitRate,
-        unitRate
-      };
+      const resolved = resolveHoistFromSpecs(specRows, fallbackObj, {
+        defaultMake: make,
+        defaultCapacity: cap,
+        defaultLift: hol,
+        defaultQty: qty,
+        flangeWidth: rfqInputs?.flangeWidth,
+        isWire,
+        items
+      });
+      const markupPct = Number(hoistMarkupPct) || 0;
+      const unitRate = (resolved.fromExistingItem && markupPct === 0)
+        ? resolved.baseUnitRate
+        : Math.round(resolved.baseUnitRate * (1 + markupPct / 100));
+      return { ...resolved, unitRate };
     };
 
     const markupMult = 1 + (Number(hoistMarkupPct) || 0) / 100;
-    const primaryPickedEntry = {
-      id: picked?.id || 'primary-hoist',
-      title: picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`),
-      mounting: picked?.label || '',
-      make,
-      capText,
-      hol,
+    const primarySpecEntry = resolveFromSpecs(primarySpecs, {
+      ...(selectedHoist || {}),
       qty,
-      baseLift: picked?.baseLift ?? 3,
-      baseRate: picked?.baseRate ?? picked?.rate ?? 0,
-      perMtr: picked?.perMtr ?? 0,
-      baseUnitRate: picked?.rate ?? 0,
-      unitRate: Math.round((picked?.rate ?? 0) * markupMult)
-    };
+      hol
+    });
+    const primaryPickedEntry = (!manualMountingOverride && primarySpecEntry.hasExplicitModel && !(selectedHoist && selectedHoist.id !== primarySpecEntry.id))
+      ? primarySpecEntry
+      : {
+          id: picked?.id || 'primary-hoist',
+          title: picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`),
+          mounting: picked?.label || '',
+          make,
+          capText,
+          hol,
+          qty,
+          baseLift: picked?.baseLift ?? 3,
+          baseRate: picked?.baseRate ?? picked?.rate ?? 0,
+          perMtr: picked?.perMtr ?? 0,
+          baseUnitRate: picked?.rate ?? 0,
+          unitRate: Math.round((picked?.rate ?? 0) * markupMult)
+        };
 
     const extraSheets = (additionalTechnicalSheets || [])
       .filter((s) => s && (s.kind === 'hoist' || /hoist/i.test(s.title || '')))
       .filter((s) => (isWire ? /wire/i.test(s.title || s.id || '') : !/wire/i.test(s.title || s.id || '')))
       .map((s) => resolveFromSpecs(s.specs, s));
-
-    const hasPrimarySpecModel = Boolean(
-      Array.isArray(primarySpecs) && primarySpecs.find((r) => r.key === 'Model No.' && String(r.value || '').trim())
-    );
-    const primarySpecEntry = hasPrimarySpecModel ? resolveFromSpecs(primarySpecs, { qty, hol }) : null;
 
     const dedupe = (arr) => {
       const seen = new Set();
@@ -276,8 +255,8 @@ export default function RateSheetPanel({
 
     let entries;
     if (extraSheets.length === 0) {
-      entries = [primaryPickedEntry];
-    } else if (primarySpecEntry) {
+      entries = [!manualMountingOverride && primarySpecEntry.hasExplicitModel && !selectedHoist?.id?.includes('|') ? primarySpecEntry : primaryPickedEntry];
+    } else if (primarySpecEntry.hasExplicitModel) {
       entries = dedupe([primarySpecEntry, ...extraSheets]);
     } else if (extraSheets.length === 1) {
       entries = dedupe([primaryPickedEntry, ...extraSheets]);
