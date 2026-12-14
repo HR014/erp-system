@@ -10214,8 +10214,11 @@ export default function QuotationBuilder({
           const setS = new Set(seqNums);
           for (let i = minS; i <= maxS; i++) if (!setS.has(i)) missingSeqs.push(i);
         }
-        const missingSeqSet = new Set(missingSeqs);
-        const folderMissingFiles = (folderQuotesInfo.files || []).filter((f) => f.seq && missingSeqSet.has(f.seq));
+        const minSeriesSeq = isServiceRole ? 302 : 610;
+        const savedQuoteNums = new Set(savedQuotes.map((q) => normalizeQuoteNumber(q.quoteNumber)));
+        const folderMissingFiles = (folderQuotesInfo.files || []).filter(
+          (f) => f.seq && f.seq >= minSeriesSeq && !savedQuoteNums.has(normalizeQuoteNumber(f.quoteNumber)),
+        );
         const productOpts = [...new Set(savedQuotes.map((q) => q.productType).filter(Boolean))].sort();
         const qTerm = savedSearch.trim().toLowerCase();
         const filteredSaved = savedQuotes
@@ -10253,7 +10256,7 @@ export default function QuotationBuilder({
                   disabled={syncingFolder}
                   onClick={() => syncMissingFromFolder(folderMissingFiles)}
                 >
-                  {syncingFolder ? "⏳ Syncing..." : `🔄 Sync ${folderMissingFiles.length} Missing from Folder`}
+                  {syncingFolder ? "⏳ Syncing..." : `🔄 Sync ${folderMissingFiles.length} Unsynced from Folder`}
                 </button>
               )}
               <button
