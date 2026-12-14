@@ -219,6 +219,7 @@ export default function QuotationBuilder({
   const [savedSearch, setSavedSearch] = useState("");
   const [savedStatusFilter, setSavedStatusFilter] = useState("ALL");
   const [savedProductFilter, setSavedProductFilter] = useState("ALL");
+  const [savedSourceFilter, setSavedSourceFilter] = useState("ALL");
   const [savedSort, setSavedSort] = useState("DATE_DESC");
   const [uploadMissingModal, setUploadMissingModal] = useState(null);
   const [folderQuotesInfo, setFolderQuotesInfo] = useState({ dir: "", files: [] });
@@ -287,9 +288,32 @@ export default function QuotationBuilder({
           added++;
         }
       }
-      setStatusMessage({ type: "info", text: `Synced ${added} missing quotation(s) from ${folderQuotesInfo.dir || "quotation folder"} into ERP.` });
+      setStatusMessage({ type: "info", text: `Synced ${added} quotation(s) from ${folderQuotesInfo.dir || "quotation folder"} into ERP.` });
     } catch (err) {
       setStatusMessage({ type: "danger", text: err.message || "Could not sync missing quotations from folder." });
+    } finally {
+      setSyncingFolder(false);
+    }
+  };
+
+  const isSoftwareQuote = (q) => Boolean(q?.technicalSpecsJson && String(q.technicalSpecsJson).trim() && String(q.technicalSpecsJson).trim() !== "[]");
+
+  const removeNonSoftwareQuotes = async (targets) => {
+    if (!targets.length || syncingFolder) return;
+    if (!window.confirm(`Remove ${targets.length} manual / folder-synced quotation(s) from ERP Saved Quotations and keep only ERP software-generated quotations?`)) return;
+    setSyncingFolder(true);
+    let removed = 0;
+    try {
+      for (const q of targets) {
+        if (!q.id) continue;
+        const res = await fetch(`/api/quotations/${q.id}`, { method: "DELETE", headers: authorization });
+        if (res.ok) removed++;
+      }
+      const removedIds = new Set(targets.map((t) => t.id));
+      setSavedQuotes((prev) => prev.filter((x) => !removedIds.has(x.id)));
+      setStatusMessage({ type: "info", text: `Removed ${removed} non-software quotation(s). Only ERP software-generated quotations kept.` });
+    } catch (err) {
+      setStatusMessage({ type: "danger", text: err.message || "Could not remove non-software quotations." });
     } finally {
       setSyncingFolder(false);
     }
@@ -3792,11 +3816,22 @@ export default function QuotationBuilder({
       });
       if (!res.ok) throw new Error("Parser unavailable");
       const { text = "" } = await res.json();
+      const toNum = (s) => { const n = Number(String(s || "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : 0; };
       const grandMatch = text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
         text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
-      const basicMatch = text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Sub\s*-?\s*Total)[^\d\n]{0,30}(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-      const toNum = (s) => { const n = Number(String(s || "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : 0; };
-      const grand = toNum(grandMatch?.[1]) || (toNum(basicMatch?.[1]) ? Math.round(toNum(basicMatch?.[1]) * 1.18) : 0);
+      const basicExplicitMatch = text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Total\s+Basic\s+(?:Cost|Price|Amount)|Sub\s*-?\s*Total)[^\d\r\n]{0,35}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      let projectCostSum = 0;
+      const pcRegex = /PROJECT\s+COST[^\d\r\n]{0,30}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/gi;
+      let mPc;
+      while ((mPc = pcRegex.exec(text)) !== null) {
+        const prefix = text.slice(Math.max(0, mPc.index - 15), mPc.index);
+        if (/(?:COMBINED|BASIC)\s+$/i.test(prefix)) continue;
+        const val = toNum(mPc[1]);
+        if (val >= 1000) projectCostSum += val;
+      }
+      const fallbackMatch = text.match(/(?:TOTAL\s+(?:PRICE|AMOUNT|VALUE)|NET\s+PAYABLE)[^\d\r\n]{0,30}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const extractedBasic = toNum(basicExplicitMatch?.[1]) || (projectCostSum > 0 ? Math.round(projectCostSum * 100) / 100 : 0) || toNum(fallbackMatch?.[1]);
+      const grand = toNum(grandMatch?.[1]) || (extractedBasic ? Math.round(extractedBasic * 1.18) : 0);
       setUploadMissingModal((m) => m ? ({
         ...m,
         grandTotal: grand > 0 ? String(grand) : m.grandTotal,
@@ -10216,8 +10251,15 @@ export default function QuotationBuilder({
         }
         const minSeriesSeq = isServiceRole ? 302 : 610;
         const savedQuoteNums = new Set(savedQuotes.map((q) => normalizeQuoteNumber(q.quoteNumber)));
+        const zeroAmountSavedNums = new Set(
+          savedQuotes.filter((q) => !(Number(q.grandTotal) > 0)).map((q) => normalizeQuoteNumber(q.quoteNumber)),
+        );
+        const nonSoftwareQuotes = savedQuotes.filter((q) => !isSoftwareQuote(q));
         const folderMissingFiles = (folderQuotesInfo.files || []).filter(
           (f) => f.seq && f.seq >= minSeriesSeq && !savedQuoteNums.has(normalizeQuoteNumber(f.quoteNumber)),
+        );
+        const folderResyncZeroFiles = (folderQuotesInfo.files || []).filter(
+          (f) => f.seq && f.seq >= minSeriesSeq && zeroAmountSavedNums.has(normalizeQuoteNumber(f.quoteNumber)),
         );
         const productOpts = [...new Set(savedQuotes.map((q) => q.productType).filter(Boolean))].sort();
         const qTerm = savedSearch.trim().toLowerCase();
@@ -10227,6 +10269,8 @@ export default function QuotationBuilder({
             if (savedStatusFilter === "SENT" && st !== "SENT") return false;
             if (savedStatusFilter === "DRAFT" && st === "SENT") return false;
             if (savedProductFilter !== "ALL" && q.productType !== savedProductFilter) return false;
+            if (savedSourceFilter === "SOFTWARE" && !isSoftwareQuote(q)) return false;
+            if (savedSourceFilter === "MANUAL" && isSoftwareQuote(q)) return false;
             if (qTerm && ![q.quoteNumber, q.customerName, q.customerLocation, q.productType, q.status].join(" ").toLowerCase().includes(qTerm)) return false;
             return true;
           })
@@ -10248,6 +10292,28 @@ export default function QuotationBuilder({
               )}
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {folderResyncZeroFiles.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "12.5px", borderColor: "#f59e0b", color: "#d97706" }}
+                  disabled={syncingFolder}
+                  onClick={() => syncMissingFromFolder(folderResyncZeroFiles)}
+                >
+                  {syncingFolder ? "⏳ Re-syncing..." : `🔄 Re-sync ₹0 Amounts (${folderResyncZeroFiles.length})`}
+                </button>
+              )}
+              {nonSoftwareQuotes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "12.5px", borderColor: "#ef4444", color: "#dc2626" }}
+                  disabled={syncingFolder}
+                  onClick={() => removeNonSoftwareQuotes(nonSoftwareQuotes)}
+                >
+                  🧹 Keep Software Only ({nonSoftwareQuotes.length})
+                </button>
+              )}
               {folderMissingFiles.length > 0 && (
                 <button
                   type="button"
@@ -10326,13 +10392,18 @@ export default function QuotationBuilder({
               <option value="ALL">All Products</option>
               {productOpts.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
+            <select className="select-field" style={{ width: "auto" }} value={savedSourceFilter} onChange={(e) => setSavedSourceFilter(e.target.value)}>
+              <option value="ALL">All Sources</option>
+              <option value="SOFTWARE">ERP Software Only</option>
+              <option value="MANUAL">Manual / Synced</option>
+            </select>
             <select className="select-field" style={{ width: "auto" }} value={savedSort} onChange={(e) => setSavedSort(e.target.value)}>
               <option value="DATE_DESC">Latest Date</option>
               <option value="SEQ_DESC">Quote No. Desc</option>
               <option value="VAL_DESC">Highest Value</option>
             </select>
-            {(savedSearch || savedStatusFilter !== "ALL" || savedProductFilter !== "ALL") && (
-              <button type="button" className="btn-secondary" onClick={() => { setSavedSearch(""); setSavedStatusFilter("ALL"); setSavedProductFilter("ALL"); }}>
+            {(savedSearch || savedStatusFilter !== "ALL" || savedProductFilter !== "ALL" || savedSourceFilter !== "ALL") && (
+              <button type="button" className="btn-secondary" onClick={() => { setSavedSearch(""); setSavedStatusFilter("ALL"); setSavedProductFilter("ALL"); setSavedSourceFilter("ALL"); }}>
                 ↺ Reset
               </button>
             )}

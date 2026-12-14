@@ -152,12 +152,25 @@ export default function DashboardView({
         text.match(/GRAND\s+TOTAL\s*(?:\([^)]*\))?[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i) ||
         text.match(/TOTAL\s*\(Incl\.?\s*GST\)[:\s₹Rs.]*([\d,]+(?:\.\d{1,2})?)/i);
       const basicMatch =
-        text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Sub\s*-?\s*Total)[^\d\n]{0,30}(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        text.match(/(?:COMBINED\s+PROJECT\s+COST|Basic\s+(?:Ex-Works|Project\s+Cost)|Total\s+Basic\s+(?:Cost|Price|Amount)|Sub\s*-?\s*Total)[^\d\r\n]{0,35}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      let projectCostSum = 0;
+      const pcRegex = /PROJECT\s+COST[^\d\r\n]{0,30}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/gi;
+      let mPc;
+      while ((mPc = pcRegex.exec(text)) !== null) {
+        const prefix = text.slice(Math.max(0, mPc.index - 15), mPc.index);
+        if (/(?:COMBINED|BASIC)\s+$/i.test(prefix)) continue;
+        const val = parseIndianNumber(mPc[1]);
+        if (val >= 1000) projectCostSum += val;
+      }
+      const fallbackTotalMatch = text.match(/(?:TOTAL\s+(?:PRICE|AMOUNT|VALUE)|NET\s+PAYABLE)[^\d\r\n]{0,30}(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
       const subjMatch = text.match(/Subject\s*[:\-]\s*([^\n\r]{4,120})/i);
       const dateMatch = parseDmyTokenToIso(text);
 
       const detectedGrand = grandMatch ? parseIndianNumber(grandMatch[1]) : 0;
-      const detectedBasic = basicMatch ? parseIndianNumber(basicMatch[1]) : 0;
+      const detectedBasic =
+        (basicMatch ? parseIndianNumber(basicMatch[1]) : 0) ||
+        (projectCostSum > 0 ? Math.round(projectCostSum * 100) / 100 : 0) ||
+        (fallbackTotalMatch ? parseIndianNumber(fallbackTotalMatch[1]) : 0);
       const finalGrand = detectedGrand || (detectedBasic ? Math.round(detectedBasic * 1.18) : 0);
       const detectedProd = inferProductFromCodeOrText(subjMatch?.[1] || text.slice(0, 1200));
 
