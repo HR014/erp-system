@@ -1425,6 +1425,11 @@ export default function QuotationBuilder({
       rotation: rfq?.rotation,
       specValues: rfq?.specValues,
     });
+    if (newType === "Jib Crane") {
+      setProductImageUrl((rfq?.rotation && /motor/i.test(rfq.rotation)) ? "/jib-motorized.png" : "/jib-manual.png");
+    } else if (productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") {
+      setProductImageUrl("");
+    }
     resetServiceFields(newType, rfqMatchesProduct ? linkedRfq["Capacity / Specs"] : "");
   };
 
@@ -4445,6 +4450,9 @@ export default function QuotationBuilder({
           ),
       ),
     ]);
+    if (!productImageUrl || productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") {
+      setProductImageUrl(rotation === "Motorized" ? "/jib-motorized.png" : "/jib-manual.png");
+    }
   };
 
   const setJibCrossTravel = (value) => {
@@ -7040,6 +7048,43 @@ export default function QuotationBuilder({
                       <option value="N/A">N/A</option>
                     </select>
                   </label>
+                  <div className="form-group" style={{ gridColumn: "1 / -1", marginTop: "4px" }}>
+                    <span className="form-label">Jib Crane Offer Image (Page 1 Visual Reference)</span>
+                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                      {[
+                        { url: "/jib-manual.png", label: "1. Manual Jib Crane" },
+                        { url: "/jib-motorized.png", label: "2. Motorized Jib Crane" },
+                      ].map((opt) => {
+                        const active = productImageUrl === opt.url;
+                        return (
+                          <button
+                            key={opt.url}
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setProductImageUrl(opt.url)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              padding: "6px 10px",
+                              border: active ? "2px solid #2563eb" : "1px solid var(--border-color, #cbd5e1)",
+                              background: active ? "rgba(37, 99, 235, 0.1)" : undefined,
+                              fontWeight: active ? 700 : 500,
+                              fontSize: "12px",
+                            }}
+                          >
+                            <img src={opt.url} alt={opt.label} style={{ width: "32px", height: "32px", objectFit: "contain", background: "#fff", borderRadius: "4px" }} />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                      {(productImageUrl === "/jib-manual.png" || productImageUrl === "/jib-motorized.png") && (
+                        <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setProductImageUrl("")}>
+                          Clear Image
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
               {!servicePreview && showDiagramInOffer && (
@@ -9397,6 +9442,36 @@ export default function QuotationBuilder({
                   Drag &amp; drop image, click here &amp; press{" "}
                   <strong>Ctrl+V</strong> (paste screenshot), or upload
                 </div>
+                {/\bjib\b/i.test(productType || "") && (
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{
+                        fontSize: "11px",
+                        padding: "3px 8px",
+                        border: productImageUrl === "/jib-manual.png" ? "2px solid #2563eb" : undefined,
+                        fontWeight: productImageUrl === "/jib-manual.png" ? 700 : 500,
+                      }}
+                      onClick={() => setProductImageUrl("/jib-manual.png")}
+                    >
+                      Manual Jib Crane
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{
+                        fontSize: "11px",
+                        padding: "3px 8px",
+                        border: productImageUrl === "/jib-motorized.png" ? "2px solid #2563eb" : undefined,
+                        fontWeight: productImageUrl === "/jib-motorized.png" ? 700 : 500,
+                      }}
+                      onClick={() => setProductImageUrl("/jib-motorized.png")}
+                    >
+                      Motorized Jib Crane
+                    </button>
+                  </div>
+                )}
               </div>
               <div
                 style={{ display: "flex", gap: "6px", alignItems: "center" }}
