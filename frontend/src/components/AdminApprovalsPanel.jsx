@@ -23,6 +23,53 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
   const [tempPasswords, setTempPasswords] = useState({});
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
+  const [salesQuotDir, setSalesQuotDir] = useState('');
+  const [serviceQuotDir, setServiceQuotDir] = useState('');
+  const [quotCounts, setQuotCounts] = useState({ sales: 0, service: 0 });
+  const [quotFolderMsg, setQuotFolderMsg] = useState('');
+  const hubApiBase = `http://${window.location.hostname}:3000/api`;
+
+  const loadQuotationFolders = useCallback(async () => {
+    try {
+      const res = await fetch(`${hubApiBase}/admin/quotation-folders`);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSalesQuotDir(data.salesQuotationDir || '');
+        setServiceQuotDir(data.serviceQuotationDir || '');
+        setQuotCounts({ sales: data.salesCount || 0, service: data.serviceCount || 0 });
+      }
+    } catch {}
+  }, [hubApiBase]);
+
+  const saveQuotationFolders = async (e) => {
+    e.preventDefault();
+    setQuotFolderMsg('Saving folder paths...');
+    try {
+      const res = await fetch(`${hubApiBase}/admin/quotation-folders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ salesQuotationDir: salesQuotDir.trim(), serviceQuotationDir: serviceQuotDir.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save folder paths');
+      setQuotCounts({ sales: data.salesCount || 0, service: data.serviceCount || 0 });
+      setQuotFolderMsg('✅ Saved Sales & Service quotation folder paths.');
+    } catch (err) {
+      setQuotFolderMsg('❌ ' + (err.message || 'Could not save folders'));
+    }
+  };
+
+  const syncOfflineQuotationFolders = async () => {
+    setQuotFolderMsg('⏳ Syncing offline PDFs from Sales & Service folders...');
+    try {
+      const res = await fetch(`${hubApiBase}/admin/quotation-folders/sync`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Sync failed');
+      setQuotFolderMsg(`✅ Scanned ${data.scanned} PDFs and linked ${data.linked} lead(s) in BI Hub.`);
+    } catch (err) {
+      setQuotFolderMsg('❌ ' + (err.message || 'Sync failed'));
+    }
+  };
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -33,6 +80,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
       );
       const data = await res.json();
       if (res.ok && data.success) {
+        loadQuotationFolders();
         const uList = data.users || [];
         const rList = data.passwordResets || [];
         setUsers(uList);
@@ -68,6 +116,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        loadQuotationFolders();
         setFeedback({ type: 'success', text: data.message });
         loadOverview();
       } else {
@@ -90,6 +139,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        loadQuotationFolders();
         setFeedback({ type: 'success', text: data.message });
         loadOverview();
       } else {
@@ -396,6 +446,48 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="info-card" style={{ marginTop: '14px' }}>
+        <div className="card-head-row" style={{ marginBottom: '10px' }}>
+          <h3 style={{ margin: 0 }}>📁 Saved Quotation Folders (Sales vs. Service)</h3>
+          {quotFolderMsg && (
+            <span style={{ fontSize: '12px', fontWeight: 600, color: quotFolderMsg.startsWith('❌') ? '#ef4444' : '#10b981' }}>
+              {quotFolderMsg}
+            </span>
+          )}
+        </div>
+        <p style={{ fontSize: '12.5px', color: 'var(--muted-ink)', marginTop: 0 }}>
+          Configure separate folders for <strong>Sales</strong> (610+) and <strong>Service</strong> (302+) quotations. ERP saves PDFs directly here on Mark as Shared, and BI Hub syncs them offline.
+        </p>
+        <form onSubmit={saveQuotationFolders} style={{ display: 'grid', gap: '10px' }}>
+          <div className="form-group">
+            <label className="form-label">Sales Quotations Folder Path ({quotCounts.sales} PDFs)</label>
+            <input
+              className="input-field"
+              value={salesQuotDir}
+              onChange={(e) => setSalesQuotDir(e.target.value)}
+              placeholder="e.g. Y:\PC2\2026-27 Malgudi Pvt Ltd"
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Service Quotations Folder Path ({quotCounts.service} PDFs)</label>
+            <input
+              className="input-field"
+              value={serviceQuotDir}
+              onChange={(e) => setServiceQuotDir(e.target.value)}
+              placeholder="e.g. Y:\PC2\Service Quotations"
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <button type="button" className="btn-secondary" onClick={syncOfflineQuotationFolders}>
+              🔄 Sync Offline Quotations
+            </button>
+            <button type="submit" className="submit-btn" style={{ width: 'auto', padding: '8px 16px' }}>
+              💾 Save Folder Locations
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
