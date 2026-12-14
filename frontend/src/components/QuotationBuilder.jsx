@@ -4,6 +4,10 @@ import {
   parseTechnicalBayMatrix,
 } from "../data/technicalBayImport";
 import { parseBayCostingSchedule } from "../data/bayCostingImport";
+import {
+  parseTableTextAndHtml,
+  parseCommercialTableRows,
+} from "../data/commercialTableParser";
 import WorkingCostTable, { eotWorkingRows } from "./WorkingCostTable";
 import { fitTechnicalAnnexures } from "./fitTechnicalAnnexures";
 import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
@@ -1976,30 +1980,6 @@ export default function QuotationBuilder({
     setAreaSections(next);
   };
 
-  const parseTableTextAndHtml = (html, text) => {
-    if (!text?.includes("\t") && html && html.includes("<table")) {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const trs = Array.from(doc.querySelectorAll("tr"));
-      const htmlRows = trs
-        .map((tr) =>
-          Array.from(tr.querySelectorAll("th,td")).map((td) =>
-            (td.textContent || "").replace(/\s+/g, " ").trim(),
-          ),
-        )
-        .filter((r) => r.some(Boolean));
-      if (htmlRows.length > 0) return htmlRows;
-    }
-    if (!text || !text.trim()) return [];
-    return text
-      .split(/\r?\n/)
-      .map((line) =>
-        (line.includes("\t") ? line.split("\t") : line.split(/\s{2,}/)).map(
-          (c) => c.trim(),
-        ),
-      )
-      .filter((r) => r.some(Boolean));
-  };
-
   const parseClipboardTableRows = (clipboardData) =>
     parseTableTextAndHtml(
       clipboardData?.getData("text/html") || "",
@@ -2389,112 +2369,7 @@ export default function QuotationBuilder({
         return true;
       }
 
-      const cleanNum = (v) => {
-        if (typeof v === "number") return v;
-        const s = String(v || "").replace(/[₹,\s]/g, "");
-        const n = parseFloat(s);
-        return isNaN(n) ? 0 : n;
-      };
-
-      const parsedSections = [];
-      let currentSection = null;
-      let colMap = null;
-      let lastTitleCandidate = "";
-
-      for (let i = 0; i < rawRows.length; i += 1) {
-        const row = rawRows[i].map((c) => String(c ?? "").trim());
-        const nonEmpty = row.filter(Boolean);
-        if (nonEmpty.length === 0) continue;
-
-        const joined = nonEmpty.join(" ").toLowerCase();
-
-        // Detect table header row
-        const hasDescCol = row.some((c) =>
-          /option|description|item|particular|quotation/i.test(c),
-        );
-        const hasPriceCol = row.some((c) =>
-          /unit\s*price|rate|total\s*price|amount|price/i.test(c),
-        );
-        if (hasDescCol && hasPriceCol) {
-          colMap = {
-            sl: row.findIndex((c) => /^sl|sr/i.test(c)),
-            desc: row.findIndex((c) =>
-              /option|description|item|particular|quotation/i.test(c),
-            ),
-            qty: row.findIndex((c) => /qty|quantity/i.test(c)),
-            unit: row.findIndex((c) => /^unit$|^uom$/i.test(c)),
-            span: row.findIndex((c) => /span/i.test(c)),
-            lift: row.findIndex((c) => /lift|hol|height/i.test(c)),
-            bay: row.findIndex((c) => /bay/i.test(c)),
-            rate: row.findIndex((c) =>
-              /rate\s*each|unit\s*price|rate(?!\s*total)|price/i.test(c),
-            ),
-            total: row.findIndex((c) => /rate\s*total|total|amount/i.test(c)),
-          };
-          const areaTitle =
-            lastTitleCandidate || `Bay / Area ${parsedSections.length + 1}`;
-          currentSection = { areaName: areaTitle, rows: [] };
-          parsedSections.push(currentSection);
-          lastTitleCandidate = "";
-          continue;
-        }
-
-        // Skip section subtotal / project cost rows without ending the active table
-        if (
-          /\btotal\s*\([a-z0-9]+\)/i.test(joined) ||
-          /^(total|sub\s*total|grand\s*total|project\s*cost)\b/i.test(
-            nonEmpty[0],
-          )
-        ) {
-          continue;
-        }
-        if (/project\s*cost|grand\s*total|sub\s*total/i.test(joined)) {
-          currentSection = null;
-          lastTitleCandidate = "";
-          continue;
-        }
-
-        // Single-cell or short banner row before a header = Area Name
-        if (
-          !currentSection &&
-          nonEmpty.length <= 2 &&
-          !/^\d+$/.test(nonEmpty[0])
-        ) {
-          lastTitleCandidate = nonEmpty.join(" ");
-          continue;
-        }
-
-        if (currentSection && colMap) {
-          const desc = colMap.desc >= 0 ? row[colMap.desc] : "";
-          if (/^(total|sub\s*total|grand\s*total|project\s*cost)/i.test(desc)) {
-            continue;
-          }
-          const qty = colMap.qty >= 0 ? cleanNum(row[colMap.qty]) || 1 : 1;
-          const uom =
-            colMap.unit >= 0 && row[colMap.unit] ? row[colMap.unit] : "NOS";
-          const unitPrice = colMap.rate >= 0 ? cleanNum(row[colMap.rate]) : 0;
-          const totalVal = colMap.total >= 0 ? cleanNum(row[colMap.total]) : 0;
-          if (desc && (unitPrice > 0 || totalVal > 0 || qty > 0)) {
-            const finalRate =
-              unitPrice > 0
-                ? unitPrice
-                : qty > 0
-                  ? Math.round(totalVal / qty)
-                  : totalVal;
-            currentSection.rows.push({
-              description: desc,
-              qty,
-              uom,
-              span: colMap.span >= 0 ? row[colMap.span] : "",
-              liftHeight: colMap.lift >= 0 ? row[colMap.lift] : "",
-              bayLength: colMap.bay >= 0 ? row[colMap.bay] : "",
-              unitPrice: finalRate,
-            });
-          }
-        }
-      }
-
-      const validSections = parsedSections.filter((s) => s.rows.length > 0);
+      const { sections: validSections, colMap } = parseCommercialTableRows(rawRows);
       if (validSections.length > 0) {
         const hasCraneMatrixCols = validSections.some((sec) =>
           sec.rows.some((r) => r.span || r.liftHeight || r.bayLength),
@@ -2509,6 +2384,7 @@ export default function QuotationBuilder({
         if (useMultiMode) {
           setPriceMode("multi");
           setAreaSections(validSections);
+          setCommercialColumnsMode("full");
           setStatusMessage({
             type: "info",
             text:
@@ -8696,7 +8572,7 @@ export default function QuotationBuilder({
                           <thead>
                             <tr>
                               <th>SL</th>
-                              <th>EOT Crane / Equipment Option</th>
+                              <th>{isModularCrane(productType) ? "LCS System / Equipment" : isEotSelected ? "EOT Crane / Equipment Option" : "Equipment / Description"}</th>
                               <th style={{ width: "65px" }}>Qty</th>
                               <th style={{ width: "80px" }}>Span</th>
                               <th style={{ width: "80px" }}>Lift Ht</th>
@@ -10216,7 +10092,7 @@ export default function QuotationBuilder({
                                 </tr>
                                 <tr className="print-commercial-heading">
                                   <th style={{ width: "5%" }}>SL NO</th>
-                                  <th>EOT Crane Option</th>
+                                  <th>{isKbkOffer ? "LCS System / Option" : isEotSelected ? "EOT Crane Option" : "Equipment / Description"}</th>
                                   <th
                                     style={{ width: "7%", textAlign: "center" }}
                                   >
