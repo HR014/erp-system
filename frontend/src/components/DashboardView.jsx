@@ -605,12 +605,14 @@ export default function DashboardView({
               const seqRevCounts = new Map();
               const seqNumsSet = new Set();
               const unnumbered = [];
+              const minSeriesSeq = isSvcRole ? 302 : 610;
               numberedQuotes.forEach((q) => {
+                if (!isSvcRole && isSvcQuote(q)) return;
                 const { seq, rev } = parseSeqRev(q.quoteNumber);
                 if (seq == null) {
                   unnumbered.push(q.customerName || "Unnamed");
                 } else {
-                  seqNumsSet.add(seq);
+                  if (seq >= minSeriesSeq) seqNumsSet.add(seq);
                   const key = `${seq}-R${rev}`;
                   seqRevCounts.set(key, (seqRevCounts.get(key) || 0) + 1);
                 }
