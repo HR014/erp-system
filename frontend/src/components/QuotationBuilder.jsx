@@ -10420,11 +10420,6 @@ export default function QuotationBuilder({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "12px" }}>
             <div>
               <h3 style={{ margin: 0 }}>📂 Saved Quotations — {companyName}</h3>
-              {folderQuotesInfo.dir && (
-                <div style={{ fontSize: "11.5px", color: "var(--muted-ink)", marginTop: "2px" }}>
-                  📁 Synced Folder: <code>{folderQuotesInfo.dir}</code> ({folderQuotesInfo.files.length} PDFs)
-                </div>
-              )}
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               {folderResyncZeroFiles.length > 0 && (
