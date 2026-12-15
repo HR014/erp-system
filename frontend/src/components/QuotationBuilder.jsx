@@ -433,6 +433,7 @@ export default function QuotationBuilder({
   const [calcRrc, setCalcRrc] = useState(false);
   const [calcAntiCollision, setCalcAntiCollision] = useState(false);
   const [calcProfitPct, setCalcProfitPct] = useState(30);
+  const [skipTechnicalSheet, setSkipTechnicalSheet] = useState(false);
 
   // Step 3: Commercials & Terms
   const [validityDays, setValidityDays] = useState(30);
@@ -4373,6 +4374,7 @@ export default function QuotationBuilder({
     setPrimaryTechnicalTab(technical.primaryTechnicalTab || "");
     setIncludeKbkReferencePhoto(technical.includeKbkReferencePhoto === true);
     setRfqDate(technical.rfqDate || "");
+    setSkipTechnicalSheet(technical.skipTechnicalSheet === true);
     setShowDiagramInOffer(technical.showDiagramInOffer === true);
     setCommercialColumnsMode(
       technical.commercialColumnsMode === "simple" ? "simple" : "full",
@@ -4396,6 +4398,7 @@ export default function QuotationBuilder({
       ...(isModularCrane(productType) && includeKbkReferencePhoto
         ? { includeKbkReferencePhoto: true }
         : {}),
+      ...(isOtherProduct && skipTechnicalSheet ? { skipTechnicalSheet: true } : {}),
       rfqDate,
       showDiagramInOffer,
       rfqInputs,
@@ -4808,7 +4811,12 @@ export default function QuotationBuilder({
     }
   }
   const servicePreview = previewData.productType === "Service";
-  const printTechnicalSheets = servicePreview ? [] : importedTechnicalTabs.size
+  const isOtherPreview =
+    previewData.productType === "Other / Custom Requirement" ||
+    /other|spares|custom/i.test(previewData.productType || "");
+  const skipTechnicalPreview =
+    servicePreview || (isOtherPreview && previewTechnical.skipTechnicalSheet === true);
+  const printTechnicalSheets = skipTechnicalPreview ? [] : importedTechnicalTabs.size
     ? [
         ...Array.from(importedTechnicalTabs, ([title, requirements]) => ({
           title,
@@ -6498,8 +6506,28 @@ export default function QuotationBuilder({
         <div className={showRatePanel && !isOtherProduct ? "builder-with-sidebar" : ""}>
           <div className="builder-grid">
             {isOtherProduct && <div className="info-card">
-              <strong>Custom requirement</strong>
-              <p>Enter or import the specifications below. Add the items and prices in Step 3.</p>
+              <strong>Custom requirement (Others)</strong>
+              <p style={{ margin: "4px 0 10px" }}>Enter or import the specifications below, or skip the technical sheet if this quote only needs a Commercial Price Schedule in Step 3.</p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={skipTechnicalSheet}
+                    onChange={(event) => setSkipTechnicalSheet(event.target.checked)}
+                  />
+                  Skip Technical Sheet (ANNEXURE-1) in Quotation PDF
+                </label>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setSkipTechnicalSheet(true);
+                    navigateToStep(3);
+                  }}
+                >
+                  Skip Technical Sheet &amp; Go to Price Schedule →
+                </button>
+              </div>
             </div>}
             {isEotSelected && (
               <div className="info-card calc-card">
@@ -6859,7 +6887,7 @@ export default function QuotationBuilder({
               </div>
             )}
 
-            <div className="info-card">
+            <div className="info-card" style={isOtherProduct && skipTechnicalSheet ? { display: "none" } : undefined}>
               <div
                 className="card-head-row"
                 style={{ flexWrap: "wrap", gap: "8px" }}
