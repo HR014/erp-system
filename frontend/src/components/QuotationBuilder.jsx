@@ -146,6 +146,22 @@ const formatINR = (num) => {
   }).format(Number(num) || 0);
 };
 
+const formatQuoteMoney = (num, currency = "INR", fxRate = 85) => {
+  const n = Number(num) || 0;
+  if (currency === "USD") {
+    const rate = Number(fxRate) > 0 ? Number(fxRate) : 85;
+    const usd = n / rate;
+    const hasCents = Math.abs(usd - Math.round(usd)) >= 0.005;
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: hasCents ? 2 : 0,
+      maximumFractionDigits: hasCents ? 2 : 0,
+    }).format(usd);
+  }
+  return formatINR(n);
+};
+
 const WIZARD_STEPS = [
   { num: 1, title: "RFQ & Customer Sheet", subtitle: "Lead & Equipment" },
   { num: 2, title: "Technical & Costing", subtitle: "Specs & Reference" },
@@ -442,6 +458,8 @@ export default function QuotationBuilder({
   const [packingForwarding, setPackingForwarding] = useState(0);
   const [gstRate, setGstRate] = useState(18);
   const [gstType, setGstType] = useState("CGST+SGST");
+  const [quoteCurrency, setQuoteCurrency] = useState("INR");
+  const [usdExchangeRate, setUsdExchangeRate] = useState(85);
   const [paymentTerm, setPaymentTerm] = useState(DEFAULT_PAYMENT_TERM);
   const [deliveryTerm, setDeliveryTerm] = useState(DEFAULT_DELIVERY_TERM);
   const [preparedBy, setPreparedBy] = useState(userSession?.name || "");
@@ -4384,6 +4402,8 @@ export default function QuotationBuilder({
     setIncludeKbkReferencePhoto(technical.includeKbkReferencePhoto === true);
     setRfqDate(technical.rfqDate || "");
     setSkipTechnicalSheet(technical.skipTechnicalSheet === true);
+    setQuoteCurrency(technical.quoteCurrency === "USD" ? "USD" : "INR");
+    setUsdExchangeRate(Number(technical.usdExchangeRate) > 0 ? Number(technical.usdExchangeRate) : 85);
     setShowDiagramInOffer(technical.showDiagramInOffer === true);
     setCommercialColumnsMode(
       technical.commercialColumnsMode === "simple" ? "simple" : "full",
@@ -4408,6 +4428,7 @@ export default function QuotationBuilder({
         ? { includeKbkReferencePhoto: true }
         : {}),
       ...(isOtherProduct && skipTechnicalSheet ? { skipTechnicalSheet: true } : {}),
+      ...(quoteCurrency === "USD" ? { quoteCurrency: "USD", usdExchangeRate: Number(usdExchangeRate) > 0 ? Number(usdExchangeRate) : 85 } : {}),
       rfqDate,
       showDiagramInOffer,
       rfqInputs,
@@ -4753,6 +4774,9 @@ export default function QuotationBuilder({
   });
 
   const previewTechnical = parseTechnicalSheets(previewData.technicalSpecsJson);
+  const previewCurrency = previewTechnical.quoteCurrency === "USD" ? "USD" : "INR";
+  const previewUsdRate = Number(previewTechnical.usdExchangeRate) > 0 ? Number(previewTechnical.usdExchangeRate) : 85;
+  const fmtPreviewMoney = (val) => formatQuoteMoney(val, previewCurrency, previewUsdRate);
   const formatAnnexureDate = (value) => {
     const dateOnly = /^\d{4}-\d{2}-\d{2}/.exec(String(value || ""))?.[0];
     const date = dateOnly ? new Date(dateOnly + "T00:00:00Z") : null;
@@ -8777,7 +8801,7 @@ export default function QuotationBuilder({
                         }
                       />
                       <div className="line-total-cell">
-                        {formatINR((item.quantity || 0) * (item.unitPrice || 0))}
+                        {formatQuoteMoney((item.quantity || 0) * (item.unitPrice || 0), quoteCurrency, usdExchangeRate)}
                       </div>
                       <div style={{ display: "flex", gap: "3px", justifyContent: "flex-end" }}>
                         <button
@@ -8875,7 +8899,7 @@ export default function QuotationBuilder({
                           <strong
                             style={{ fontSize: "12.5px", color: "#10b981" }}
                           >
-                            Project Cost: {formatINR(secTotal)}
+                            Project Cost: {formatQuoteMoney(secTotal, quoteCurrency, usdExchangeRate)}
                           </strong>
                           <button
                             type="button"
@@ -9070,7 +9094,7 @@ export default function QuotationBuilder({
                                     textAlign: "right",
                                   }}
                                 >
-                                  {formatINR((r.qty || 0) * (r.unitPrice || 0))}
+                                  {formatQuoteMoney((r.qty || 0) * (r.unitPrice || 0), quoteCurrency, usdExchangeRate)}
                                 </td>
                                 <td>
                                   <div style={{ display: "flex", gap: "3px", justifyContent: "flex-end" }}>
@@ -9187,6 +9211,40 @@ export default function QuotationBuilder({
                   />
                 </div>
                 <div className="form-group">
+                  <label className="form-label">Quotation Currency</label>
+                  <select
+                    className="select-field"
+                    value={quoteCurrency}
+                    onChange={(e) => {
+                      const nextCur = e.target.value;
+                      setQuoteCurrency(nextCur);
+                      if (nextCur === "USD") {
+                        setGstType("EXPORT");
+                        setGstRate(0);
+                      } else if (gstType === "EXPORT") {
+                        setGstType("CGST+SGST");
+                        setGstRate(18);
+                      }
+                    }}
+                  >
+                    <option value="INR">Domestic — INR (₹)</option>
+                    <option value="USD">International / Export — USD ($)</option>
+                  </select>
+                </div>
+                {quoteCurrency === "USD" && (
+                  <div className="form-group">
+                    <label className="form-label">Exchange Rate (1 USD = ₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      className="input-field"
+                      value={usdExchangeRate}
+                      onChange={(e) => setUsdExchangeRate(e.target.value)}
+                    />
+                  </div>
+                )}
+                <div className="form-group">
                   <label className="form-label">GST Type</label>
                   <select
                     className="select-field"
@@ -9195,6 +9253,7 @@ export default function QuotationBuilder({
                   >
                     <option value="CGST+SGST">CGST + SGST (Maharashtra)</option>
                     <option value="IGST">IGST (Out of State)</option>
+                    <option value="EXPORT">Export / Zero-Rated (0% GST)</option>
                   </select>
                 </div>
                 <div className="form-group">
@@ -9225,27 +9284,27 @@ export default function QuotationBuilder({
               <div className="totals-summary">
                 <div className="summary-line">
                   <span>Basic Project Cost:</span>
-                  <strong>{formatINR(subtotal)}</strong>
+                  <strong>{formatQuoteMoney(subtotal, quoteCurrency, usdExchangeRate)}</strong>
                 </div>
                 {discountAmount > 0 && (
                   <div className="summary-line" style={{ color: "#10b981" }}>
                     <span>Discount ({discountRate}%):</span>
-                    <strong>- {formatINR(discountAmount)}</strong>
+                    <strong>- {formatQuoteMoney(discountAmount, quoteCurrency, usdExchangeRate)}</strong>
                   </div>
                 )}
                 <div className="summary-line">
                   <span>Packing &amp; Forwarding:</span>
-                  <strong>{formatINR(packingForwarding)}</strong>
+                  <strong>{formatQuoteMoney(packingForwarding, quoteCurrency, usdExchangeRate)}</strong>
                 </div>
                 <div className="summary-line">
                   <span>
                     {gstType} ({gstRate}%):
                   </span>
-                  <strong>{formatINR(gstAmount)}</strong>
+                  <strong>{formatQuoteMoney(gstAmount, quoteCurrency, usdExchangeRate)}</strong>
                 </div>
                 <div className="summary-line grand">
-                  <span>Grand Total (Incl. GST):</span>
-                  <strong>{formatINR(grandTotal)}</strong>
+                  <span>{quoteCurrency === "USD" ? "Grand Total (USD):" : "Grand Total (Incl. GST):"}</span>
+                  <strong>{formatQuoteMoney(grandTotal, quoteCurrency, usdExchangeRate)}</strong>
                 </div>
               </div>
             </div>
@@ -10532,12 +10591,12 @@ export default function QuotationBuilder({
                                   <th
                                     style={{ width: "13%", textAlign: "right" }}
                                   >
-                                    Unit price (Rs.)
+                                    {previewCurrency === "USD" ? "Unit price (USD)" : "Unit price (Rs.)"}
                                   </th>
                                   <th
                                     style={{ width: "13%", textAlign: "right" }}
                                   >
-                                    Total Price (Rs.)
+                                    {previewCurrency === "USD" ? "Total Price (USD)" : "Total Price (Rs.)"}
                                   </th>
                                 </tr>
                               </thead>
@@ -10579,7 +10638,7 @@ export default function QuotationBuilder({
                                       </td>
                                     ))}
                                     <td style={{ textAlign: "right" }}>
-                                      {formatINR(r.unitPrice)}
+                                      {fmtPreviewMoney(r.unitPrice)}
                                     </td>
                                     <td
                                       style={{
@@ -10587,7 +10646,7 @@ export default function QuotationBuilder({
                                         fontWeight: 600,
                                       }}
                                     >
-                                      {formatINR(
+                                      {fmtPreviewMoney(
                                         (r.qty || 0) * (r.unitPrice || 0),
                                       )}
                                     </td>
@@ -10604,7 +10663,7 @@ export default function QuotationBuilder({
                                     PROJECT COST
                                   </td>
                                   <td style={{ textAlign: "right" }}>
-                                    {formatINR(secTotal)}
+                                    {fmtPreviewMoney(secTotal)}
                                   </td>
                                 </tr>
                               </tbody>
@@ -10624,7 +10683,7 @@ export default function QuotationBuilder({
                                 </td>
                                 <td style={{ textAlign: "right" }}>
                                   <strong>
-                                    {formatINR(previewData.subtotal)}
+                                    {fmtPreviewMoney(previewData.subtotal)}
                                   </strong>
                                 </td>
                               </tr>
@@ -10634,7 +10693,7 @@ export default function QuotationBuilder({
                                     Less: Discount ({previewData.discountPercent}%)
                                   </td>
                                   <td style={{ textAlign: "right" }}>
-                                    - {formatINR(previewData.discountAmount)}
+                                    - {fmtPreviewMoney(previewData.discountAmount)}
                                   </td>
                                 </tr>
                               )}
@@ -10644,7 +10703,7 @@ export default function QuotationBuilder({
                                     Packing &amp; Forwarding
                                   </td>
                                   <td style={{ textAlign: "right" }}>
-                                    {formatINR(previewData.packingForwarding)}
+                                    {fmtPreviewMoney(previewData.packingForwarding)}
                                   </td>
                                 </tr>
                               )}
@@ -10653,7 +10712,7 @@ export default function QuotationBuilder({
                                   {previewData.gstType} @ {previewData.gstRate}%
                                 </td>
                                 <td style={{ textAlign: "right" }}>
-                                  {formatINR(previewData.gstAmount)}
+                                  {fmtPreviewMoney(previewData.gstAmount)}
                                 </td>
                               </tr>
                               <tr
@@ -10663,10 +10722,10 @@ export default function QuotationBuilder({
                                 }}
                               >
                                 <td style={{ textAlign: "right" }}>
-                                  GRAND TOTAL (Incl. GST)
+                                  {previewCurrency === "USD" ? "GRAND TOTAL (USD)" : "GRAND TOTAL (Incl. GST)"}
                                 </td>
                                 <td style={{ textAlign: "right" }}>
-                                  {formatINR(previewData.grandTotal)}
+                                  {fmtPreviewMoney(previewData.grandTotal)}
                                 </td>
                               </tr>
                             </tbody>
@@ -10749,12 +10808,12 @@ export default function QuotationBuilder({
                             <th key={col.id}>{col.label}</th>
                           ))}
                           {commercialColumnsMode !== "simple" && (
-                            <th style={{ textAlign: "right" }}>Rate (₹)</th>
+                            <th style={{ textAlign: "right" }}>{previewCurrency === "USD" ? "Rate (USD)" : "Rate (₹)"}</th>
                           )}
                           <th style={{ textAlign: "right", width: "18%" }}>
                             {commercialColumnsMode === "simple"
-                              ? "Amount (₹)"
-                              : "Total (₹)"}
+                              ? (previewCurrency === "USD" ? "Amount (USD)" : "Amount (₹)")
+                              : (previewCurrency === "USD" ? "Total (USD)" : "Total (₹)")}
                           </th>
                         </tr>
                       </thead>
@@ -10801,11 +10860,11 @@ export default function QuotationBuilder({
                               ))}
                               {commercialColumnsMode !== "simple" && (
                                 <td style={{ textAlign: "right" }}>
-                                  {formatINR(it.unitPrice)}
+                                  {fmtPreviewMoney(it.unitPrice)}
                                 </td>
                               )}
                               <td style={{ textAlign: "right" }}>
-                                {formatINR(
+                                {fmtPreviewMoney(
                                   it.lineTotal ?? it.quantity * it.unitPrice,
                                 )}
                               </td>
@@ -10825,7 +10884,7 @@ export default function QuotationBuilder({
                               </td>
                               <td style={{ textAlign: "right" }}>
                                 <strong>
-                                  {formatINR(previewData.subtotal)}
+                                  {fmtPreviewMoney(previewData.subtotal)}
                                 </strong>
                               </td>
                             </tr>
@@ -10840,7 +10899,7 @@ export default function QuotationBuilder({
                                   Packing &amp; Forwarding
                                 </td>
                                 <td style={{ textAlign: "right" }}>
-                                  {formatINR(previewData.packingForwarding)}
+                                  {fmtPreviewMoney(previewData.packingForwarding)}
                                 </td>
                               </tr>
                             )}
@@ -10854,7 +10913,7 @@ export default function QuotationBuilder({
                                 {previewData.gstType} @ {previewData.gstRate}%
                               </td>
                               <td style={{ textAlign: "right" }}>
-                                {formatINR(previewData.gstAmount)}
+                                {fmtPreviewMoney(previewData.gstAmount)}
                               </td>
                             </tr>
                             <tr
@@ -10866,10 +10925,10 @@ export default function QuotationBuilder({
                                 }
                                 style={{ textAlign: "right" }}
                               >
-                                GRAND TOTAL (Incl. GST)
+                                {previewCurrency === "USD" ? "GRAND TOTAL (USD)" : "GRAND TOTAL (Incl. GST)"}
                               </td>
                               <td style={{ textAlign: "right" }}>
-                                {formatINR(previewData.grandTotal)}
+                                {fmtPreviewMoney(previewData.grandTotal)}
                               </td>
                             </tr>
                           </>
@@ -11228,10 +11287,19 @@ export default function QuotationBuilder({
                         )}
                       </td>
                       <td>{normalizeProductCategory(q.productType, q.quoteNumber)}</td>
-                      <td style={{ whiteSpace: "nowrap" }}>{formatINR(q.subtotal)}</td>
-                      <td style={{ whiteSpace: "nowrap" }}>
-                        <strong>{formatINR(q.grandTotal)}</strong>
-                      </td>
+                      {(() => {
+                        const qTech = parseTechnicalSheets(q.technicalSpecsJson);
+                        const qCur = qTech.quoteCurrency === "USD" ? "USD" : "INR";
+                        const qFx = Number(qTech.usdExchangeRate) > 0 ? Number(qTech.usdExchangeRate) : 85;
+                        return (
+                          <>
+                            <td style={{ whiteSpace: "nowrap" }}>{formatQuoteMoney(q.subtotal, qCur, qFx)}</td>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              <strong>{formatQuoteMoney(q.grandTotal, qCur, qFx)}</strong>
+                            </td>
+                          </>
+                        );
+                      })()}
                       <td>
                         <span
                           className="badge-pill"
