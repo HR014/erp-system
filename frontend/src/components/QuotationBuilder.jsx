@@ -556,9 +556,8 @@ export default function QuotationBuilder({
     }
     if (initialWorking.productType) {
       setProductType(initialWorking.productType);
-      if (initialWorking.productType === "Double Girder EOT (DGEOT)") {
-        setPrimaryTechnicalImage("/dgeot-visual.png");
-      } else if (initialWorking.productType === "Single Girder EOT (SGEOT)") {
+      // dgeot-visual.png shows a double girder Goliath crane, so DGEOT gets no default image.
+      if (initialWorking.productType === "Single Girder EOT (SGEOT)") {
         setPrimaryTechnicalImage("/sgeot-visual.jpg");
       }
     }
@@ -1233,6 +1232,21 @@ export default function QuotationBuilder({
     return "Single Girder EOT (SGEOT)";
   };
 
+  // Subject line for a product and capacity, worded like the Capacity field's own update.
+  // The EOT templates' default subjects name 5T / 10T; editing the subject reads its
+  // capacity back into the form, so a lead must never get a template's capacity here.
+  const capacitySubject = (type, cap) => {
+    const tons = Number(cap);
+    if (/DGEOT|SGEOT/.test(type)) {
+      const crane = `Offer for supply of ${type.includes("DGEOT") ? "DG" : "SG"} EOT Crane`;
+      return tons > 0 ? `${crane} of ${tons}T Capacity` : crane;
+    }
+    if (tons > 0 && !isModularCrane(type) && type !== "Service") {
+      return `Offer for supply of ${type} of ${tons}T Capacity`;
+    }
+    return CRANE_TEMPLATES[type]?.defaultSubject || `Offer for supply of ${type}`;
+  };
+
   const rfqInputs = {
     cap: calcCap,
     span: calcSpan,
@@ -1437,7 +1451,6 @@ export default function QuotationBuilder({
     setPrimaryTechnicalBay("");
     setPrimaryTechnicalTab("");
     setProductType(newType);
-    setSubject(CRANE_TEMPLATES[newType].defaultSubject);
     resetComponentScope(newType);
     const linkedRfq =
       selectedLeadIdx === "" ? null : leads[Number(selectedLeadIdx)];
@@ -1445,6 +1458,7 @@ export default function QuotationBuilder({
       linkedRfq && matchProductType(linkedRfq["Product Type"]) === newType;
     const rfq = rfqMatchesProduct ? readQuotationRfq(linkedRfq) : null;
     const inputs = rfq?.inputs ?? emptyRfqInputs();
+    setSubject(capacitySubject(newType, inputs.cap));
     setRfqInputs(inputs);
     syncProductSpecsAndItems({
       ...inputs,
@@ -1453,9 +1467,7 @@ export default function QuotationBuilder({
       rotation: rfq?.rotation,
       specValues: rfq?.specValues,
     });
-    if (newType === "Double Girder EOT (DGEOT)") {
-      setPrimaryTechnicalImage("/dgeot-visual.png");
-    } else if (newType === "Single Girder EOT (SGEOT)") {
+    if (newType === "Single Girder EOT (SGEOT)") {
       setPrimaryTechnicalImage("/sgeot-visual.jpg");
     } else if (newType === "Jib Crane") {
       setPrimaryTechnicalImage((rfq?.rotation && /motor/i.test(rfq.rotation)) ? "/jib-motorized.png" : "/jib-manual.png");
@@ -1768,7 +1780,6 @@ export default function QuotationBuilder({
 
     const matchedProduct = matchProductType(lead["Product Type"]);
     setServiceLeadId(matchedProduct === "Service" ? lead.id || "" : "");
-    const tpl = CRANE_TEMPLATES[matchedProduct];
     setProductType(matchedProduct);
 
     setHoistCapacitySearch("");
@@ -1778,9 +1789,7 @@ export default function QuotationBuilder({
     setPrimaryTechnicalBay("");
     setPrimaryTechnicalTab("");
     setPrimaryTechnicalImage(
-      matchedProduct === "Double Girder EOT (DGEOT)"
-        ? "/dgeot-visual.png"
-        : matchedProduct === "Single Girder EOT (SGEOT)"
+      matchedProduct === "Single Girder EOT (SGEOT)"
           ? "/sgeot-visual.jpg"
           : matchedProduct === "Jib Crane"
             ? (/motor/i.test(rotation || "") ? "/jib-motorized.png" : "/jib-manual.png")
@@ -1789,7 +1798,7 @@ export default function QuotationBuilder({
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
     resetComponentScope(matchedProduct);
-    setSubject(tpl.defaultSubject);
+    setSubject(capacitySubject(matchedProduct, inputs.cap));
     syncProductSpecsAndItems({
       ...inputs,
       type: matchedProduct,
@@ -7137,8 +7146,7 @@ export default function QuotationBuilder({
                   <span className="form-label">EOT Crane Technical Sheet Image (Printed in Technical Sheet Only)</span>
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                     {[
-                      { url: "/dgeot-visual.png", label: "1. DGEOT Image (Double Girder)" },
-                      { url: "/sgeot-visual.jpg", label: "2. SGEOT Image (Single Girder)" },
+                      { url: "/sgeot-visual.jpg", label: "SGEOT Image (Single Girder)" },
                     ].map((opt) => {
                       const active = primaryTechnicalImage === opt.url;
                       return (
@@ -7536,8 +7544,7 @@ export default function QuotationBuilder({
                   {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)") && (
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
                       {[
-                        { url: "/dgeot-visual.png", label: "1. DGEOT Image" },
-                        { url: "/sgeot-visual.jpg", label: "2. SGEOT Image" },
+                        { url: "/sgeot-visual.jpg", label: "SGEOT Image" },
                       ].map((opt) => (
                         <button
                           key={opt.url}
