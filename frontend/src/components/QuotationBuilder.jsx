@@ -9201,7 +9201,7 @@ export default function QuotationBuilder({
                 </div>
                 <div className="form-group">
                   <label className="form-label">
-                    Packing &amp; Forwarding (₹)
+                    Packing &amp; Forwarding (₹){quoteCurrency === "USD" && Number(packingForwarding) > 0 ? ` = ${formatQuoteMoney(packingForwarding, "USD", usdExchangeRate)}` : ""}
                   </label>
                   <input
                     type="number"
