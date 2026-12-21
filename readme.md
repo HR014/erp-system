@@ -38,7 +38,7 @@ Run `mvn spring-boot:run` from `backend/` and `npm ci` followed by `npm run dev`
 
 On PC2 or any clean clone of `malgudi-hub` and `erp-system`:
 - **One-Time Full Software Setup (`Setup_PC2.bat`)**: Double-click **`Setup_PC2.bat`** once to check/install Java 17, Maven, Node.js, and MySQL, create `erp_db`, generate local `application.properties` (or import an `erp.sql` backup), and install packages.
-- **Run Full Software (without Demo Mode)**: Double-click **`Start_Full_Software.bat`** (or `Start_Malgudi_ERP.bat` for Windows startup auto-boot) to open BI Hub (`localhost:3000`) and ERP (`localhost:5173`, default login: **`admin` / `admin123`**). Inside either live app, clicking **Demo Mode ↗** automatically launches both Demo Mode servers (`4310` & `4311`).
+- **Run Full Software (without Demo Mode)**: Double-click **`Start_Full_Software.bat`** (or `Start_Malgudi_ERP.bat`) to open BI Hub (`localhost:3000`) and ERP (`localhost:5173`, default login: **`admin` / `admin123`**). Inside either live app, clicking **Demo Mode ↗** automatically launches both Demo Mode servers (`4310` & `4311`).
 - **Standalone Demo Mode (Zero MySQL / Java Required)**: Double-click **`Start_Demo_Mode.bat`** (or run `node docs/demo/run-demo.js` / `npm --prefix frontend run demo`) to launch **ERP Demo** (`http://127.0.0.1:4311/?companyCode=DEMO-CRANES`) paired with **BI Hub Demo** (`http://127.0.0.1:4310/login.html`). Demo logins: **`admin` / `demo123`**, **`sales` / `demo123`**, **`service` / `demo123`**.
 
 Vite proxies ERP requests from /api to the backend on port 8080. The browser connects to BI Hub on the ERP host at port 3000. If serving the built frontend separately, route /api to the ERP backend and configure the allowed origins for BI Hub. Keep demo login and automatic schema updates in development.
@@ -75,7 +75,7 @@ Run `npm run build` from `frontend/` and `mvn test` from `backend/` to check cha
 
 ## Windows sign-in startup
 
-From the ERP checkout, run `Start_Malgudi_AutoBoot.bat --install "C:\path\to\malgudi-hub"` once to register both applications and start them. The launcher starts BI Hub, the ERP frontend, and the Spring Boot API in the background after Windows sign-in. It uses the existing MySQL and ERP backend configuration. If a service fails to start, check `%LOCALAPPDATA%\Malgudi\Startup` for logs. `Start_Malgudi_ERP.bat` starts both applications manually and opens them in the browser.
+From the ERP checkout, run `Start_Malgudi_AutoBoot.bat --install "C:\path\to\malgudi-hub"` once only if you want both applications to start at every Windows sign-in; it adds a "Malgudi Hub and ERP" shortcut to the Startup folder (`shell:startup`), and deleting that shortcut turns it off. Without it, nothing starts until you run a launcher. The launcher starts BI Hub, the ERP frontend, and the Spring Boot API in the background after Windows sign-in. It uses the existing MySQL and ERP backend configuration. If a service fails to start, check `%LOCALAPPDATA%\Malgudi\Startup` for logs. `Start_Malgudi_ERP.bat` starts both applications manually and opens them in the browser.
 
 > **Note:** The Spring Boot backend needs ~45–60 seconds to initialize (Maven compile + Tomcat startup). The launcher waits up to 120 seconds for ports 3000, 5173, and 8080 to become ready before reporting success. Check `%LOCALAPPDATA%\Malgudi\Startup\startup.log` for service output if a port isn't listening.
 
