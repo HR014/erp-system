@@ -33,6 +33,6 @@ if exist "%HUB_DIR%\docs\demo\run-demo.js" (
 )
 echo.
 echo [OK] Demo Mode ready!
-echo      ERP Demo    : http://127.0.0.1:4311/?companyCode=DEMO-CRANES  (admin / demo123)
-echo      BI Hub Demo : http://127.0.0.1:4310/login.html  (admin / demo123)
+echo      ERP Demo    : http://127.0.0.1:4311/?companyCode=DEMO-CRANES
+echo      BI Hub Demo : http://127.0.0.1:4310/login.html
 exit /b 0

@@ -15,7 +15,7 @@
 
 ## 1. Sign in to the correct company
 
-Open **Sales → ERP System** in BI Hub or go to [ERP on the host PC](http://localhost:5173/). On another office device use the host's LAN address in place of `localhost`. Select the company, sign in and check the company name and code above the workspace.
+Open **Sales → ERP System** in BI Hub or go to [ERP on the host PC](http://localhost:5173/). On another office device use the host's LAN address in place of `localhost`. If ERP does not open, ask for `Start_Malgudi.bat` (in the `malgudi-hub` folder) to be run on the host PC; it starts everything. Sign in with your own Login ID; passwords are not listed in these guides. Select the company, sign in and check the company name and code above the workspace.
 
 The header shows your name and role. Save your draft before choosing **Switch company / Sign out**. Company administrators maintain branding and staff access. HR Groups manages registered companies. If the wrong letterhead appears, verify the selected company before editing any company settings.
 
