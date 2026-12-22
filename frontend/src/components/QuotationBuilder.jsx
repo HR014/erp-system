@@ -408,6 +408,9 @@ export default function QuotationBuilder({
   const [primaryTechnicalImage, setPrimaryTechnicalImage] = useState("");
   const [includeKbkReferencePhoto, setIncludeKbkReferencePhoto] =
     useState(false);
+  const [kbkReferenceImage, setKbkReferenceImage] = useState(
+    "/kbk-installation-reference.png",
+  );
   const technicalSheetSequence = useRef(0);
   const addTechnicalSheets = (sheet) => {
     const editorId = ++technicalSheetSequence.current;
@@ -4400,6 +4403,9 @@ export default function QuotationBuilder({
     setPrimaryTechnicalBay(technical.primaryTechnicalBay || "");
     setPrimaryTechnicalTab(technical.primaryTechnicalTab || "");
     setIncludeKbkReferencePhoto(technical.includeKbkReferencePhoto === true);
+    setKbkReferenceImage(
+      technical.kbkReferenceImage || "/kbk-installation-reference.png",
+    );
     setRfqDate(technical.rfqDate || "");
     setSkipTechnicalSheet(technical.skipTechnicalSheet === true);
     setQuoteCurrency(technical.quoteCurrency === "USD" ? "USD" : "INR");
@@ -4425,7 +4431,7 @@ export default function QuotationBuilder({
         ? { primaryTechnicalBay, primaryTechnicalTab }
         : {}),
       ...(isModularCrane(productType) && includeKbkReferencePhoto
-        ? { includeKbkReferencePhoto: true }
+        ? { includeKbkReferencePhoto: true, kbkReferenceImage }
         : {}),
       ...(isOtherProduct && skipTechnicalSheet ? { skipTechnicalSheet: true } : {}),
       ...(quoteCurrency === "USD" ? { quoteCurrency: "USD", usdExchangeRate: Number(usdExchangeRate) > 0 ? Number(usdExchangeRate) : 85 } : {}),
@@ -7171,6 +7177,7 @@ export default function QuotationBuilder({
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                     {[
                       { url: "/sgeot-visual.jpg", label: "SGEOT Image (Single Girder)" },
+                      { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
                     ].map((opt) => {
                       const active = primaryTechnicalImage === opt.url;
                       return (
@@ -7195,7 +7202,7 @@ export default function QuotationBuilder({
                         </button>
                       );
                     })}
-                    {(primaryTechnicalImage === "/dgeot-visual.png" || primaryTechnicalImage === "/sgeot-visual.jpg") && (
+                    {(primaryTechnicalImage === "/dgeot-visual.png" || primaryTechnicalImage === "/sgeot-visual.jpg" || primaryTechnicalImage === "/sgeot-installed.jpg") && (
                       <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setPrimaryTechnicalImage("")}>
                         Clear Image
                       </button>
@@ -7569,6 +7576,7 @@ export default function QuotationBuilder({
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
                       {[
                         { url: "/sgeot-visual.jpg", label: "SGEOT Image" },
+                        { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
                       ].map((opt) => (
                         <button
                           key={opt.url}
@@ -7650,11 +7658,39 @@ export default function QuotationBuilder({
                     Include LCS reference photo after the technical sheets
                   </label>
                   {includeKbkReferencePhoto && (
-                    <img
-                      className="kbk-reference-thumbnail"
-                      src="/kbk-installation-reference.png"
-                      alt="Installed LCS crane system"
-                    />
+                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
+                      {[
+                        { url: "/kbk-installation-reference.png", label: "1. Installed LCS System" },
+                        { url: "/lcs-system-model.jpg", label: "2. LCS 3D System Model" },
+                      ].map((opt) => {
+                        const active = (kbkReferenceImage || "/kbk-installation-reference.png") === opt.url;
+                        return (
+                          <button
+                            key={opt.url}
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setKbkReferenceImage(opt.url)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              padding: "6px 10px",
+                              border: active ? "2px solid #2563eb" : "1px solid var(--border-color, #cbd5e1)",
+                              background: active ? "rgba(37, 99, 235, 0.1)" : undefined,
+                              fontWeight: active ? 700 : 500,
+                              fontSize: "12px",
+                            }}
+                          >
+                            <img
+                              src={opt.url}
+                              alt={opt.label}
+                              style={{ width: "44px", height: "34px", objectFit: "contain", background: "#fff", borderRadius: "4px" }}
+                            />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </section>
               )}
@@ -10426,7 +10462,7 @@ export default function QuotationBuilder({
                       index === 0 && (
                         <figure>
                           <img
-                            src="/kbk-installation-reference.png"
+                            src={previewTechnical.kbkReferenceImage || "/kbk-installation-reference.png"}
                             alt="Installed LCS crane system"
                           />
                           <figcaption>
