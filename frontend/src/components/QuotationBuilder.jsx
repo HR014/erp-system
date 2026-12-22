@@ -421,6 +421,9 @@ export default function QuotationBuilder({
     "/kbk-installation-reference.png",
   );
   const [includeKbkSupportPhoto, setIncludeKbkSupportPhoto] = useState(false);
+  const [kbkSupportImage, setKbkSupportImage] = useState(
+    "/lcs-support-structure.png",
+  );
   const technicalSheetSequence = useRef(0);
   const addTechnicalSheets = (sheet) => {
     const editorId = ++technicalSheetSequence.current;
@@ -4671,6 +4674,9 @@ export default function QuotationBuilder({
       technical.kbkReferenceImage || "/kbk-installation-reference.png",
     );
     setIncludeKbkSupportPhoto(technical.includeKbkSupportPhoto === true);
+    setKbkSupportImage(
+      technical.kbkSupportImage || "/lcs-support-structure.png",
+    );
     setRfqDate(technical.rfqDate || "");
     setSkipTechnicalSheet(technical.skipTechnicalSheet === true);
     setQuoteCurrency(technical.quoteCurrency === "USD" ? "USD" : "INR");
@@ -4717,7 +4723,7 @@ export default function QuotationBuilder({
         ? { includeKbkReferencePhoto: true, kbkReferenceImage }
         : {}),
       ...(isModularCrane(productType) && includeKbkSupportPhoto
-        ? { includeKbkSupportPhoto: true }
+        ? { includeKbkSupportPhoto: true, kbkSupportImage }
         : {}),
       ...(isOtherProduct && skipTechnicalSheet ? { skipTechnicalSheet: true } : {}),
       ...(quoteCurrency === "USD" ? { quoteCurrency: "USD", usdExchangeRate: Number(usdExchangeRate) > 0 ? Number(usdExchangeRate) : 85 } : {}),
@@ -8296,6 +8302,7 @@ export default function QuotationBuilder({
                         { url: "/lcs-steel-rail.png", label: "5. LCS Without Hoist (Steel Rail)" },
                         { url: "/lcs-steel-profile.png", label: "6. LCS Steel Rail Profile" },
                         { url: "/lcs-carlstahl-hoist.png", label: "7. Carl Stahl Craftsman LCS Hoist" },
+                        { url: "/lcs-support-structure-steel.jpg", label: "8. LCS with Steel Rail (Red)" },
                       ].map((opt) => {
                         const active = (kbkReferenceImage || "/kbk-installation-reference.png") === opt.url;
                         return (
@@ -8337,12 +8344,39 @@ export default function QuotationBuilder({
                     Include LCS Support Structure photo (can be combined with LCS image above)
                   </label>
                   {includeKbkSupportPhoto && (
-                    <img
-                      className="kbk-reference-thumbnail"
-                      src="/lcs-support-structure.png"
-                      alt="LCS Support Structure"
-                      style={{ marginTop: "6px" }}
-                    />
+                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
+                      {[
+                        { url: "/lcs-support-structure.png", label: "Support Structure (Aluminum Rail)" },
+                        { url: "/lcs-support-structure-steel.jpg", label: "Support Structure (Steel Rail – Red)" },
+                      ].map((opt) => {
+                        const active = (kbkSupportImage || "/lcs-support-structure.png") === opt.url;
+                        return (
+                          <button
+                            key={opt.url}
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setKbkSupportImage(opt.url)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              padding: "6px 10px",
+                              border: active ? "2px solid #2563eb" : "1px solid var(--border-color, #cbd5e1)",
+                              background: active ? "rgba(37, 99, 235, 0.1)" : undefined,
+                              fontWeight: active ? 700 : 500,
+                              fontSize: "12px",
+                            }}
+                          >
+                            <img
+                              src={opt.url}
+                              alt={opt.label}
+                              style={{ width: "44px", height: "34px", objectFit: "contain", background: "#fff", borderRadius: "4px" }}
+                            />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </section>
               )}
@@ -11268,7 +11302,7 @@ export default function QuotationBuilder({
                       index === 0 && (
                         <figure>
                           <img
-                            src="/lcs-support-structure.png"
+                            src={previewTechnical.kbkSupportImage || "/lcs-support-structure.png"}
                             alt="LCS Support Structure"
                           />
                         </figure>
