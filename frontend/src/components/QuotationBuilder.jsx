@@ -5386,9 +5386,10 @@ export default function QuotationBuilder({
                 <label className="form-label">
                   Quick Fetch by RFQ / SR No. (e.g. 2928)
                 </label>
-                <div style={{ display: "flex", gap: "8px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                   <input
                     className="input-field"
+                    style={{ flex: "1 1 180px", minWidth: 0 }}
                     value={srSearchInput}
                     onChange={(e) => setSrSearchInput(e.target.value)}
                     onKeyDown={(e) => {

@@ -43,6 +43,10 @@ On PC2 or any clean clone of `malgudi-hub` and `erp-system`:
 
 Vite proxies ERP requests from /api to the backend on port 8080. The browser connects to BI Hub on the ERP host at port 3000. If serving the built frontend separately, route /api to the ERP backend and configure the allowed origins for BI Hub. Keep demo login and automatic schema updates in development.
 
+## Phone app
+
+On the office Wi-Fi, open `http://<office PC address>:5173` on a phone and choose **Add to Home Screen** (Safari) or **Add to Home screen / Install app** (Chrome). ERP gets its own Malgudi icon. Quotations are never stored on the phone. Full steps are in the BI Hub [SETUP_GUIDE](https://github.com/HR014/BI-Hub/blob/main/SETUP_GUIDE.md#-part-7--phone-app-office-wi-fi).
+
 ## ERP sign-in and company setup
 
 Use the standard **HR GROUPS** sign-in with your Login ID and password. Choose your company on the sign-in page, or leave it blank for a unique Login ID. Opening ERP from BI Hub preselects the company configured in BI Hub. ERP applies the role assigned to your account after sign-in.
