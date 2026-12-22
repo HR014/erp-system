@@ -28,6 +28,15 @@ import {
   DEFAULT_KBK_RATES,
 } from "../data/eotCostingMaster";
 import {
+  generateDgeotTechnicalSheet,
+  generateJibTechnicalSheet,
+  generateLcsTechnicalSheet,
+  generateSgeotTechnicalSheet,
+  isTechRefSupportedProduct,
+  parseTonCapacity,
+  resolveDefaultHoistOption,
+} from "../data/technicalSheetRef";
+import {
   emptyRfqInputs,
   parseHoistCapacityTonnes,
   readQuotationRfq,
@@ -518,6 +527,30 @@ export default function QuotationBuilder({
   const [salesSignoffPages, setSalesSignoffPages] = useState({});
   const signatureInputRef = useRef(null);
   const pendingSignaturePageRef = useRef(null);
+  const [showTechRefPanel, setShowTechRefPanel] = useState(true);
+  const [techRefOptions, setTechRefOptions] = useState({
+    hoistOption: "",
+    dutyClass: "M5",
+    location: "Indoor",
+    control: "Pendant push button",
+    servicePlatform: "Maintenance short platform",
+    painting: "Yellow RAL 1028",
+    loadCell: "NA",
+    rrc: "NA",
+    antiCollision: "NA",
+    mounting: "Pillar",
+    arms: "Single",
+    crossTravel: "Manual",
+    slewing: "Manual",
+    rotationDeg: 270,
+    columnHeight: "",
+    pillarType: "Round",
+    bridges: 1,
+    hoistsPerBridge: 1,
+    girderOverride: "",
+    motorisedLt: "No",
+    headroomType: "Normal headroom",
+  });
   const [priceMode, setPriceMode] = useState("single"); // 'single' | 'multi'
   const [areaSections, setAreaSections] = useState([
     {
@@ -1365,6 +1398,97 @@ export default function QuotationBuilder({
     setCalcFlangeWidth(flangeWidth);
   };
 
+  const buildTechRefResult = ({
+    type = productType,
+    cap = calcCap,
+    span = calcSpan,
+    hol = calcHol,
+    bay = calcBay,
+    qty = calcQty,
+    hoistMake = calcHoistMake,
+    rotation = "",
+    options = techRefOptions,
+  } = {}) => {
+    if (!isTechRefSupportedProduct(type)) return null;
+    const capTon = parseTonCapacity(cap);
+    const effectiveHoistOpt =
+      options.hoistOption ||
+      resolveDefaultHoistOption(type, capTon || (type.includes("DGEOT") ? 10 : 5), hoistMake);
+    if (type === "Single Girder EOT (SGEOT)") {
+      return generateSgeotTechnicalSheet({
+        capacity: cap,
+        span,
+        hol,
+        bayLength: bay,
+        qty,
+        hoistOption: effectiveHoistOpt,
+        dutyClass: options.dutyClass,
+        location: options.location,
+        control: options.control,
+        servicePlatform: options.servicePlatform,
+        painting: options.painting,
+        loadCell: options.loadCell,
+        rrc: options.rrc,
+        antiCollision: options.antiCollision,
+      });
+    }
+    if (type === "Double Girder EOT (DGEOT)") {
+      return generateDgeotTechnicalSheet({
+        capacity: cap,
+        span,
+        hol,
+        bayLength: bay,
+        qty,
+        hoistOption: effectiveHoistOpt,
+        dutyClass: options.dutyClass,
+        location: options.location,
+        control: options.control,
+        servicePlatform: options.servicePlatform,
+        painting: options.painting,
+        loadCell: options.loadCell,
+        rrc: options.rrc,
+        antiCollision: options.antiCollision,
+      });
+    }
+    if (type === "Jib Crane") {
+      const rotMode = rotation
+        ? /^motor/i.test(rotation)
+          ? "Power"
+          : "Manual"
+        : options.slewing;
+      return generateJibTechnicalSheet({
+        capacity: cap,
+        outreach: span,
+        hol,
+        columnHeight: options.columnHeight,
+        qty,
+        mounting: options.mounting,
+        arms: options.arms,
+        hoistOption: effectiveHoistOpt,
+        dutyClass: options.dutyClass,
+        crossTravel: options.crossTravel,
+        slewing: rotMode,
+        rotationDeg: rotation ? (/^motor/i.test(rotation) ? 360 : 270) : options.rotationDeg,
+        pillarType: options.pillarType,
+        location: options.location,
+        painting: options.painting === "Yellow RAL 1028" ? "RAL epoxy paint as per customer" : options.painting,
+      });
+    }
+    // LCS Crane / KBK / LCS Crane
+    return generateLcsTechnicalSheet({
+      capacity: cap,
+      span,
+      bayLength: bay,
+      hol,
+      bridges: options.bridges,
+      hoistsPerBridge: options.hoistsPerBridge,
+      girderOverride: options.girderOverride,
+      motorisedLt: options.motorisedLt,
+      headroomType: options.headroomType,
+      qty,
+    });
+  };
+
   const syncProductSpecsAndItems = ({
     type = productType,
     cap = calcCap,
@@ -1381,6 +1505,65 @@ export default function QuotationBuilder({
   }) => {
     const isEot = /DGEOT|SGEOT/.test(type);
     const isHoist = /Wire Rope Hoist|Chain Hoist/.test(type);
+    if (!isHoist && isTechRefSupportedProduct(type)) {
+      const refResult = buildTechRefResult({
+        type,
+        cap,
+        span,
+        hol,
+        bay,
+        qty,
+        hoistMake,
+        rotation,
+      });
+      if (refResult) {
+        if (reset) {
+          const fromRfq = Object.entries(specValues).filter(
+            ([, value]) => value !== "",
+          );
+          setSpecs([
+            ...refResult.specs.map((spec) => ({
+              ...spec,
+              value: technicalValue(specValues[spec.key] || spec.value || ""),
+            })),
+            ...fromRfq
+              .filter(([key]) => !refResult.specs.some((spec) => spec.key === key))
+              .map(([key, value]) => ({ key, value: technicalValue(value) })),
+          ]);
+          setItems([]);
+          setKbkCosting(null);
+          setIncludeKbkReferencePhoto(false);
+        } else {
+          const refMap = new Map(refResult.specs.map((s) => [s.key, s.value]));
+          setSpecs((previous) =>
+            previous.map((spec) =>
+              refMap.has(spec.key)
+                ? { ...spec, value: refMap.get(spec.key) }
+                : spec,
+            ),
+          );
+        }
+        if (
+          !calculatePrice ||
+          !isEot ||
+          ![cap, span, hol, qty].every((value) => Number(value) > 0) ||
+          !["Carlstahl", "Malgudi"].includes(hoistMake)
+        )
+          return null;
+        const result = calculateEotCosting({
+          isDoubleGirder: type.includes("DGEOT"),
+          capacity: cap,
+          span,
+          hol,
+          bayLength: bay,
+          qty,
+          hoistMake,
+          ...getEotCostingOptions(),
+        });
+        applyGeneratedEotWorking(result.lineItems);
+        return result;
+      }
+    }
     const make =
       { Carlstahl: "Carl Stahl Craftsman", Malgudi: "Malgudi Make" }[
         hoistMake
@@ -4492,6 +4675,9 @@ export default function QuotationBuilder({
     setSkipTechnicalSheet(technical.skipTechnicalSheet === true);
     setQuoteCurrency(technical.quoteCurrency === "USD" ? "USD" : "INR");
     setUsdExchangeRate(Number(technical.usdExchangeRate) > 0 ? Number(technical.usdExchangeRate) : 85);
+    if (technical.techRefOptions && typeof technical.techRefOptions === "object") {
+      setTechRefOptions((prev) => ({ ...prev, ...technical.techRefOptions }));
+    }
     setShowDiagramInOffer(technical.showDiagramInOffer === true);
     if (typeof technical.signatureImageUrl === "string" && technical.signatureImageUrl) {
       setSignatureImageUrl(technical.signatureImageUrl);
@@ -4537,6 +4723,7 @@ export default function QuotationBuilder({
       ...(quoteCurrency === "USD" ? { quoteCurrency: "USD", usdExchangeRate: Number(usdExchangeRate) > 0 ? Number(usdExchangeRate) : 85 } : {}),
       rfqDate,
       showDiagramInOffer,
+      ...(isTechRefSupportedProduct(productType) ? { techRefOptions } : {}),
       ...(signatureImageUrl ? { signatureImageUrl } : {}),
       ...(signatureAllPages ? { signatureAllPages: true } : {}),
       ...(Object.keys(signaturePages).length > 0 ? { signaturePages } : {}),
@@ -7122,6 +7309,251 @@ export default function QuotationBuilder({
                 </div>
               </div>
             )}
+
+            {isTechRefSupportedProduct(productType) && (() => {
+              const liveTechRef = buildTechRefResult();
+              if (!liveTechRef) return null;
+              const applyTechRefPatch = (patch) => {
+                const nextOpts = { ...techRefOptions, ...patch };
+                setTechRefOptions(nextOpts);
+                const updated = buildTechRefResult({ options: nextOpts });
+                if (updated) {
+                  setSpecs(updated.specs.map((s) => ({ ...s })));
+                }
+              };
+              const isJib = productType === "Jib Crane";
+              const isLcs = isModularCrane(productType);
+              const isDgeot = productType === "Double Girder EOT (DGEOT)";
+              const hoistChoices = isDgeot
+                ? [
+                    { value: "", label: "Auto (by capacity)" },
+                    { value: "CS-CRAB", label: "CS-CRAB (Carl Stahl CLHD)" },
+                    { value: "MAL-CRAB", label: "MAL-CRAB (Malgudi UMH-T)" },
+                    { value: "CUSTOM", label: "CUSTOM (Malgudi 20–50T Crab)" },
+                  ]
+                : [
+                    { value: "", label: "Auto (by capacity)" },
+                    { value: "CS-ROPE", label: "CS-ROPE (Carl Stahl CLH Wire Rope)" },
+                    { value: "CS-CHAIN", label: "CS-CHAIN (Carl Stahl E-Series Chain)" },
+                    { value: "MAL-SG", label: "MAL-SG (Malgudi UMH-H Wire Rope)" },
+                  ];
+              const badgeColor =
+                liveTechRef.overall.level === "CONFLICT"
+                  ? { bg: "#fee2e2", fg: "#b91c1c", border: "#fca5a5" }
+                  : liveTechRef.overall.level === "VERIFY"
+                    ? { bg: "#fef3c7", fg: "#b45309", border: "#fcd34d" }
+                    : { bg: "#dcfce7", fg: "#15803d", border: "#86efac" };
+
+              return (
+                <div className="info-card" style={{ borderColor: "#93c5fd" }}>
+                  <div className="card-head-row" style={{ flexWrap: "wrap", gap: "8px" }}>
+                    <h3 style={{ margin: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowTechRefPanel((v) => !v)}
+                        style={{
+                          background: "none",
+                          border: 0,
+                          padding: 0,
+                          color: "inherit",
+                          font: "inherit",
+                          cursor: "pointer",
+                          textAlign: "left",
+                        }}
+                      >
+                        📐 Technical Sheet Reference ({productType}) {showTechRefPanel ? "▾" : "▸"}
+                      </button>
+                    </h3>
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                      <span
+                        style={{
+                          padding: "3px 10px",
+                          borderRadius: "999px",
+                          fontSize: "11.5px",
+                          fontWeight: 700,
+                          background: badgeColor.bg,
+                          color: badgeColor.fg,
+                          border: `1px solid ${badgeColor.border}`,
+                        }}
+                      >
+                        Design Checks: {liveTechRef.overall.label}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ fontSize: "12px", padding: "5px 10px" }}
+                        onClick={() => {
+                          setSpecs(liveTechRef.specs.map((s) => ({ ...s })));
+                          setStatusMessage({
+                            type: "info",
+                            text: `✅ Applied ${productType} Technical Reference specs & checks.`,
+                          });
+                        }}
+                      >
+                        ⚡ Re-Apply Reference Specs
+                      </button>
+                    </div>
+                  </div>
+
+                  {showTechRefPanel && (
+                    <div style={{ marginTop: "10px", display: "grid", gap: "10px" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "8px" }}>
+                        {!isLcs && (
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Hoist Option (HOIST_DB)</label>
+                            <select
+                              className="input-field"
+                              value={techRefOptions.hoistOption}
+                              onChange={(e) => applyTechRefPatch({ hoistOption: e.target.value })}
+                            >
+                              {hoistChoices.map((c) => (
+                                <option key={c.value} value={c.value}>{c.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        {!isLcs && (
+                          <div className="form-group" style={{ marginBottom: 0 }}>
+                            <label className="form-label">Duty Class (IS 3177)</label>
+                            <select
+                              className="input-field"
+                              value={techRefOptions.dutyClass}
+                              onChange={(e) => applyTechRefPatch({ dutyClass: e.target.value })}
+                            >
+                              {["M3", "M4", "M5", "M6", "M7", "M8"].map((m) => (
+                                <option key={m} value={m}>{m}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        {isJib && (
+                          <>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Mounting</label>
+                              <select
+                                className="input-field"
+                                value={techRefOptions.mounting}
+                                onChange={(e) => applyTechRefPatch({ mounting: e.target.value })}
+                              >
+                                <option value="Pillar">Pillar</option>
+                                <option value="Wall">Wall</option>
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Cross Travel</label>
+                              <select
+                                className="input-field"
+                                value={techRefOptions.crossTravel}
+                                onChange={(e) => applyTechRefPatch({ crossTravel: e.target.value })}
+                              >
+                                <option value="Manual">Manual</option>
+                                <option value="Motorized">Motorized</option>
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Slewing</label>
+                              <select
+                                className="input-field"
+                                value={techRefOptions.slewing}
+                                onChange={(e) => applyTechRefPatch({ slewing: e.target.value })}
+                              >
+                                <option value="Manual">Manual</option>
+                                <option value="Power">Power (Motorized)</option>
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Rotation (deg)</label>
+                              <input
+                                type="number"
+                                className="input-field"
+                                value={techRefOptions.rotationDeg}
+                                onChange={(e) => applyTechRefPatch({ rotationDeg: Number(e.target.value) || 270 })}
+                              />
+                            </div>
+                          </>
+                        )}
+                        {isLcs && (
+                          <>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">No. of Bridges (CT)</label>
+                              <input
+                                type="number"
+                                min={1}
+                                className="input-field"
+                                value={techRefOptions.bridges}
+                                onChange={(e) => applyTechRefPatch({ bridges: Math.max(1, Number(e.target.value) || 1) })}
+                              />
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Girder Type</label>
+                              <select
+                                className="input-field"
+                                value={techRefOptions.girderOverride}
+                                onChange={(e) => applyTechRefPatch({ girderOverride: e.target.value })}
+                              >
+                                <option value="">Auto (by SWL)</option>
+                                <option value="SG">Single Girder (SG)</option>
+                                <option value="DG">Double Girder (DG)</option>
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Motorised LT</label>
+                              <select
+                                className="input-field"
+                                value={techRefOptions.motorisedLt}
+                                onChange={(e) => applyTechRefPatch({ motorisedLt: e.target.value })}
+                              >
+                                <option value="No">No (Manual push)</option>
+                                <option value="Yes">Yes (Motorised friction)</option>
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Headroom</label>
+                              <select
+                                className="input-field"
+                                value={techRefOptions.headroomType}
+                                onChange={(e) => applyTechRefPatch({ headroomType: e.target.value })}
+                              >
+                                <option value="Normal headroom">Normal headroom</option>
+                                <option value="Low headroom">Low headroom</option>
+                              </select>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                        {liveTechRef.checks.map((chk) => {
+                          const c =
+                            chk.status === "CONFLICT"
+                              ? { bg: "#fef2f2", fg: "#b91c1c", bd: "#fecaca" }
+                              : chk.status === "VERIFY"
+                                ? { bg: "#fffbeb", fg: "#b45309", bd: "#fde68a" }
+                                : { bg: "#f0fdf4", fg: "#166534", bd: "#bbf7d0" };
+                          return (
+                            <span
+                              key={chk.label}
+                              title={chk.detail}
+                              style={{
+                                fontSize: "11px",
+                                padding: "3px 8px",
+                                borderRadius: "6px",
+                                background: c.bg,
+                                color: c.fg,
+                                border: `1px solid ${c.bd}`,
+                              }}
+                            >
+                              <strong>{chk.status}:</strong> {chk.label}
+                              {chk.detail && chk.detail !== "OK" ? ` (${chk.detail})` : ""}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="info-card" style={isOtherProduct && skipTechnicalSheet ? { display: "none" } : undefined}>
               <div
