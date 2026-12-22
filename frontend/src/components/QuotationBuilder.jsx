@@ -587,6 +587,12 @@ export default function QuotationBuilder({
   const [isPreparingEmail, setIsPreparingEmail] = useState(false);
   const printSheetRef = useRef(null);
   useEffect(() => {
+    if (step === 4 && printSheetRef.current) {
+      fitTechnicalAnnexures(printSheetRef.current);
+    }
+  }, [step, specs, items, commercialTerms, supplierScope, customerScope, signaturePages, signatureAllPages, salesSignoffPages, salesSignoffAllPages]);
+
+  useEffect(() => {
     const prepare = () => {
       if (printSheetRef.current) fitTechnicalAnnexures(printSheetRef.current);
     };
