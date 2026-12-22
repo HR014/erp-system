@@ -1492,6 +1492,97 @@ export default function QuotationBuilder({
     });
   };
 
+  const refreshTechnicalSheetFromTable = () => {
+    if (!isTechRefSupportedProduct(productType)) return;
+    const specMap = new Map(
+      specs.map((s) => [String(s.key || "").trim().toLowerCase(), String(s.value || "").trim()]),
+    );
+    const getSpec = (...keys) => {
+      for (const k of keys) {
+        const val = specMap.get(k.toLowerCase());
+        if (val !== undefined && val !== "") return val;
+      }
+      return "";
+    };
+    const parseNum = (str) => {
+      const m = String(str || "").match(/([0-9]+(?:\.[0-9]+)?)/);
+      return m ? Number(m[1]) : 0;
+    };
+
+    const rawCap = getSpec("Capacity", "Crane Capacity (SWL)");
+    const nextCapTon = rawCap ? parseTonCapacity(rawCap) : parseTonCapacity(calcCap);
+    const rawSpan = getSpec("Span", "Span (CT)", "Span / Outreach");
+    const nextSpan = rawSpan ? parseNum(rawSpan) : calcSpan;
+    const rawHol = getSpec("Height of Lift", "Height of Clear Lift");
+    const nextHol = rawHol ? parseNum(rawHol) : calcHol;
+    const rawBay = getSpec("Bay Length", "Runway Length (LT)");
+    const nextBay = rawBay ? (/existing/i.test(rawBay) ? 0 : parseNum(rawBay)) : calcBay;
+    const rawQty = getSpec("Qty");
+    const nextQty = rawQty ? parseNum(rawQty) || 1 : calcQty;
+
+    const dutyRaw = getSpec("Class X Duty");
+    const dutyMatch = dutyRaw.match(/\b(M[3-8])\b/i);
+    const typeRaw = getSpec("Type", "Type of Crane");
+    const hoistMakeRaw = getSpec("Hoist Make");
+    let nextHoistOpt = techRefOptions.hoistOption;
+    if (/malgudi/i.test(hoistMakeRaw)) {
+      nextHoistOpt = productType.includes("DGEOT") ? "MAL-CRAB" : "MAL-SG";
+    }
+
+    const ctRaw = getSpec("No. of CT", "Number of CT");
+    const hoistsRaw = getSpec("Hoists per Bridge");
+    const ltRaw = getSpec("Long Travel");
+    const ctTravelRaw = getSpec("Cross Travel");
+    const slewRaw = getSpec("Rotation (Slewing)");
+    const rotRaw = getSpec("Rotation");
+    const colRaw = getSpec("Column Height");
+
+    const nextOptions = {
+      ...techRefOptions,
+      ...(dutyMatch ? { dutyClass: dutyMatch[1].toUpperCase() } : {}),
+      ...(nextHoistOpt ? { hoistOption: nextHoistOpt } : {}),
+      ...(getSpec("Location") ? { location: getSpec("Location") } : {}),
+      ...(getSpec("Control") ? { control: getSpec("Control") } : {}),
+      ...(getSpec("Service Platforms") ? { servicePlatform: getSpec("Service Platforms") } : {}),
+      ...(getSpec("Painting (Std.)", "Painting") ? { painting: getSpec("Painting (Std.)", "Painting") } : {}),
+      ...(getSpec("Load Cell with Display") ? { loadCell: getSpec("Load Cell with Display") } : {}),
+      ...(getSpec("Radio Remote Controller") ? { rrc: getSpec("Radio Remote Controller") } : {}),
+      ...(getSpec("Anti-Collision") ? { antiCollision: getSpec("Anti-Collision") } : {}),
+      ...(ctTravelRaw ? { crossTravel: /motor/i.test(ctTravelRaw) ? "Motorized" : "Manual" } : {}),
+      ...(slewRaw ? { slewing: /motor|power/i.test(slewRaw) ? "Power" : "Manual" } : {}),
+      ...(rotRaw ? { rotationDeg: parseNum(rotRaw) || techRefOptions.rotationDeg } : {}),
+      ...(colRaw && !/na/i.test(colRaw) ? { columnHeight: parseNum(colRaw) || techRefOptions.columnHeight } : {}),
+      ...(ctRaw ? { bridges: Math.max(1, parseNum(ctRaw) || 1) } : {}),
+      ...(hoistsRaw ? { hoistsPerBridge: Math.max(1, parseNum(hoistsRaw) || 1) } : {}),
+      ...(ltRaw ? { motorisedLt: /motor/i.test(ltRaw) ? "Yes" : "No" } : {}),
+      ...(getSpec("Headroom") && /low|normal/i.test(getSpec("Headroom")) ? { headroomType: getSpec("Headroom") } : {}),
+      ...(typeRaw && /double/i.test(typeRaw) ? { girderOverride: "DG" } : typeRaw && /single/i.test(typeRaw) ? { girderOverride: "SG" } : {}),
+    };
+
+    if (nextCapTon > 0) setCalcCap(nextCapTon);
+    if (nextSpan > 0) setCalcSpan(nextSpan);
+    if (nextHol > 0) setCalcHol(nextHol);
+    if (nextBay >= 0 && rawBay) setCalcBay(nextBay);
+    if (nextQty > 0) setCalcQty(nextQty);
+    setTechRefOptions(nextOptions);
+
+    const updated = buildTechRefResult({
+      cap: nextCapTon || calcCap,
+      span: nextSpan || calcSpan,
+      hol: nextHol || calcHol,
+      bay: rawBay ? nextBay : calcBay,
+      qty: nextQty || calcQty,
+      options: nextOptions,
+    });
+    if (updated) {
+      setSpecs(updated.specs.map((s) => ({ ...s })));
+      setStatusMessage({
+        type: "info",
+        text: `🔄 Refreshed ${productType} technical sheet & design checks (${updated.overall.label}).`,
+      });
+    }
+  };
+
   const syncProductSpecsAndItems = ({
     type = productType,
     cap = calcCap,
@@ -7608,6 +7699,23 @@ export default function QuotationBuilder({
                     alignItems: "center",
                   }}
                 >
+                  {isTechRefSupportedProduct(productType) && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{
+                        fontSize: "12px",
+                        background: "rgba(37, 99, 235, 0.1)",
+                        borderColor: "#3b82f6",
+                        color: "#1d4ed8",
+                        fontWeight: 600,
+                      }}
+                      onClick={refreshTechnicalSheetFromTable}
+                      title="Read any changes made in the technical sheet above/below and recalculate all reference specs & design checks"
+                    >
+                      🔄 Refresh Technical Sheet
+                    </button>
+                  )}
                   <label
                     className="btn-secondary"
                     style={{
