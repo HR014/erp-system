@@ -1719,20 +1719,19 @@ body {
 }
 
 .print-sales-signoff-compact {
-  margin-top: 2px;
-  margin-bottom: 2px;
-  font-size: 10.5px;
-  line-height: 1.3;
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.2;
   text-align: left;
 }
 
 .print-sales-signoff-compact .print-sales-company {
-  font-size: 11px;
-  margin-top: 2px;
+  font-size: 10.5px;
+  margin-top: 1px;
 }
 
 .print-sales-signoff-compact .print-sales-dept {
-  font-size: 10px;
+  font-size: 9.5px;
 }
 
 .print-page-signature-wrap {
@@ -1740,8 +1739,10 @@ body {
   justify-content: space-between;
   align-items: flex-end;
   gap: 8px;
-  margin-top: 6px;
-  margin-bottom: 4px;
+  margin-top: 4px;
+  margin-bottom: 2px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .print-page-signature-box {
@@ -1752,8 +1753,8 @@ body {
 }
 
 .print-signature-img {
-  max-height: 36px;
-  max-width: 155px;
+  max-height: 28px;
+  max-width: 140px;
   object-fit: contain;
   display: block;
   mix-blend-mode: multiply;
@@ -1819,7 +1820,7 @@ body {
 }
 
 .quotation-pdf .print-page-bordered {
-  min-height: 272mm;
+  min-height: 268mm;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1832,7 +1833,7 @@ body {
 
 @media print {
   .print-sheet .print-page-bordered {
-    min-height: 273mm;
+    min-height: 268mm;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -2064,11 +2065,11 @@ body {
 
 .quotation-pdf .print-terms-page .print-terms-signoff {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 8px;
 }
 
 .quotation-pdf .print-terms-page .quotation-page-footer {
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .quotation-pdf .print-page-bordered + .print-page-bordered {

@@ -34,6 +34,7 @@ function applyFit(page, step, prefix = 'technical') {
 export function fitTechnicalAnnexures(source, target = source) {
   const measurement = source.cloneNode(true);
   measurement.classList.add('quotation-pdf', 'quotation-measure');
+  measurement.querySelectorAll('.no-print, .quotation-page-num').forEach((el) => el.remove());
   const sourceImages = source.querySelectorAll('img');
   measurement.querySelectorAll('img').forEach((image, index) => {
     const original = sourceImages[index];

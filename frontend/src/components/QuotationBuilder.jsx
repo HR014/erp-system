@@ -5159,7 +5159,7 @@ export default function QuotationBuilder({
     return (
       <>
         {!skipInlineSignoff && pageKey && (
-          <div className="print-page-signature-wrap">
+          <div className={`print-page-signature-wrap${!sigActive && !salesSignoffActive ? " no-print" : ""}`}>
             {(sigActive || salesSignoffActive) && (
               <div className="print-page-signature-box">
                 {sigActive && (
