@@ -701,7 +701,7 @@ export function generateLcsTechnicalSheet({
   const isMotorisedLt = String(motorisedLt).toLowerCase() === 'yes';
 
   const specs = [
-    { key: 'Type', value: `LCS System – ${girderType === 'DG' ? 'Double' : 'Single'} girder` },
+    { key: 'Type', value: `LCS System – ${girderType === 'DG' ? 'Double' : 'Single'} Girder` },
     { key: 'Capacity', value: `${capKg} kg` },
     { key: 'Hoist', value: ref.hoist },
     { key: 'Hoist Type', value: ref.hoistType },
@@ -712,7 +712,10 @@ export function generateLcsTechnicalSheet({
     { key: 'Height of Lift', value: `${lift} Mtr` },
     { key: 'Runway Length (LT)', value: `${bay} Mtr` },
     { key: 'CT / LT Profile', value: `${ref.ctProfile} / ${ref.ltProfile}` },
-    { key: 'LT Drive', value: isMotorisedLt ? 'Motorised friction drive' : 'Manual push' },
+    { key: 'Operation', value: 'Pendant Push Button Control' },
+    { key: 'Location', value: 'Indoor' },
+    { key: 'Cross Travel', value: 'Manual' },
+    { key: 'Long Travel', value: isMotorisedLt ? 'Motorised friction drive' : 'Manual push' },
     { key: 'Headroom', value: headroomType },
     { key: 'Anti-Collision', value: ctCount > 1 ? 'Provided' : 'NA' },
     { key: 'Power Supply', value: '415 V, 3 Phase, 50 Hz AC' },

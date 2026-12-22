@@ -1521,6 +1521,19 @@ export default function QuotationBuilder({
       });
       if (refResult) {
         if (reset) {
+          const canonKey = (k) => {
+            const s = String(k || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+            if (["type", "typeofcrane", "cranetype"].includes(s)) return "type";
+            if (["capacity", "cranecapacityswl", "safeworkingloadswl", "loadcapacityswl", "ratedcapacity"].includes(s)) return "capacity";
+            if (["span", "spanct", "spanwidth", "spanarmlength", "spanoutreach"].includes(s)) return "span";
+            if (["heightoflift", "heightoflifthol", "liftingheight", "height", "heightofclearlift"].includes(s)) return "hol";
+            if (["baylength", "runwaylengthlt"].includes(s)) return "bay";
+            if (["noofct", "numberofct"].includes(s)) return "ctcount";
+            if (["hoistsperbridge", "numberofhoists", "hoistnos"].includes(s)) return "hoistnos";
+            if (["ltdrive", "longtravel"].includes(s)) return "lt";
+            return s;
+          };
+          const existingCanon = new Set(refResult.specs.map((spec) => canonKey(spec.key)));
           const fromRfq = Object.entries(specValues).filter(
             ([, value]) => value !== "",
           );
@@ -1530,7 +1543,7 @@ export default function QuotationBuilder({
               value: technicalValue(specValues[spec.key] || spec.value || ""),
             })),
             ...fromRfq
-              .filter(([key]) => !refResult.specs.some((spec) => spec.key === key))
+              .filter(([key]) => !existingCanon.has(canonKey(key)))
               .map(([key, value]) => ({ key, value: technicalValue(value) })),
           ]);
           setItems([]);
