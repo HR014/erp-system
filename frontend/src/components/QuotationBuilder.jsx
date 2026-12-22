@@ -504,6 +504,18 @@ export default function QuotationBuilder({
   const [showScopePasteBox, setShowScopePasteBox] = useState(false);
   const [workingModal, setWorkingModal] = useState(null);
   const [showDiagramInOffer, setShowDiagramInOffer] = useState(false);
+  const SIGNATURE_STORAGE_KEY = "erp_quotation_signature_image";
+  const [signatureImageUrl, setSignatureImageUrl] = useState(() => {
+    try {
+      return localStorage.getItem("erp_quotation_signature_image") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [signatureAllPages, setSignatureAllPages] = useState(false);
+  const [signaturePages, setSignaturePages] = useState({});
+  const signatureInputRef = useRef(null);
+  const pendingSignaturePageRef = useRef(null);
   const [priceMode, setPriceMode] = useState("single"); // 'single' | 'multi'
   const [areaSections, setAreaSections] = useState([
     {
@@ -774,6 +786,45 @@ export default function QuotationBuilder({
     const reader = new FileReader();
     reader.onload = () => setter(String(reader.result || ""));
     reader.readAsDataURL(file);
+  };
+
+  const updateSignatureImage = (dataUrl) => {
+    const clean = String(dataUrl || "");
+    setSignatureImageUrl(clean);
+    try {
+      if (clean) {
+        localStorage.setItem(SIGNATURE_STORAGE_KEY, clean);
+      } else {
+        localStorage.removeItem(SIGNATURE_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (clean && pendingSignaturePageRef.current) {
+      const targetPage = pendingSignaturePageRef.current;
+      pendingSignaturePageRef.current = null;
+      setSignaturePages((prev) => ({ ...prev, [targetPage]: true }));
+    }
+  };
+
+  const isSignatureOnPage = (pageKey) => {
+    if (!signatureImageUrl || !pageKey) return false;
+    if (Object.prototype.hasOwnProperty.call(signaturePages, pageKey)) {
+      return Boolean(signaturePages[pageKey]);
+    }
+    return Boolean(signatureAllPages);
+  };
+
+  const handlePageSignatureClick = (pageKey) => {
+    if (!signatureImageUrl) {
+      pendingSignaturePageRef.current = pageKey;
+      signatureInputRef.current?.click();
+      return;
+    }
+    setSignaturePages((prev) => ({
+      ...prev,
+      [pageKey]: !isSignatureOnPage(pageKey),
+    }));
   };
 
   const handleImagePaste = (e, setter) => {
@@ -1453,6 +1504,8 @@ export default function QuotationBuilder({
     setCommercialScreenshotUrl("");
     setProductImageUrl("");
     setShowDiagramInOffer(false);
+    setSignatureAllPages(false);
+    setSignaturePages({});
     setCommercialColumnsMode("full");
     setSupplierScope(service ? requirement : DEFAULT_SUPPLIER_SCOPE);
     setCustomerScope(service ? "" : DEFAULT_CUSTOMER_SCOPE);
@@ -1819,6 +1872,8 @@ export default function QuotationBuilder({
     );
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
+    setSignatureAllPages(false);
+    setSignaturePages({});
     resetComponentScope(matchedProduct);
     setSubject(capacitySubject(matchedProduct, inputs.cap));
     syncProductSpecsAndItems({
@@ -4320,6 +4375,8 @@ export default function QuotationBuilder({
     setPrimaryTechnicalImage("");
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
+    setSignatureAllPages(false);
+    setSignaturePages({});
     setSelectedLeadIdx("");
     setCustomerName("");
     setContactPerson("");
@@ -4413,6 +4470,15 @@ export default function QuotationBuilder({
     setQuoteCurrency(technical.quoteCurrency === "USD" ? "USD" : "INR");
     setUsdExchangeRate(Number(technical.usdExchangeRate) > 0 ? Number(technical.usdExchangeRate) : 85);
     setShowDiagramInOffer(technical.showDiagramInOffer === true);
+    if (typeof technical.signatureImageUrl === "string" && technical.signatureImageUrl) {
+      setSignatureImageUrl(technical.signatureImageUrl);
+    }
+    setSignatureAllPages(technical.signatureAllPages === true);
+    setSignaturePages(
+      technical.signaturePages && typeof technical.signaturePages === "object"
+        ? technical.signaturePages
+        : {},
+    );
     setCommercialColumnsMode(
       technical.commercialColumnsMode === "simple" ? "simple" : "full",
     );
@@ -4442,6 +4508,9 @@ export default function QuotationBuilder({
       ...(quoteCurrency === "USD" ? { quoteCurrency: "USD", usdExchangeRate: Number(usdExchangeRate) > 0 ? Number(usdExchangeRate) : 85 } : {}),
       rfqDate,
       showDiagramInOffer,
+      ...(signatureImageUrl ? { signatureImageUrl } : {}),
+      ...(signatureAllPages ? { signatureAllPages: true } : {}),
+      ...(Object.keys(signaturePages).length > 0 ? { signaturePages } : {}),
       rfqInputs,
       wizardStep: step,
       commercialColumnsMode,
@@ -5020,8 +5089,72 @@ export default function QuotationBuilder({
     });
   });
 
-  const renderQuotationFooter = () => (
-    <footer className="quotation-page-footer">
+  const renderSignoffSignature = (pageKey) => {
+    const active = isSignatureOnPage(pageKey);
+    return (
+      <>
+        {active ? (
+          <div style={{ margin: "4px 0 2px" }}>
+            <img
+              src={signatureImageUrl}
+              alt="Authorized Signature"
+              className="print-signature-img"
+            />
+          </div>
+        ) : (
+          <div style={{ height: "18px" }} />
+        )}
+        <div className="no-print" style={{ margin: "2px 0 4px" }}>
+          <button
+            type="button"
+            className={`print-signature-toggle-btn ${active ? "active" : ""}`}
+            onClick={() => handlePageSignatureClick(pageKey)}
+            title={
+              active
+                ? "Click to remove signature from this page"
+                : "Click to insert signature on this page"
+            }
+          >
+            {active ? "✓ Signature Inserted (Remove)" : "✍️ + Insert Signature"}
+          </button>
+        </div>
+      </>
+    );
+  };
+
+  const renderQuotationFooter = (pageKey = "", { skipInlineSignoff = false } = {}) => {
+    const active = !skipInlineSignoff && isSignatureOnPage(pageKey);
+    return (
+      <>
+        {!skipInlineSignoff && pageKey && (
+          <div className="print-page-signature-wrap">
+            {active && (
+              <div className="print-page-signature-box">
+                <img
+                  src={signatureImageUrl}
+                  alt="Authorized Signature"
+                  className="print-signature-img"
+                />
+                <span className="print-signature-caption">
+                  Authorized Signatory
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              className={`no-print print-signature-toggle-btn ${active ? "active" : ""}`}
+              onClick={() => handlePageSignatureClick(pageKey)}
+              title={
+                active
+                  ? "Click to remove signature from this page"
+                  : "Click to insert signature on this page"
+              }
+            >
+              {active ? "✓ Signature Added (Remove)" : "✍️ + Insert Signature"}
+            </button>
+          </div>
+        )}
+        <footer className="quotation-page-footer">
       <div className="quotation-footer-address">
         <span>{companyAddress}</span>
         <span>{companyWebsite}</span>
@@ -5054,7 +5187,9 @@ export default function QuotationBuilder({
         />
       </div>
     </footer>
-  );
+      </>
+    );
+  };
 
   return (
     <div className="quote-module">
@@ -10019,6 +10154,109 @@ export default function QuotationBuilder({
             </div>
           )}
 
+          {/* Authorized Signature Bar (Upload / Paste / Apply to All Pages) */}
+          <div className="no-print image-drop-bar">
+            <div
+              className="image-drop-zone"
+              tabIndex={0}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                readImageFile(e.dataTransfer.files?.[0], updateSignatureImage);
+              }}
+              onPaste={(e) => handleImagePaste(e, updateSignatureImage)}
+              style={{ borderColor: "#0f766e", background: "rgba(15, 118, 110, 0.05)" }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flex: 1, minWidth: 0 }}>
+                <strong>✍️ Authorized Signature</strong>
+                {signatureImageUrl ? (
+                  <img
+                    src={signatureImageUrl}
+                    alt="Signature preview"
+                    style={{
+                      maxHeight: "32px",
+                      maxWidth: "120px",
+                      objectFit: "contain",
+                      background: "#ffffff",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "4px",
+                      padding: "2px 6px",
+                    }}
+                  />
+                ) : (
+                  <span style={{ color: "#64748b", fontSize: "11.5px" }}>
+                    Upload / paste signature, or click "+ Insert Signature" on any page
+                  </span>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                <input
+                  ref={signatureInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    readImageFile(e.target.files?.[0], updateSignatureImage);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "11.5px", padding: "5px 10px" }}
+                  onClick={() => signatureInputRef.current?.click()}
+                >
+                  {signatureImageUrl ? "Change Signature" : "Upload Signature"}
+                </button>
+                {signatureImageUrl && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{
+                        fontSize: "11.5px",
+                        padding: "5px 10px",
+                        background: signatureAllPages ? "#dcfce7" : undefined,
+                        borderColor: signatureAllPages ? "#16a34a" : undefined,
+                        color: signatureAllPages ? "#15803d" : undefined,
+                      }}
+                      onClick={() => {
+                        setSignatureAllPages(true);
+                        setSignaturePages({});
+                      }}
+                    >
+                      ✓ Insert on All Pages
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ fontSize: "11.5px", padding: "5px 10px" }}
+                      onClick={() => {
+                        setSignatureAllPages(false);
+                        setSignaturePages({});
+                      }}
+                    >
+                      Remove from All Pages
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ fontSize: "11.5px", padding: "5px 8px" }}
+                      onClick={() => {
+                        updateSignatureImage("");
+                        setSignatureAllPages(false);
+                        setSignaturePages({});
+                      }}
+                      title="Clear saved signature image"
+                    >
+                      ✕
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="print-sheet" ref={printSheetRef}>
             {includeIntroPage && (
               <div className="print-intro-page print-page-bordered">
@@ -10158,7 +10396,7 @@ export default function QuotationBuilder({
                   </>
                 )}
 
-                {renderQuotationFooter()}
+                {renderQuotationFooter("intro")}
               </div>
             )}
 
@@ -10223,7 +10461,7 @@ export default function QuotationBuilder({
                   )}
                 </div>
 
-                {renderQuotationFooter()}
+                {renderQuotationFooter("gallery")}
               </div>
             )}
 
@@ -10410,12 +10648,12 @@ export default function QuotationBuilder({
               <div className="print-sales-signoff">
                 <div>Thank you,</div>
                 <div>Yours truly,</div>
-                <div style={{ height: "18px" }} />
+                {renderSignoffSignature("main-offer")}
                 <div className="print-sales-company">{companyName}</div>
                 <div className="print-sales-dept">SALES DEPARTMENT</div>
                 {companyContact && <div>{companyContact}</div>}
               </div>
-              {renderQuotationFooter()}
+              {renderQuotationFooter("main-offer", { skipInlineSignoff: true })}
             </div>
 
             {printTechnicalSheets.map((sheet, index) => (
@@ -10511,13 +10749,13 @@ export default function QuotationBuilder({
                         </figure>
                       )}
                   </div>
-                  {renderQuotationFooter()}
+                  {renderQuotationFooter(`tech-${index}`)}
                 </div>
               </React.Fragment>
             ))}
 
             {(() => {
-              const renderScopeAndFooter = () => (
+              const renderScopeAndFooter = (pageKey) => (
                 <>
                   <div className="print-scope-sections">
                     <div>
@@ -10539,7 +10777,7 @@ export default function QuotationBuilder({
                       </pre>
                     </div>
                   </div>
-                  {renderQuotationFooter()}
+                  {renderQuotationFooter(pageKey)}
                 </>
               );
 
@@ -10815,8 +11053,8 @@ export default function QuotationBuilder({
                         )}
                       </div>
                       {isLast
-                        ? renderScopeAndFooter()
-                        : renderQuotationFooter()}
+                        ? renderScopeAndFooter(`commercial-bay-${chunkIdx}`)
+                        : renderQuotationFooter(`commercial-bay-${chunkIdx}`)}
                     </div>
                   );
                 });
@@ -11029,7 +11267,9 @@ export default function QuotationBuilder({
                         )}
                       </tbody>
                     </table>
-                    {isLast ? renderScopeAndFooter() : renderQuotationFooter()}
+                    {isLast
+                      ? renderScopeAndFooter(`commercial-${chunkIdx}`)
+                      : renderQuotationFooter(`commercial-${chunkIdx}`)}
                   </div>
                 );
               });
@@ -11102,6 +11342,7 @@ export default function QuotationBuilder({
                   className="print-sales-signoff"
                   style={{ marginTop: "10px" }}
                 >
+                  {renderSignoffSignature("terms")}
                   <div className="print-sales-company">{companyName}</div>
                   <div className="print-sales-dept">SALES DEPARTMENT</div>
                   {companyContact && <div>{companyContact}</div>}
@@ -11124,7 +11365,7 @@ export default function QuotationBuilder({
                   )}
                 </div>
               </div>
-              {renderQuotationFooter()}
+              {renderQuotationFooter("terms", { skipInlineSignoff: true })}
             </div>
           </div>
         </div>
