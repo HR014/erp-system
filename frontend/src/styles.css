@@ -1820,7 +1820,7 @@ body {
 }
 
 .quotation-pdf .print-page-bordered {
-  min-height: 262mm;
+  min-height: 256mm;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1833,11 +1833,13 @@ body {
 
 @media print {
   .print-sheet .print-page-bordered {
-    min-height: 262mm;
+    min-height: 256mm;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
     margin: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .print-page-bordered + .print-page-bordered {
@@ -2164,11 +2166,11 @@ body {
 @media print {
   .print-terms-page .print-terms-signoff {
     margin-top: auto;
-    padding-top: 12px;
+    padding-top: 8px;
   }
 
   .print-terms-page .quotation-page-footer {
-    margin-top: 14px;
+    margin-top: 8px;
   }
 }
 
@@ -2186,8 +2188,7 @@ body {
   width: 190mm;
 }
 
-.quotation-measure .print-tech-page,
-.quotation-measure .print-commercial-page {
+.quotation-measure .print-page-bordered {
   min-height: 0 !important;
 }
 

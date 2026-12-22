@@ -9,9 +9,9 @@ const techFitSteps = [
   { font: '9px', padding: '1px', line: '1.12', image: '34mm' },
   { font: '8.5px', padding: '1px', line: '1.1', image: '28mm' },
   { font: '8.5px', padding: '0.8px', line: '1.08', image: '22mm' },
-  { font: '8px', padding: '0.5px', line: '1.05', image: '18mm', zoom: '0.96' },
-  { font: '8px', padding: '0.5px', line: '1.05', image: '16mm', zoom: '0.91' },
-  { font: '7.5px', padding: '0.4px', line: '1.02', image: '14mm', zoom: '0.86' },
+  { font: '8px', padding: '0.5px', line: '1.05', image: '18mm' },
+  { font: '7.5px', padding: '0.4px', line: '1.03', image: '14mm' },
+  { font: '7px', padding: '0.3px', line: '1.01', image: '12mm' },
 ];
 
 const commercialFitSteps = [
@@ -20,16 +20,8 @@ const commercialFitSteps = [
   { font: '10.5px', padding: '2.5px', line: '1.2' },
   { font: '10px', padding: '2px', line: '1.16' },
   { font: '9.5px', padding: '1.5px', line: '1.14' },
-  { font: '9px', padding: '1px', line: '1.1', zoom: '0.95' },
-  { font: '8.5px', padding: '1px', line: '1.08', zoom: '0.90' },
-  { font: '8.5px', padding: '1px', line: '1.06', zoom: '0.85' },
-];
-
-const generalFitSteps = [
-  { zoom: '0.96' },
-  { zoom: '0.92' },
-  { zoom: '0.88' },
-  { zoom: '0.84' },
+  { font: '9px', padding: '1px', line: '1.1' },
+  { font: '8.5px', padding: '0.8px', line: '1.06' },
 ];
 
 function applyFit(page, step, prefix = 'technical') {
@@ -43,8 +35,7 @@ function applyFit(page, step, prefix = 'technical') {
     if (value) page.style.setProperty(name, value);
     else page.style.removeProperty(name);
   }
-  if (step?.zoom) page.style.zoom = step.zoom;
-  else page.style.removeProperty('zoom');
+  page.style.removeProperty('zoom');
 }
 
 export function fitTechnicalAnnexures(source, target = source) {
@@ -77,8 +68,6 @@ export function fitTechnicalAnnexures(source, target = source) {
     };
     fitGroup('.print-tech-page', techFitSteps, 'technical');
     fitGroup('.print-commercial-page', commercialFitSteps, 'commercial');
-    fitGroup('.print-terms-page', generalFitSteps, 'general');
-    fitGroup('.print-main-offer-page', generalFitSteps, 'general');
   } finally {
     measurement.remove();
   }
