@@ -10117,16 +10117,34 @@ export default function QuotationBuilder({
               >
                 Scope of Supply (Our Scope &amp; Customer Scope)
               </span>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ fontSize: "11.5px", padding: "5px 10px" }}
-                onClick={() => handleScopePasteClick("both")}
-                onPaste={(e) => handleScopePasteEvent(e, "both")}
-                title="Copy 1-col or 2-col (Our Scope | Customer Scope) rows from Excel and click here"
-              >
-                📋 Paste Scope Excel
-              </button>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "11.5px", padding: "5px 10px" }}
+                  onClick={() => {
+                    setSupplierScope(DEFAULT_SUPPLIER_SCOPE);
+                    setCustomerScope(DEFAULT_CUSTOMER_SCOPE);
+                    setStatusMessage({
+                      type: "info",
+                      text: "✅ Restored Standard Scope of Supply (Our Scope & Customer Scope).",
+                    });
+                  }}
+                  title="Restore standard Our Scope & Customer Scope"
+                >
+                  ↺ Standard Scope
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: "11.5px", padding: "5px 10px" }}
+                  onClick={() => handleScopePasteClick("both")}
+                  onPaste={(e) => handleScopePasteEvent(e, "both")}
+                  title="Copy 1-col or 2-col (Our Scope | Customer Scope) rows from Excel and click here"
+                >
+                  📋 Paste Scope Excel
+                </button>
+              </div>
             </div>
             {showScopePasteBox && (
               <textarea
