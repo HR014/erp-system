@@ -514,6 +514,8 @@ export default function QuotationBuilder({
   });
   const [signatureAllPages, setSignatureAllPages] = useState(false);
   const [signaturePages, setSignaturePages] = useState({});
+  const [salesSignoffAllPages, setSalesSignoffAllPages] = useState(false);
+  const [salesSignoffPages, setSalesSignoffPages] = useState({});
   const signatureInputRef = useRef(null);
   const pendingSignaturePageRef = useRef(null);
   const [priceMode, setPriceMode] = useState("single"); // 'single' | 'multi'
@@ -824,6 +826,21 @@ export default function QuotationBuilder({
     setSignaturePages((prev) => ({
       ...prev,
       [pageKey]: !isSignatureOnPage(pageKey),
+    }));
+  };
+
+  const isSalesSignoffOnPage = (pageKey) => {
+    if (!pageKey) return false;
+    if (Object.prototype.hasOwnProperty.call(salesSignoffPages, pageKey)) {
+      return Boolean(salesSignoffPages[pageKey]);
+    }
+    return Boolean(salesSignoffAllPages);
+  };
+
+  const handlePageSalesSignoffClick = (pageKey) => {
+    setSalesSignoffPages((prev) => ({
+      ...prev,
+      [pageKey]: !isSalesSignoffOnPage(pageKey),
     }));
   };
 
@@ -1506,6 +1523,8 @@ export default function QuotationBuilder({
     setShowDiagramInOffer(false);
     setSignatureAllPages(false);
     setSignaturePages({});
+    setSalesSignoffAllPages(false);
+    setSalesSignoffPages({});
     setCommercialColumnsMode("full");
     setSupplierScope(service ? requirement : DEFAULT_SUPPLIER_SCOPE);
     setCustomerScope(service ? "" : DEFAULT_CUSTOMER_SCOPE);
@@ -1874,6 +1893,8 @@ export default function QuotationBuilder({
     setShowDiagramInOffer(false);
     setSignatureAllPages(false);
     setSignaturePages({});
+    setSalesSignoffAllPages(false);
+    setSalesSignoffPages({});
     resetComponentScope(matchedProduct);
     setSubject(capacitySubject(matchedProduct, inputs.cap));
     syncProductSpecsAndItems({
@@ -4377,6 +4398,8 @@ export default function QuotationBuilder({
     setShowDiagramInOffer(false);
     setSignatureAllPages(false);
     setSignaturePages({});
+    setSalesSignoffAllPages(false);
+    setSalesSignoffPages({});
     setSelectedLeadIdx("");
     setCustomerName("");
     setContactPerson("");
@@ -4479,6 +4502,12 @@ export default function QuotationBuilder({
         ? technical.signaturePages
         : {},
     );
+    setSalesSignoffAllPages(technical.salesSignoffAllPages === true);
+    setSalesSignoffPages(
+      technical.salesSignoffPages && typeof technical.salesSignoffPages === "object"
+        ? technical.salesSignoffPages
+        : {},
+    );
     setCommercialColumnsMode(
       technical.commercialColumnsMode === "simple" ? "simple" : "full",
     );
@@ -4511,6 +4540,8 @@ export default function QuotationBuilder({
       ...(signatureImageUrl ? { signatureImageUrl } : {}),
       ...(signatureAllPages ? { signatureAllPages: true } : {}),
       ...(Object.keys(signaturePages).length > 0 ? { signaturePages } : {}),
+      ...(salesSignoffAllPages ? { salesSignoffAllPages: true } : {}),
+      ...(Object.keys(salesSignoffPages).length > 0 ? { salesSignoffPages } : {}),
       rfqInputs,
       wizardStep: step,
       commercialColumnsMode,
@@ -5123,35 +5154,60 @@ export default function QuotationBuilder({
   };
 
   const renderQuotationFooter = (pageKey = "", { skipInlineSignoff = false } = {}) => {
-    const active = !skipInlineSignoff && isSignatureOnPage(pageKey);
+    const sigActive = !skipInlineSignoff && isSignatureOnPage(pageKey);
+    const salesSignoffActive = !skipInlineSignoff && isSalesSignoffOnPage(pageKey);
     return (
       <>
         {!skipInlineSignoff && pageKey && (
           <div className="print-page-signature-wrap">
-            {active && (
+            {(sigActive || salesSignoffActive) && (
               <div className="print-page-signature-box">
-                <img
-                  src={signatureImageUrl}
-                  alt="Authorized Signature"
-                  className="print-signature-img"
-                />
-                <span className="print-signature-caption">
-                  Authorized Signatory
-                </span>
+                {sigActive && (
+                  <img
+                    src={signatureImageUrl}
+                    alt="Authorized Signature"
+                    className="print-signature-img"
+                  />
+                )}
+                {salesSignoffActive ? (
+                  <div className="print-sales-signoff print-sales-signoff-compact">
+                    <div className="print-sales-company">{companyName}</div>
+                    <div className="print-sales-dept">SALES DEPARTMENT</div>
+                    {companyContact && <div>{companyContact}</div>}
+                  </div>
+                ) : (
+                  <span className="print-signature-caption">
+                    Authorized Signatory
+                  </span>
+                )}
               </div>
             )}
-            <button
-              type="button"
-              className={`no-print print-signature-toggle-btn ${active ? "active" : ""}`}
-              onClick={() => handlePageSignatureClick(pageKey)}
-              title={
-                active
-                  ? "Click to remove signature from this page"
-                  : "Click to insert signature on this page"
-              }
-            >
-              {active ? "✓ Signature Added (Remove)" : "✍️ + Insert Signature"}
-            </button>
+            <div className="no-print" style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                className={`print-signature-toggle-btn ${sigActive ? "active" : ""}`}
+                onClick={() => handlePageSignatureClick(pageKey)}
+                title={
+                  sigActive
+                    ? "Click to remove signature from this page"
+                    : "Click to insert signature on this page"
+                }
+              >
+                {sigActive ? "✓ Signature Added (Remove)" : "✍️ + Insert Signature"}
+              </button>
+              <button
+                type="button"
+                className={`print-signature-toggle-btn ${salesSignoffActive ? "active" : ""}`}
+                onClick={() => handlePageSalesSignoffClick(pageKey)}
+                title={
+                  salesSignoffActive
+                    ? "Click to remove Sales Dept signoff from this page"
+                    : "Click to add Sales Dept signoff on this page"
+                }
+              >
+                {salesSignoffActive ? "✓ Sales Signoff (Remove)" : "🏢 + Sales Signoff"}
+              </button>
+            </div>
           </div>
         )}
         <footer className="quotation-page-footer">
@@ -9862,6 +9918,25 @@ export default function QuotationBuilder({
                 />
                 Show Schematic Diagram
               </label>}
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "13px",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={salesSignoffAllPages}
+                  onChange={(e) => {
+                    setSalesSignoffAllPages(e.target.checked);
+                    setSalesSignoffPages({});
+                  }}
+                />
+                Sales Dept Signoff on Every Page
+              </label>
             </div>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
               <button

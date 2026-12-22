@@ -1718,6 +1718,23 @@ body {
   letter-spacing: 0.4px;
 }
 
+.print-sales-signoff-compact {
+  margin-top: 2px;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.print-sales-signoff-compact .print-sales-company {
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.print-sales-signoff-compact .print-sales-dept {
+  font-size: 10px;
+}
+
 .print-page-signature-wrap {
   display: flex;
   justify-content: flex-end;
