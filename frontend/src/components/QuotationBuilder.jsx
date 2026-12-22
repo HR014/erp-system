@@ -7670,6 +7670,9 @@ export default function QuotationBuilder({
                         { url: "/lcs-system-model.jpg", label: "2. LCS 3D System Model" },
                         { url: "/lcs-carlstahl-single.png", label: "3. Carl Stahl LCS Single Girder" },
                         { url: "/lcs-carlstahl-double.png", label: "4. Carl Stahl LCS Double Girder" },
+                        { url: "/lcs-steel-rail.png", label: "5. LCS Without Hoist (Steel Rail)" },
+                        { url: "/lcs-steel-profile.png", label: "6. LCS Steel Rail Profile" },
+                        { url: "/lcs-carlstahl-hoist.png", label: "7. Carl Stahl Craftsman LCS Hoist" },
                       ].map((opt) => {
                         const active = (kbkReferenceImage || "/kbk-installation-reference.png") === opt.url;
                         return (
