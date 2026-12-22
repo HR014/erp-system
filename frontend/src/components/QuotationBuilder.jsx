@@ -5182,7 +5182,7 @@ export default function QuotationBuilder({
                 )}
               </div>
             )}
-            <div className="no-print" style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+            <div className="no-print" style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginLeft: "auto" }}>
               <button
                 type="button"
                 className={`print-signature-toggle-btn ${sigActive ? "active" : ""}`}
