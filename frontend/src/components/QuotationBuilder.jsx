@@ -1581,7 +1581,10 @@ export default function QuotationBuilder({
       options: nextOptions,
     });
     if (updated) {
-      setSpecs(updated.specs.map((s) => ({ ...s })));
+      const finalSpecs = isEotSelected
+        ? specsWithEotScope(updated.specs, items)
+        : updated.specs;
+      setSpecs(finalSpecs.map((s) => ({ ...s })));
       setStatusMessage({
         type: "info",
         text: `🔄 Refreshed ${productType} technical sheet & design checks (${updated.overall.label}).`,
@@ -1929,12 +1932,29 @@ export default function QuotationBuilder({
       includeBusbar: calcBusbar,
       includeGantry: calcGantry,
     };
-    const rows = eotScopeItems.map(({ key, label }) => ({
-      key: label,
-      value: scope[key] ? sections[key] : "Excluded from our supply",
-    }));
+    const recRail =
+      current.find((row) => row.key === "Rail (recommended)")?.value || "";
+    const recBusbar =
+      current.find((row) => row.key === "Busbar")?.value || "";
+    const rows = eotScopeItems.map(({ key, label }) => {
+      if (scope[key]) {
+        return { key: label, value: sections[key] };
+      }
+      if (key === "includeRail" && recRail) {
+        return { key: label, value: `Excluded from our supply (Rec: ${recRail})` };
+      }
+      if (key === "includeBusbar" && recBusbar) {
+        return { key: label, value: `Excluded from our supply (Rec: ${recBusbar})` };
+      }
+      return { key: label, value: "Excluded from our supply" };
+    });
+    const dropKeys = new Set([
+      ...rows.map(({ key }) => key),
+      "Rail (recommended)",
+      "Busbar",
+    ]);
     return [
-      ...current.filter((row) => !rows.some(({ key }) => key === row.key)),
+      ...current.filter((row) => !dropKeys.has(row.key)),
       ...rows,
     ];
   }
