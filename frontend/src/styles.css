@@ -1739,7 +1739,7 @@ body {
 }
 
 .quotation-pdf .print-page-bordered {
-  min-height: 276mm;
+  min-height: 272mm;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1747,13 +1747,12 @@ body {
 }
 
 .quotation-pdf .print-page-bordered + .print-page-bordered {
-  break-before: page;
-  page-break-before: always;
+  margin-top: 4px;
 }
 
 @media print {
   .print-sheet .print-page-bordered {
-    min-height: 276mm;
+    min-height: 273mm;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;

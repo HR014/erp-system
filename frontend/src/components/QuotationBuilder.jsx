@@ -3494,7 +3494,7 @@ export default function QuotationBuilder({
           backgroundColor: "#ffffff",
         },
         pagebreak: {
-          mode: ["css", "legacy"],
+          mode: ["legacy"],
           before: ".print-page-bordered + .print-page-bordered",
           avoid:
             ".print-table tr, .print-annexure-images figure, .print-terms-signoff, .print-scope-sections > div",
