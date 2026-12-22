@@ -10505,9 +10505,6 @@ export default function QuotationBuilder({
                             src="/lcs-support-structure.png"
                             alt="LCS Support Structure"
                           />
-                          <figcaption>
-                            <center>LCS Support Structure</center>
-                          </figcaption>
                         </figure>
                       )}
                   </div>
