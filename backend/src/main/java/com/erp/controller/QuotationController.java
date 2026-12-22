@@ -96,7 +96,10 @@ public class QuotationController {
             String bcc = payload.getOrDefault("bcc", "");
             String subject = payload.getOrDefault("subject", "Quotation");
             String htmlBody = payload.getOrDefault("htmlBody", "");
-            String rawName = payload.getOrDefault("fileName", "Quotation.pdf").replaceAll("[^a-zA-Z0-9._-]", "_");
+            String rawName = payload.getOrDefault("fileName", "Quotation.pdf")
+                    .replaceAll("[\\\\/:*?\"<>|\\r\\n\\t]+", "_")
+                    .trim();
+            if (rawName.isEmpty()) rawName = "Quotation.pdf";
             if (!rawName.toLowerCase().endsWith(".pdf")) rawName += ".pdf";
 
             String base64 = payload.getOrDefault("pdfBase64", "");

@@ -3941,7 +3941,7 @@ export default function QuotationBuilder({
         return;
       }
 
-      const fileName = `${quote.quoteNumber || "Quotation"}.pdf`;
+      const fileName = `${previewData.quoteNumber || quote.quoteNumber || "Quotation"}.pdf`;
       const isHostPc = ["localhost", "127.0.0.1"].includes(window.location.hostname);
       if (!printSheetRef.current) {
         setShareModalError("Quotation preview is not ready yet. Please scroll once or refresh preview.");
