@@ -3741,6 +3741,14 @@ export default function QuotationBuilder({
     });
   };
 
+  useEffect(() => {
+    const onBeforePrint = () => {
+      if (printSheetRef.current) fitTechnicalAnnexures(printSheetRef.current);
+    };
+    window.addEventListener("beforeprint", onBeforePrint);
+    return () => window.removeEventListener("beforeprint", onBeforePrint);
+  }, []);
+
   const handlePrintWithQuoteTitle = () => {
     if (printSheetRef.current) fitTechnicalAnnexures(printSheetRef.current);
     const prevTitle = document.title;

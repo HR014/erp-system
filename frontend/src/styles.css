@@ -1820,7 +1820,7 @@ body {
 }
 
 .quotation-pdf .print-page-bordered {
-  min-height: 268mm;
+  min-height: 262mm;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1833,7 +1833,7 @@ body {
 
 @media print {
   .print-sheet .print-page-bordered {
-    min-height: 268mm;
+    min-height: 262mm;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
