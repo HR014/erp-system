@@ -37,15 +37,101 @@ export const TECH_REF_SETTINGS = {
 };
 
 export const HOIST_DB = [
-  // CS-ROPE (Carl Stahl Craftsman wire-rope CLH)
-  { option: 'CS-ROPE', capacity: 0.5, make: 'Carl Stahl Craftsman', model: 'CLH 0.5', hoistType: 'Electric wire rope hoist', mainSpeed: 8.0, microSpeed: 2.0, motorKw: 1.1, motorText: '', ropeOrChain: 'Wire rope 5 mm', ropeDiaMm: 5, falls: 2, reeving: '2/1', ctSpeed: '5~20 m/min', ctMotor: '0.37 kW x 1 Nos.', hoistWtKg: 120, headroomMm: null },
-  { option: 'CS-ROPE', capacity: 1, make: 'Carl Stahl Craftsman', model: 'CLH 01', hoistType: 'Electric wire rope hoist', mainSpeed: 8.0, microSpeed: 2.0, motorKw: 2.2, motorText: '', ropeOrChain: 'Wire rope 6 mm', ropeDiaMm: 6, falls: 2, reeving: '2/1', ctSpeed: '5~20 m/min', ctMotor: '0.37 kW x 1 Nos.', hoistWtKg: 150, headroomMm: null },
-  { option: 'CS-ROPE', capacity: 2, make: 'Carl Stahl Craftsman', model: 'CLH 02', hoistType: 'Electric wire rope hoist', mainSpeed: 5.0, microSpeed: 1.25, motorKw: 2.2, motorText: '', ropeOrChain: 'Wire rope 7 mm', ropeDiaMm: 7, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.37 kW x 1 Nos.', hoistWtKg: 220, headroomMm: null },
-  { option: 'CS-ROPE', capacity: 3, make: 'Carl Stahl Craftsman', model: 'CLH 03', hoistType: 'Electric wire rope hoist', mainSpeed: 5.0, microSpeed: 1.25, motorKw: 3.0, motorText: '', ropeOrChain: 'Wire rope 8 mm', ropeDiaMm: 8, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.55 kW x 1 Nos.', hoistWtKg: 300, headroomMm: null },
-  { option: 'CS-ROPE', capacity: 5, make: 'Carl Stahl Craftsman', model: 'CLH 05', hoistType: 'Electric wire rope hoist', mainSpeed: 4.0, microSpeed: 1.0, motorKw: 4.0, motorText: '4 kW', ropeOrChain: 'Wire rope 8 mm', ropeDiaMm: 8, falls: 4, reeving: '4/1', ctSpeed: '20/5 m/min', ctMotor: '0.37 / 0.09 kW x 1 Nos.', hoistWtKg: 480, headroomMm: 600 },
-  { option: 'CS-ROPE', capacity: 7.5, make: 'Carl Stahl Craftsman', model: 'CLH 7', hoistType: 'Electric wire rope hoist', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 7.5, motorText: '7.5 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.55 kW x 1 Nos.', hoistWtKg: 650, headroomMm: null },
-  { option: 'CS-ROPE', capacity: 10, make: 'Carl Stahl Craftsman', model: 'CLH 10', hoistType: 'Electric wire rope hoist', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 9.2, motorText: '9.2 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.75 kW x 1 Nos.', hoistWtKg: 850, headroomMm: null },
-  { option: 'CS-ROPE', capacity: 15, make: 'Carl Stahl Craftsman', model: 'CLH 11 (15T)', hoistType: 'Electric wire rope hoist', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 9.2, motorText: '9.2 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 6, reeving: '6/1', ctSpeed: '6~25 m/min', ctMotor: '0.55 kW x 2 Nos.', hoistWtKg: 1200, headroomMm: null },
+  // CS-ROPE (Carl Stahl Craftsman wire-rope CLH R-Series – synced with official datasheets)
+  {
+    option: 'CS-ROPE', capacity: 0.5, make: 'Carl Stahl Craftsman', model: 'CLH 0.5', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 10.0, microSpeed: 2.5, motorKw: 1.5, motorText: '1.5 kW', ropeOrChain: 'Wire rope 6 mm', ropeDiaMm: 6, falls: 2, reeving: '2/1',
+    ctSpeed: '25/6.25 m/min', ctMotor: '0.37 / 0.09 kW x 1 Nos.', ctWheelDia: 82, hoistWtKg: 270, headroomMm: 450,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 560, hoistWtKg: 270, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 9, wheelBaseMm: 655, hoistWtKg: 280, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 12, wheelBaseMm: 750, hoistWtKg: 285, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 18, wheelBaseMm: 940, hoistWtKg: 310, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 24, wheelBaseMm: 1130, hoistWtKg: 325, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 1, make: 'Carl Stahl Craftsman', model: 'CLH 01', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 5.0, microSpeed: 1.25, motorKw: 1.5, motorText: '1.5 kW', ropeOrChain: 'Wire rope 6 mm', ropeDiaMm: 6, falls: 2, reeving: '2/1',
+    ctSpeed: '25/6.25 m/min', ctMotor: '0.37 / 0.09 kW x 1 Nos.', ctWheelDia: 82, hoistWtKg: 270, headroomMm: 450,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 560, hoistWtKg: 270, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 9, wheelBaseMm: 655, hoistWtKg: 280, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 12, wheelBaseMm: 750, hoistWtKg: 285, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 18, wheelBaseMm: 940, hoistWtKg: 310, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 24, wheelBaseMm: 1130, hoistWtKg: 325, ctMotor: '0.37 / 0.09 kW x 1 Nos.', headroomMm: 450 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 2, make: 'Carl Stahl Craftsman', model: 'CLH 02', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 5.0, microSpeed: 1.25, motorKw: 3.0, motorText: '3 kW', ropeOrChain: 'Wire rope 6.5 mm', ropeDiaMm: 6.5, falls: 4, reeving: '4/1',
+    ctSpeed: '5~20 m/min', ctMotor: '0.37 kW x 1 Nos.', ctWheelDia: 100, hoistWtKg: 375, headroomMm: 450,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 760, hoistWtKg: 375, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 9, wheelBaseMm: 950, hoistWtKg: 405, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 12, wheelBaseMm: 1140, hoistWtKg: 435, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 450 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 3, make: 'Carl Stahl Craftsman', model: 'CLH 03', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 5.0, microSpeed: 1.25, motorKw: 3.0, motorText: '3 kW', ropeOrChain: 'Wire rope 6.5 mm', ropeDiaMm: 6.5, falls: 4, reeving: '4/1',
+    ctSpeed: '5~20 m/min', ctMotor: '0.37 kW x 1 Nos.', ctWheelDia: 100, hoistWtKg: 375, headroomMm: 450,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 760, hoistWtKg: 375, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 9, wheelBaseMm: 950, hoistWtKg: 405, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 12, wheelBaseMm: 1140, hoistWtKg: 435, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 450 },
+      { maxHol: 15, wheelBaseMm: 1350, hoistWtKg: 480, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 700 },
+      { maxHol: 18, wheelBaseMm: 1560, hoistWtKg: 500, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 700 },
+      { maxHol: 21, wheelBaseMm: 1760, hoistWtKg: 520, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 700 },
+      { maxHol: 24, wheelBaseMm: 1960, hoistWtKg: 540, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 700 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 5, make: 'Carl Stahl Craftsman', model: 'CLH 05', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 4.0, microSpeed: 1.0, motorKw: 4.0, motorText: '4 kW', ropeOrChain: 'Wire rope 8 mm', ropeDiaMm: 8, falls: 4, reeving: '4/1',
+    ctSpeed: '5~20 m/min', ctMotor: '0.37 kW x 1 Nos.', ctWheelDia: 100, hoistWtKg: 480, headroomMm: 500,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 760, hoistWtKg: 480, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 500 },
+      { maxHol: 9, wheelBaseMm: 950, hoistWtKg: 520, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 500 },
+      { maxHol: 12, wheelBaseMm: 1140, hoistWtKg: 560, ctMotor: '0.37 kW x 1 Nos.', headroomMm: 500 },
+      { maxHol: 15, wheelBaseMm: 1300, hoistWtKg: 570, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 650 },
+      { maxHol: 18, wheelBaseMm: 1480, hoistWtKg: 600, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 650 },
+      { maxHol: 21, wheelBaseMm: 1660, hoistWtKg: 620, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 650 },
+      { maxHol: 24, wheelBaseMm: 1840, hoistWtKg: 650, ctMotor: '0.37 kW x 2 Nos.', headroomMm: 650 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 7.5, make: 'Carl Stahl Craftsman', model: 'CLH 7', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 4.7, microSpeed: 1.2, motorKw: 7.5, motorText: '7.5 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1',
+    ctSpeed: '5~20 m/min', ctMotor: '0.55 kW x 1 Nos.', ctWheelDia: 140, hoistWtKg: 925, headroomMm: 700,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 870, hoistWtKg: 925, ctMotor: '0.55 kW x 1 Nos.', headroomMm: 700 },
+      { maxHol: 9, wheelBaseMm: 1050, hoistWtKg: 975, ctMotor: '0.55 kW x 1 Nos.', headroomMm: 700 },
+      { maxHol: 12, wheelBaseMm: 1230, hoistWtKg: 1025, ctMotor: '0.55 kW x 1 Nos.', headroomMm: 700 },
+      { maxHol: 18, wheelBaseMm: 1610, hoistWtKg: 1150, ctMotor: '0.55 kW x 2 Nos.', headroomMm: 850 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 10, make: 'Carl Stahl Craftsman', model: 'CLH 10', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 4.7, microSpeed: 1.2, motorKw: 9.2, motorText: '9.2 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1',
+    ctSpeed: '5~20 m/min', ctMotor: '0.75 kW x 1 Nos.', ctWheelDia: 140, hoistWtKg: 950, headroomMm: 700,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 870, hoistWtKg: 950, ctMotor: '0.75 kW x 1 Nos.', headroomMm: 700 },
+      { maxHol: 9, wheelBaseMm: 1050, hoistWtKg: 1000, ctMotor: '0.75 kW x 1 Nos.', headroomMm: 700 },
+      { maxHol: 12, wheelBaseMm: 1230, hoistWtKg: 1050, ctMotor: '0.75 kW x 1 Nos.', headroomMm: 700 },
+      { maxHol: 18, wheelBaseMm: 1610, hoistWtKg: 1175, ctMotor: '0.75 kW x 2 Nos.', headroomMm: 850 },
+    ],
+  },
+  {
+    option: 'CS-ROPE', capacity: 15, make: 'Carl Stahl Craftsman', model: 'CLH 11 (15T)', hoistType: 'Electric wire rope hoist',
+    mainSpeed: 3.0, microSpeed: 0.8, motorKw: 9.2, motorText: '9.2 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 6, reeving: '6/1',
+    ctSpeed: '6~25 m/min', ctMotor: '0.55 kW x 2 Nos.', ctWheelDia: 200, hoistWtKg: 1150, headroomMm: 1300,
+    holVariants: [
+      { maxHol: 6, wheelBaseMm: 1090, hoistWtKg: 1150, ctMotor: '0.55 kW x 2 Nos.', headroomMm: 1300 },
+      { maxHol: 8, wheelBaseMm: 1270, hoistWtKg: 1200, ctMotor: '0.55 kW x 2 Nos.', headroomMm: 1300 },
+      { maxHol: 12, wheelBaseMm: 1650, hoistWtKg: 1300, ctMotor: '0.55 kW x 2 Nos.', headroomMm: 1300 },
+    ],
+  },
 
   // CS-CHAIN (Carl Stahl Craftsman chain E-series)
   { option: 'CS-CHAIN', capacity: 0.25, make: 'Carl Stahl Craftsman', model: 'ES 2X', hoistType: 'Electric chain hoist', mainSpeed: 8.0, microSpeed: 2.0, motorKw: 0.55, motorText: '', ropeOrChain: 'Load chain (ES 2X)', ropeDiaMm: null, falls: 1, reeving: '1/1', ctSpeed: '25/6 m/min', ctMotor: '0.37 / 0.09 kW x 1 Nos.', hoistWtKg: null, headroomMm: null },
@@ -92,7 +178,7 @@ export const SGEOT_REF = [
   { capacity: 3, defaultClass: 'M5', maxStdSpan: 22, girderKgPerM: 100, fixedWtT: 0.7, hookApproachM: 1.0, ltWheels: 4, ltMotorKw: 0.37, ltMotorsNos: 2, ctWheelDia: 100, ctSpeedDefault: '5~20 m/min', ctMotorDefault: '0.37 kW x 1 Nos.', defaultHoist: 'CS-CHAIN' },
   { capacity: 5, defaultClass: 'M5', maxStdSpan: 25, girderKgPerM: 150, fixedWtT: 1.4, hookApproachM: 1.0, ltWheels: 4, ltMotorKw: 0.75, ltMotorsNos: 2, ctWheelDia: 100, ctSpeedDefault: '5~20 m/min', ctMotorDefault: '0.37 kW x 1 Nos.', defaultHoist: 'CS-ROPE' },
   { capacity: 7.5, defaultClass: 'M5', maxStdSpan: 25, girderKgPerM: 200, fixedWtT: 1.5, hookApproachM: 1.1, ltWheels: 4, ltMotorKw: 0.75, ltMotorsNos: 2, ctWheelDia: 140, ctSpeedDefault: '5~20 m/min', ctMotorDefault: '0.55 kW x 1 Nos.', defaultHoist: 'CS-ROPE' },
-  { capacity: 10, defaultClass: 'M5', maxStdSpan: 25, girderKgPerM: 260, fixedWtT: 1.6, hookApproachM: 1.1, ltWheels: 4, ltMotorKw: 1.1, ltMotorsNos: 2, ctWheelDia: 160, ctSpeedDefault: '5~20 m/min', ctMotorDefault: '0.75 kW x 1 Nos.', defaultHoist: 'CS-ROPE' },
+  { capacity: 10, defaultClass: 'M5', maxStdSpan: 25, girderKgPerM: 260, fixedWtT: 1.6, hookApproachM: 1.1, ltWheels: 4, ltMotorKw: 1.1, ltMotorsNos: 2, ctWheelDia: 140, ctSpeedDefault: '5~20 m/min', ctMotorDefault: '0.75 kW x 1 Nos.', defaultHoist: 'CS-ROPE' },
   { capacity: 15, defaultClass: 'M5', maxStdSpan: 25, girderKgPerM: 340, fixedWtT: 2.2, hookApproachM: 1.2, ltWheels: 4, ltMotorKw: 1.5, ltMotorsNos: 2, ctWheelDia: 200, ctSpeedDefault: '6~25 m/min', ctMotorDefault: '0.55 kW x 2 Nos.', defaultHoist: 'CS-ROPE' },
 ];
 
@@ -166,13 +252,26 @@ function findClosestRefRow(table, capTon) {
   table[0]);
 }
 
-function lookupHoist(option, capTon) {
+function lookupHoist(option, capTon, holM = 6) {
   if (!capTon) return null;
   const exact = HOIST_DB.find(
     (h) => h.option === option && Math.abs(h.capacity - capTon) < 0.001,
   );
-  if (exact) return exact;
-  return null;
+  if (!exact) return null;
+  if (Array.isArray(exact.holVariants) && exact.holVariants.length > 0) {
+    const hVal = Number(holM) > 0 ? Number(holM) : 6;
+    const variant =
+      exact.holVariants.find((v) => hVal <= v.maxHol) ||
+      exact.holVariants[exact.holVariants.length - 1];
+    return {
+      ...exact,
+      wheelBaseMm: variant.wheelBaseMm ?? exact.wheelBaseMm,
+      hoistWtKg: variant.hoistWtKg ?? exact.hoistWtKg,
+      ctMotor: variant.ctMotor ?? exact.ctMotor,
+      headroomMm: variant.headroomMm ?? exact.headroomMm,
+    };
+  }
+  return exact;
 }
 
 function pickLtWheel(wheelLoadT) {
@@ -247,7 +346,7 @@ function generateEotTechnicalSheet({
     isDoubleGirder ? 'Double Girder EOT (DGEOT)' : 'Single Girder EOT (SGEOT)',
     cap,
   );
-  const hoist = lookupHoist(effectiveOption, cap);
+  const hoist = lookupHoist(effectiveOption, cap, lift);
   const duty = TECH_REF_SETTINGS.dutyClasses[dutyClass] || TECH_REF_SETTINGS.dutyClasses.M5;
 
   const hoistWtT = hoist ? (hoist.hoistWtKg != null ? hoist.hoistWtKg / 1000 : cap * 0.1) : cap * 0.1;
@@ -279,7 +378,8 @@ function generateEotTechnicalSheet({
     : 'Mechanical (rotary) & electrical (gravity)';
   const ctSpeedStr = ctSpeedText || hoist?.ctSpeed || ref?.ctSpeedDefault || '5~20 m/min';
   const ctMotorStr = hoist?.ctMotor || ref?.ctMotorDefault || '0.37 kW x 1 Nos.';
-  const ctWheelDia = ref?.ctWheelDia ?? 100;
+  const ctWheelDia = hoist?.ctWheelDia ?? ref?.ctWheelDia ?? 100;
+  const ctWheelbaseMm = hoist?.wheelBaseMm || ref?.ctWheelbaseMm || null;
   const headroomStr = hoist?.headroomMm ? `${hoist.headroomMm} mm` : 'TBC (as per hoist GA)';
 
   const typeLabel = isDoubleGirder ? `DG EOT Crane of ${cap} MT` : `SG EOT Crane ${cap} MT`;
@@ -318,7 +418,7 @@ function generateEotTechnicalSheet({
     { key: 'C.T. Speed', value: ctSpeedStr, group: 'Cross Travel Unit' },
     { key: 'CT Motors', value: ctMotorStr, group: 'Cross Travel Unit' },
     { key: 'CT Wheel', value: `4 Nos. x ${ctWheelDia} mm`, group: 'Cross Travel Unit' },
-    ...(isDoubleGirder && ref?.ctWheelbaseMm ? [{ key: 'CT Wheelbase', value: `${ref.ctWheelbaseMm} mm`, group: 'Cross Travel Unit' }] : []),
+    ...(ctWheelbaseMm ? [{ key: 'CT Wheelbase', value: `${ctWheelbaseMm} mm`, group: 'Cross Travel Unit' }] : []),
     { key: 'CT VFD', value: 'Yes, Fuji / Schneider make', group: 'Cross Travel Unit' },
     { key: 'C.T. Brake', value: 'Electromagnetic disc brake', group: 'Cross Travel Unit' },
     { key: 'CT Supply', value: 'Festoon cable', group: 'Cross Travel Unit' },
@@ -458,7 +558,7 @@ export function generateJibTechnicalSheet({
   const colH = parseMeters(columnHeight) || Number((lift + 1.0).toFixed(1));
   const ref = findClosestRefRow(JIB_REF.capacities, cap);
   const effectiveOption = hoistOption || resolveDefaultHoistOption('Jib Crane', cap);
-  const hoist = lookupHoist(effectiveOption, cap);
+  const hoist = lookupHoist(effectiveOption, cap, lift);
   const duty = TECH_REF_SETTINGS.dutyClasses[dutyClass] || TECH_REF_SETTINGS.dutyClasses.M5;
 
   const hoistWtT = hoist ? (hoist.hoistWtKg != null ? hoist.hoistWtKg / 1000 : cap * 0.1) : cap * 0.1;
