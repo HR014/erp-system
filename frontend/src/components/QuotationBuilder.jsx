@@ -7663,6 +7663,8 @@ export default function QuotationBuilder({
                       {[
                         { url: "/kbk-installation-reference.png", label: "1. Installed LCS System" },
                         { url: "/lcs-system-model.jpg", label: "2. LCS 3D System Model" },
+                        { url: "/lcs-carlstahl-single.jpg", label: "3. Carl Stahl LCS Single Girder" },
+                        { url: "/lcs-carlstahl-double.jpg", label: "4. Carl Stahl LCS Double Girder" },
                       ].map((opt) => {
                         const active = (kbkReferenceImage || "/kbk-installation-reference.png") === opt.url;
                         return (
