@@ -3742,6 +3742,7 @@ export default function QuotationBuilder({
   };
 
   const handlePrintWithQuoteTitle = () => {
+    if (printSheetRef.current) fitTechnicalAnnexures(printSheetRef.current);
     const prevTitle = document.title;
     document.title = previewData.quoteNumber || "Quotation";
     window.print();

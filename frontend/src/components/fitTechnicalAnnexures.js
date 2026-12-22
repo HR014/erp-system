@@ -7,7 +7,10 @@ const techFitSteps = [
   { font: '9.5px', padding: '1.5px', line: '1.16', image: '56mm' },
   { font: '9.5px', padding: '1px', line: '1.14', image: '44mm' },
   { font: '9px', padding: '1px', line: '1.12', image: '34mm' },
-  { font: '8.5px', padding: '1px', line: '1.1', image: '28mm' }
+  { font: '8.5px', padding: '1px', line: '1.1', image: '28mm' },
+  { font: '8.5px', padding: '0.8px', line: '1.08', image: '22mm' },
+  { font: '8px', padding: '0.5px', line: '1.05', image: '18mm' },
+  { font: '7.5px', padding: '0.5px', line: '1.03', image: '14mm' }
 ];
 
 const commercialFitSteps = [
