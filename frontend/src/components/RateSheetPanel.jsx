@@ -101,7 +101,6 @@ export default function RateSheetPanel({
     : null;
 
   const handleRowRateChange = (rowId, newVal) => {
-    if (!isAdmin) return;
     const updatedRows = currentSheet.rows.map((r) =>
       r.id === rowId ? { ...r, rate: Number(newVal) || 0 } : r
     );
@@ -276,7 +275,7 @@ export default function RateSheetPanel({
       <div className="card-head-row" style={{ marginBottom: '10px' }}>
         <h3 style={{ fontSize: '15px' }}>📊 Costing Data Sheet</h3>
         <span className="badge-pill">
-          {isAdmin && selectedModule !== 'KBK_LCS' ? '🔓 Admin Editable' : '🔒 Read-Only'}
+          {selectedModule !== 'KBK_LCS' ? '✏️ Editable' : '🔒 Read-Only'}
         </span>
       </div>
 
@@ -567,7 +566,6 @@ export default function RateSheetPanel({
                       type="number"
                       className="rate-cell-input"
                       value={displayRate}
-                      disabled={!isAdmin}
                       onChange={(e) => handleRowRateChange(row.id, e.target.value)}
                     />
                   </td>
