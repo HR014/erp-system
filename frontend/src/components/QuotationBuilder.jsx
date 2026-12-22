@@ -9292,16 +9292,20 @@ export default function QuotationBuilder({
                     <strong>- {formatQuoteMoney(discountAmount, quoteCurrency, usdExchangeRate)}</strong>
                   </div>
                 )}
-                <div className="summary-line">
-                  <span>Packing &amp; Forwarding:</span>
-                  <strong>{formatQuoteMoney(packingForwarding, quoteCurrency, usdExchangeRate)}</strong>
-                </div>
-                <div className="summary-line">
-                  <span>
-                    {gstType} ({gstRate}%):
-                  </span>
-                  <strong>{formatQuoteMoney(gstAmount, quoteCurrency, usdExchangeRate)}</strong>
-                </div>
+                {Number(packingForwarding) > 0 && (
+                  <div className="summary-line">
+                    <span>Packing &amp; Forwarding:</span>
+                    <strong>{formatQuoteMoney(packingForwarding, quoteCurrency, usdExchangeRate)}</strong>
+                  </div>
+                )}
+                {Number(gstAmount) > 0 && (
+                  <div className="summary-line">
+                    <span>
+                      {gstType} ({gstRate}%):
+                    </span>
+                    <strong>{formatQuoteMoney(gstAmount, quoteCurrency, usdExchangeRate)}</strong>
+                  </div>
+                )}
                 <div className="summary-line grand">
                   <span>{quoteCurrency === "USD" ? "Grand Total (USD):" : "Grand Total (Incl. GST):"}</span>
                   <strong>{formatQuoteMoney(grandTotal, quoteCurrency, usdExchangeRate)}</strong>
@@ -10707,14 +10711,16 @@ export default function QuotationBuilder({
                                   </td>
                                 </tr>
                               )}
-                              <tr>
-                                <td style={{ textAlign: "right" }}>
-                                  {previewData.gstType} @ {previewData.gstRate}%
-                                </td>
-                                <td style={{ textAlign: "right" }}>
-                                  {fmtPreviewMoney(previewData.gstAmount)}
-                                </td>
-                              </tr>
+                              {Number(previewData.gstAmount) > 0 && Number(previewData.gstRate) > 0 && (
+                                <tr>
+                                  <td style={{ textAlign: "right" }}>
+                                    {previewData.gstType} @ {previewData.gstRate}%
+                                  </td>
+                                  <td style={{ textAlign: "right" }}>
+                                    {fmtPreviewMoney(previewData.gstAmount)}
+                                  </td>
+                                </tr>
+                              )}
                               <tr
                                 style={{
                                   background: "#f3f4f6",
@@ -10871,6 +10877,31 @@ export default function QuotationBuilder({
                             </tr>
                           </React.Fragment>
                         ))}
+                        {isLast && Number(previewData.packingForwarding) > 0 && (
+                          <tr>
+                            <td>{startIdx + chunkItems.length + 1}</td>
+                            <td>
+                              <strong>Packing &amp; Forwarding</strong>
+                            </td>
+                            {commercialColumnsMode !== "simple" && (
+                              <>
+                                <td>1</td>
+                                <td>LOT</td>
+                              </>
+                            )}
+                            {customColumns.map((col) => (
+                              <td key={col.id}>-</td>
+                            ))}
+                            {commercialColumnsMode !== "simple" && (
+                              <td style={{ textAlign: "right" }}>
+                                {fmtPreviewMoney(previewData.packingForwarding)}
+                              </td>
+                            )}
+                            <td style={{ textAlign: "right" }}>
+                              {fmtPreviewMoney(previewData.packingForwarding)}
+                            </td>
+                          </tr>
+                        )}
                         {isLast && (
                           <>
                             <tr className="print-project-cost">
@@ -10884,11 +10915,11 @@ export default function QuotationBuilder({
                               </td>
                               <td style={{ textAlign: "right" }}>
                                 <strong>
-                                  {fmtPreviewMoney(previewData.subtotal)}
+                                  {fmtPreviewMoney((Number(previewData.subtotal) || 0) + (Number(previewData.packingForwarding) || 0))}
                                 </strong>
                               </td>
                             </tr>
-                            {Number(previewData.packingForwarding) > 0 && (
+                            {Number(previewData.gstAmount) > 0 && Number(previewData.gstRate) > 0 && (
                               <tr>
                                 <td
                                   colSpan={
@@ -10896,26 +10927,13 @@ export default function QuotationBuilder({
                                   }
                                   style={{ textAlign: "right" }}
                                 >
-                                  Packing &amp; Forwarding
+                                  {previewData.gstType} @ {previewData.gstRate}%
                                 </td>
                                 <td style={{ textAlign: "right" }}>
-                                  {fmtPreviewMoney(previewData.packingForwarding)}
+                                  {fmtPreviewMoney(previewData.gstAmount)}
                                 </td>
                               </tr>
                             )}
-                            <tr>
-                              <td
-                                colSpan={
-                                  (commercialColumnsMode === "simple" ? 2 : 5) + customColumns.length
-                                }
-                                style={{ textAlign: "right" }}
-                              >
-                                {previewData.gstType} @ {previewData.gstRate}%
-                              </td>
-                              <td style={{ textAlign: "right" }}>
-                                {fmtPreviewMoney(previewData.gstAmount)}
-                              </td>
-                            </tr>
                             <tr
                               style={{ background: "#f3f4f6", fontWeight: 700 }}
                             >
