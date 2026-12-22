@@ -411,6 +411,7 @@ export default function QuotationBuilder({
   const [kbkReferenceImage, setKbkReferenceImage] = useState(
     "/kbk-installation-reference.png",
   );
+  const [includeKbkSupportPhoto, setIncludeKbkSupportPhoto] = useState(false);
   const technicalSheetSequence = useRef(0);
   const addTechnicalSheets = (sheet) => {
     const editorId = ++technicalSheetSequence.current;
@@ -4406,6 +4407,7 @@ export default function QuotationBuilder({
     setKbkReferenceImage(
       technical.kbkReferenceImage || "/kbk-installation-reference.png",
     );
+    setIncludeKbkSupportPhoto(technical.includeKbkSupportPhoto === true);
     setRfqDate(technical.rfqDate || "");
     setSkipTechnicalSheet(technical.skipTechnicalSheet === true);
     setQuoteCurrency(technical.quoteCurrency === "USD" ? "USD" : "INR");
@@ -4432,6 +4434,9 @@ export default function QuotationBuilder({
         : {}),
       ...(isModularCrane(productType) && includeKbkReferencePhoto
         ? { includeKbkReferencePhoto: true, kbkReferenceImage }
+        : {}),
+      ...(isModularCrane(productType) && includeKbkSupportPhoto
+        ? { includeKbkSupportPhoto: true }
         : {}),
       ...(isOtherProduct && skipTechnicalSheet ? { skipTechnicalSheet: true } : {}),
       ...(quoteCurrency === "USD" ? { quoteCurrency: "USD", usdExchangeRate: Number(usdExchangeRate) > 0 ? Number(usdExchangeRate) : 85 } : {}),
@@ -7695,6 +7700,24 @@ export default function QuotationBuilder({
                       })}
                     </div>
                   )}
+                  <label style={{ display: "block", marginTop: "10px" }}>
+                    <input
+                      type="checkbox"
+                      checked={includeKbkSupportPhoto}
+                      onChange={(event) =>
+                        setIncludeKbkSupportPhoto(event.target.checked)
+                      }
+                    />{" "}
+                    Include LCS Support Structure photo (can be combined with LCS image above)
+                  </label>
+                  {includeKbkSupportPhoto && (
+                    <img
+                      className="kbk-reference-thumbnail"
+                      src="/lcs-support-structure.png"
+                      alt="LCS Support Structure"
+                      style={{ marginTop: "6px" }}
+                    />
+                  )}
                 </section>
               )}
 
@@ -10470,6 +10493,20 @@ export default function QuotationBuilder({
                           />
                           <figcaption>
                             <center></center>
+                          </figcaption>
+                        </figure>
+                      )}
+                    {!isHoistPrint &&
+                      isKbkOffer &&
+                      previewTechnical.includeKbkSupportPhoto === true &&
+                      index === 0 && (
+                        <figure>
+                          <img
+                            src="/lcs-support-structure.png"
+                            alt="LCS Support Structure"
+                          />
+                          <figcaption>
+                            <center>LCS Support Structure</center>
                           </figcaption>
                         </figure>
                       )}
