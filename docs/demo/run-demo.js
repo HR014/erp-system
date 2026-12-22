@@ -44,16 +44,16 @@ const demoPasswordResets = [
 
 const demoSessions = new Map();
 
-// ── IN-MEMORY FICTIONAL QUOTATIONS ───────────────────────
-let nextQuoteId = 500;
+// ── IN-MEMORY FICTIONAL QUOTATIONS (MULTI-MONTH FOR DASHBOARD CHARTS) ────
+let nextQuoteId = 520;
 const demoQuotations = [
   {
-    id: 501, companyId: 9001, quoteNumber: '601-APEX_HEAVY-SGEOT-10T-2-Dec-26',
+    id: 501, companyId: 9001, quoteNumber: '601-DEMO-APEX-SGEOT-10T',
     leadRef: 'LEAD-101', customerName: 'APEX HEAVY ENGINEERING', contactPerson: 'Aarav Mehta',
-    customerLocation: 'Pune', customerState: 'Maharashtra', customerAddress: 'Plot 14, Chakan MIDC Phase II, Pune',
+    customerLocation: 'Pune', customerState: 'Maharashtra', customerAddress: 'Plot 14, Demo Industrial Zone, Pune',
     customerEmail: 'aarav@apex-demo.example', customerPhone: '9000000101',
     quotationCategory: 'SALES', productType: 'Single Girder EOT (SGEOT)',
-    quoteDate: '2026-12-02', subject: 'Offer for Supply of 10T Single Girder EOT Crane (Span 18m)',
+    quoteDate: '2026-07-14', subject: 'Offer for Supply of 10T Single Girder EOT Crane (Span 18m)',
     validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
     gstRate: 18, gstType: 'CGST_SGST', subtotal: 2450000, taxAmount: 441000, grandTotal: 2891000,
     status: 'SENT', createdBy: 'Sales Engineer',
@@ -61,19 +61,140 @@ const demoQuotations = [
       { itemName: 'Supply of 10T Single Girder EOT Crane', description: 'Span 18m | HOL 9m | VVVF Control | Class M5', quantity: 1, unit: 'NOS', unitPrice: 2150000 },
       { itemName: 'Supply of 125A Shrouded Bus Bar System', description: '50 Mtr Bay Length', quantity: 50, unit: 'MTR', unitPrice: 2200 },
       { itemName: 'Installation, Testing & Commissioning at Site', description: 'Including Load Test Supervision', quantity: 1, unit: 'LOT', unitPrice: 125000 },
-      { itemName: 'Transportation Charges', description: 'Chakan Pune Site', quantity: 1, unit: 'LOT', unitPrice: 65000 }
+      { itemName: 'Transportation Charges', description: 'Pune Site', quantity: 1, unit: 'LOT', unitPrice: 65000 }
     ]
   },
   {
-    id: 502, companyId: 9001, quoteNumber: '602-ZENITH-DGEOT-25T-3-Dec-26',
-    leadRef: 'LEAD-102', customerName: 'ZENITH LOGISTICS LTD', contactPerson: 'Neha Rao',
+    id: 502, companyId: 9001, quoteNumber: '602-DEMO-SUMMIT-DGEOT-15T',
+    leadRef: 'LEAD-109', customerName: 'SUMMIT PORTS & TERMINALS', contactPerson: 'Karan Verma',
+    customerLocation: 'Mumbai', customerState: 'Maharashtra', customerAddress: 'Port Industrial Park, Mumbai',
+    customerEmail: 'karan@summit-demo.example', customerPhone: '9000000109',
+    quotationCategory: 'SALES', productType: 'Double Girder EOT (DGEOT)',
+    quoteDate: '2026-07-23', subject: 'Offer for 15T Double Girder EOT Crane (Span 20m)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'CGST_SGST', subtotal: 4600000, taxAmount: 828000, grandTotal: 5428000,
+    status: 'WON', createdBy: 'Demo Admin',
+    items: [
+      { itemName: 'Supply of 15T Double Girder EOT Crane', description: 'Span 20m | HOL 10m | Maintenance Platform', quantity: 1, unit: 'NOS', unitPrice: 4100000 },
+      { itemName: 'Erection & Commissioning', description: 'Mumbai Site', quantity: 1, unit: 'LOT', unitPrice: 320000 },
+      { itemName: 'Transportation Charges', description: 'Heavy Trailer Transit', quantity: 1, unit: 'LOT', unitPrice: 180000 }
+    ]
+  },
+  {
+    id: 503, companyId: 9001, quoteNumber: '603-DEMO-AURORA-SGEOT-7.5T',
+    leadRef: 'LEAD-112', customerName: 'AURORA CASTINGS', contactPerson: 'Ritu Sharma',
+    customerLocation: 'Jaipur', customerState: 'Rajasthan', customerAddress: 'Sitapura Industrial Area, Jaipur',
+    customerEmail: 'ritu@aurora-demo.example', customerPhone: '9000000112',
+    quotationCategory: 'SALES', productType: 'Single Girder EOT (SGEOT)',
+    quoteDate: '2026-08-10', subject: 'Offer for 7.5T Single Girder EOT Crane (Span 16m)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 1920000, taxAmount: 345600, grandTotal: 2265600,
+    status: 'WON', createdBy: 'Sales Engineer',
+    items: [
+      { itemName: 'Supply of 7.5T Single Girder EOT Crane', description: 'Span 16m | HOL 8m | Class M5', quantity: 1, unit: 'NOS', unitPrice: 1750000 },
+      { itemName: 'Installation & Commissioning', description: 'Jaipur Site', quantity: 1, unit: 'LOT', unitPrice: 170000 }
+    ]
+  },
+  {
+    id: 504, companyId: 9001, quoteNumber: '604-DEMO-TITANIUM-GANTRY-20T',
+    leadRef: 'LEAD-113', customerName: 'TITANIUM METALLURGICAL', contactPerson: 'Sanjay Deshmukh',
+    customerLocation: 'Nagpur', customerState: 'Maharashtra', customerAddress: 'MIDC Hingna, Nagpur',
+    customerEmail: 'sanjay@titanium-demo.example', customerPhone: '9000000113',
+    quotationCategory: 'SALES', productType: 'Gantry / Goliath Crane',
+    quoteDate: '2026-08-20', subject: 'Offer for 20T Outdoor Gantry Crane (Span 24m)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'CGST_SGST', subtotal: 5950000, taxAmount: 1071000, grandTotal: 7021000,
+    status: 'SENT', createdBy: 'Demo Admin',
+    items: [
+      { itemName: 'Supply of 20T Outdoor Gantry Crane', description: 'Span 24m | Yard Duty | Rain Hoods', quantity: 1, unit: 'NOS', unitPrice: 5400000 },
+      { itemName: 'Erection & Commissioning', description: 'Nagpur Yard', quantity: 1, unit: 'LOT', unitPrice: 550000 }
+    ]
+  },
+  {
+    id: 505, companyId: 9001, quoteNumber: '605-DEMO-ZENITH-SGEOT-10T',
+    leadRef: 'LEAD-115', customerName: 'ZENITH LOGISTICS LTD', contactPerson: 'Neha Rao',
     customerLocation: 'Bengaluru', customerState: 'Karnataka', customerAddress: 'Peenya Industrial Area, Bengaluru',
-    customerEmail: 'neha@zenith-demo.example', customerPhone: '9000000102',
+    customerEmail: 'neha@zenith-demo.example', customerPhone: '9000000115',
+    quotationCategory: 'SALES', productType: 'Single Girder EOT (SGEOT)',
+    quoteDate: '2026-09-09', subject: 'Offer for 10T Single Girder EOT Crane (Span 15m)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 2180000, taxAmount: 392400, grandTotal: 2572400,
+    status: 'WON', createdBy: 'Sales Engineer',
+    items: [
+      { itemName: 'Supply of 10T Single Girder EOT Crane', description: 'Span 15m | HOL 8m', quantity: 1, unit: 'NOS', unitPrice: 1980000 },
+      { itemName: 'Installation & Testing', description: 'Bengaluru Site', quantity: 1, unit: 'LOT', unitPrice: 200000 }
+    ]
+  },
+  {
+    id: 506, companyId: 9001, quoteNumber: '606-DEMO-NOVA-DGEOT-30T',
+    leadRef: 'LEAD-116', customerName: 'NOVA ENERGY CORP', contactPerson: 'Sameer Gupta',
+    customerLocation: 'Gurugram', customerState: 'Haryana', customerAddress: 'IMT Manesar, Gurugram',
+    customerEmail: 'sameer@nova-demo.example', customerPhone: '9000000116',
+    quotationCategory: 'SALES', productType: 'Double Girder EOT (DGEOT)',
+    quoteDate: '2026-09-18', subject: 'Offer for 30T/5T Double Girder EOT Crane (Span 24m)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 8400000, taxAmount: 1512000, grandTotal: 9912000,
+    status: 'SENT', createdBy: 'Demo Admin',
+    items: [
+      { itemName: 'Supply of 30T/5T Double Girder EOT Crane', description: 'Span 24m | Auxiliary 5T Hoist', quantity: 1, unit: 'NOS', unitPrice: 7800000 },
+      { itemName: 'Erection & Load Test Commissioning', description: 'Manesar Site', quantity: 1, unit: 'LOT', unitPrice: 600000 }
+    ]
+  },
+  {
+    id: 507, companyId: 9001, quoteNumber: '607-DEMO-HORIZON-GANTRY-15T',
+    leadRef: 'LEAD-119', customerName: 'HORIZON INFRA PROJECTS', contactPerson: 'Vivek Bansal',
+    customerLocation: 'Ahmedabad', customerState: 'Gujarat', customerAddress: 'Vatva GIDC, Ahmedabad',
+    customerEmail: 'vivek@horizon-demo.example', customerPhone: '9000000119',
+    quotationCategory: 'SALES', productType: 'Gantry / Goliath Crane',
+    quoteDate: '2026-10-16', subject: 'Offer for 15T Gantry Crane (Span 20m)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 4200000, taxAmount: 756000, grandTotal: 4956000,
+    status: 'SENT', createdBy: 'Sales Engineer',
+    items: [
+      { itemName: 'Supply of 15T Gantry Crane', description: 'Span 20m | Outdoor Duty', quantity: 1, unit: 'NOS', unitPrice: 3850000 },
+      { itemName: 'Installation & Commissioning', description: 'Ahmedabad Site', quantity: 1, unit: 'LOT', unitPrice: 350000 }
+    ]
+  },
+  {
+    id: 508, companyId: 9001, quoteNumber: '608-DEMO-KINETIC-JIB-1T',
+    leadRef: 'LEAD-120', customerName: 'KINETIC DRIVES LTD', contactPerson: 'Pooja Verma',
+    customerLocation: 'Bengaluru', customerState: 'Karnataka', customerAddress: 'Bommasandra Industrial Area',
+    customerEmail: 'pooja@kinetic-demo.example', customerPhone: '9000000120',
+    quotationCategory: 'SALES', productType: 'Jib Crane',
+    quoteDate: '2026-10-24', subject: 'Offer for 1T Motorized Slew Jib Crane (4m Arm)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 395000, taxAmount: 71100, grandTotal: 466100,
+    status: 'DRAFT', createdBy: 'Sales Engineer',
+    items: [
+      { itemName: '1T Pillar Mounted Jib Crane', description: '4m Radius | 270 deg Motorized Slew', quantity: 1, unit: 'SET', unitPrice: 345000 },
+      { itemName: 'Installation & Commissioning', description: 'Bengaluru Site', quantity: 1, unit: 'LOT', unitPrice: 50000 }
+    ]
+  },
+  {
+    id: 509, companyId: 9001, quoteNumber: '609-DEMO-MATRIX-WRH-10T',
+    leadRef: 'LEAD-121', customerName: 'MATRIX INDUSTRIALS', contactPerson: 'Harshil Patel',
+    customerLocation: 'Rajkot', customerState: 'Gujarat', customerAddress: 'Metoda GIDC, Rajkot',
+    customerEmail: 'harshil@matrix-demo.example', customerPhone: '9000000121',
+    quotationCategory: 'SALES', productType: 'Electric Wire Rope Hoist',
+    quoteDate: '2026-11-08', subject: 'Offer for 10T Wire Rope Hoist (12m HOL)',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 1120000, taxAmount: 201600, grandTotal: 1321600,
+    status: 'SENT', createdBy: 'Sales Engineer',
+    items: [
+      { itemName: '10T Electric Wire Rope Hoist', description: '12m HOL | Micro Speed | Power Trolley', quantity: 1, unit: 'NOS', unitPrice: 1050000 },
+      { itemName: 'Commissioning Supervision', description: 'Rajkot Site', quantity: 1, unit: 'LOT', unitPrice: 70000 }
+    ]
+  },
+  {
+    id: 510, companyId: 9001, quoteNumber: '610-DEMO-ZENITH-DGEOT-25T',
+    leadRef: 'LEAD-124', customerName: 'ZENITH LOGISTICS LTD', contactPerson: 'Neha Rao',
+    customerLocation: 'Bengaluru', customerState: 'Karnataka', customerAddress: 'Peenya Industrial Area, Bengaluru',
+    customerEmail: 'neha@zenith-demo.example', customerPhone: '9000000124',
     quotationCategory: 'SALES', productType: 'Double Girder EOT (DGEOT)',
     quoteDate: '2026-12-03', subject: 'Offer for 25T Double Girder EOT Crane (Span 22m)',
     validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
     gstRate: 18, gstType: 'IGST', subtotal: 6850000, taxAmount: 1233000, grandTotal: 8083000,
-    status: 'SENT', createdBy: 'Demo Admin',
+    status: 'WON', createdBy: 'Demo Admin',
     items: [
       { itemName: 'Supply of 25T Double Girder EOT Crane', description: 'Span 22m | HOL 12m | Maintenance Platform', quantity: 1, unit: 'NOS', unitPrice: 6250000 },
       { itemName: 'Erection, Wiring & Load Test Commissioning', description: 'Bengaluru Site', quantity: 1, unit: 'LOT', unitPrice: 380000 },
@@ -81,7 +202,7 @@ const demoQuotations = [
     ]
   },
   {
-    id: 503, companyId: 9001, quoteNumber: '603-COBALT-LCS-1T-6-Dec-26',
+    id: 511, companyId: 9001, quoteNumber: '611-DEMO-COBALT-LCS-1T',
     leadRef: 'LEAD-105', customerName: 'COBALT MANUFACTURING', contactPerson: 'Vikram Joshi',
     customerLocation: 'Ahmedabad', customerState: 'Gujarat', customerAddress: 'Sanand GIDC, Ahmedabad',
     customerEmail: 'vikram@cobalt-demo.example', customerPhone: '9000000105',
@@ -92,26 +213,53 @@ const demoQuotations = [
     status: 'DRAFT', createdBy: 'Sales Engineer',
     items: [
       { itemName: 'Supply of 1T LCS Workstation Crane System', description: '12m Runway x 8m Bridge | Steel Support Structure', quantity: 1, unit: 'SET', unitPrice: 785000 },
-      { itemName: '1T Electric Chain Hoist — CA3216F-1-100-C', description: '6m HOL | Push/Power Trolley', quantity: 1, unit: 'NOS', unitPrice: 125000 },
+      { itemName: '1T Electric Chain Hoist', description: '6m HOL | Push/Power Trolley', quantity: 1, unit: 'NOS', unitPrice: 125000 },
       { itemName: 'Installation & Commissioning', description: 'Sanand Site', quantity: 1, unit: 'LOT', unitPrice: 75000 }
     ]
   },
   {
-    id: 504, companyId: 9001, quoteNumber: '302-NORTHSTAR-AMC-4-Dec-26',
-    leadRef: 'LEAD-201', customerName: 'NORTHSTAR AUTOMOTIVE', contactPerson: 'Sneha Kulkarni',
+    id: 512, companyId: 9001, quoteNumber: '302-DEMO-NORTHSTAR-AMC',
+    leadRef: 'LEAD-205', customerName: 'NORTHSTAR AUTOMOTIVE', contactPerson: 'Sneha Kulkarni',
     customerLocation: 'Pune', customerState: 'Maharashtra', customerAddress: 'Ranjangaon MIDC, Pune',
-    customerEmail: 'sneha@northstar-demo.example', customerPhone: '9000000201',
+    customerEmail: 'sneha@northstar-demo.example', customerPhone: '9000000205',
     quotationCategory: 'SERVICE', productType: 'Service',
-    quoteDate: '2026-12-04', subject: 'Annual Maintenance Contract (AMC) for 6 Nos. EOT Cranes',
+    quoteDate: '2026-10-14', subject: 'Annual Maintenance Contract (AMC) for 6 Nos. EOT Cranes',
     validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
     gstRate: 18, gstType: 'CGST_SGST', subtotal: 480000, taxAmount: 86400, grandTotal: 566400,
     status: 'SENT', createdBy: 'Service Lead',
     items: [
       { itemName: 'Annual Maintenance Contract (AMC) — 6x EOT Cranes', description: 'Quarterly Preventive Visits + Priority Breakdown Support', quantity: 6, unit: 'NOS', unitPrice: 80000 }
     ]
+  },
+  {
+    id: 513, companyId: 9001, quoteNumber: '303-DEMO-CRESTLINE-HC',
+    leadRef: 'LEAD-207', customerName: 'CRESTLINE METALS', contactPerson: 'Meera Iyer',
+    customerLocation: 'Nashik', customerState: 'Maharashtra', customerAddress: 'Satpur MIDC, Nashik',
+    customerEmail: 'meera@crestline-demo.example', customerPhone: '9000000207',
+    quotationCategory: 'SERVICE', productType: 'Service',
+    quoteDate: '2026-11-28', subject: 'Comprehensive Safety & Health Checkup for 4x Bay Cranes',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'CGST_SGST', subtotal: 95000, taxAmount: 17100, grandTotal: 112100,
+    status: 'WON', createdBy: 'Service Lead',
+    items: [
+      { itemName: 'IS 3177 Safety Audit & Load Test Inspection', description: '4x Overhead Cranes', quantity: 4, unit: 'NOS', unitPrice: 23750 }
+    ]
+  },
+  {
+    id: 514, companyId: 9001, quoteNumber: '304-DEMO-HARBOR-SPARES',
+    leadRef: 'LEAD-208', customerName: 'HARBOR LOGISTICS HUB', contactPerson: 'Dev Patel',
+    customerLocation: 'Surat', customerState: 'Gujarat', customerAddress: 'Hazira Industrial Zone, Surat',
+    customerEmail: 'dev@harbor-demo.example', customerPhone: '9000000208',
+    quotationCategory: 'SERVICE', productType: 'Service',
+    quoteDate: '2026-12-10', subject: 'Supply of Genuine Wire Rope Drum, Brake Thruster & Pendant',
+    validityDays: 30, discountPercent: 0, discountAmount: 0, markupPercent: 0, packingForwarding: 0,
+    gstRate: 18, gstType: 'IGST', subtotal: 165000, taxAmount: 29700, grandTotal: 194700,
+    status: 'SENT', createdBy: 'Service Lead',
+    items: [
+      { itemName: 'Spare Parts Kit — 15T DGEOT', description: 'Rope Drum, Brake Thruster & Pendant Controller', quantity: 1, unit: 'SET', unitPrice: 165000 }
+    ]
   }
 ];
-nextQuoteId = 510;
 
 const demoRateSheets = [
   { moduleKey: 'HOIST_CUSTOM_PRICES', ratesJson: JSON.stringify({}), updatedBy: 'Demo Admin', updatedAt: new Date().toISOString() }

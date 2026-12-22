@@ -6167,7 +6167,7 @@ export default function QuotationBuilder({
                     setCustomerName(e.target.value);
                     setShowCompanyPopup(true);
                   }}
-                  placeholder="Type company name (e.g. ACME, SIDHIGIRI)..."
+                  placeholder="Type company name (e.g. ACME, APEX)..."
                 />
                 {showCompanyPopup && companySuggestions.length > 0 && (
                   <div className="company-autocomplete-popup">
@@ -6246,7 +6246,7 @@ export default function QuotationBuilder({
                   className="input-field"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="e.g. 98819 34727"
+                  placeholder="e.g. 90000 00101"
                 />
               </div>
               <div className="form-group">

@@ -401,7 +401,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
                         handleFetchSr();
                       }
                     }}
-                    placeholder="e.g. 2928 or SIDHIGIRI..."
+                    placeholder="e.g. 101 or APEX..."
                   />
                   <button type="button" className="submit-btn" style={{ width: 'auto', padding: '8px 16px' }} onClick={handleFetchSr}>
                     🔍 Fetch
