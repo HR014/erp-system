@@ -430,7 +430,6 @@ function generateEotTechnicalSheet({
     { key: 'LT Motors (SEW/NORD make)', value: `${ltMotorKw} kW x ${ltMotorsNos} Nos.`, group: 'Long Travel Unit' },
     { key: 'LT Wheel', value: `${nw} Nos. x ${wheelEntry.dia} mm`, group: 'Long Travel Unit' },
     { key: 'Wheel Load (max, approx.)', value: `${maxWheelLoadT.toFixed(1)} T`, group: 'Long Travel Unit' },
-    { key: 'Rail (recommended)', value: wheelEntry.rail, group: 'Long Travel Unit' },
     { key: 'LT VFD', value: 'Yes, Fuji / Schneider make', group: 'Long Travel Unit' },
 
     { key: 'Load Cell with Display', value: loadCell, group: 'Safety Features' },

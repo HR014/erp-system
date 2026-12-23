@@ -1937,16 +1937,11 @@ export default function QuotationBuilder({
       includeBusbar: calcBusbar,
       includeGantry: calcGantry,
     };
-    const recRail =
-      current.find((row) => row.key === "Rail (recommended)")?.value || "";
     const recBusbar =
       current.find((row) => row.key === "Busbar")?.value || "";
     const rows = eotScopeItems.map(({ key, label }) => {
       if (scope[key]) {
         return { key: label, value: sections[key] };
-      }
-      if (key === "includeRail" && recRail) {
-        return { key: label, value: `Excluded from our supply (Rec: ${recRail})` };
       }
       if (key === "includeBusbar" && recBusbar) {
         return { key: label, value: `Excluded from our supply (Rec: ${recBusbar})` };
