@@ -940,24 +940,28 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
     const hol = Number(bay.liftHeight) || 3;
     const bayLen = Number(bay.bayLength) || 18;
     const qty = Number(bay.qty) || 1;
+    const bridges = Math.max(1, Math.round(Number(bay.bridges) || 1));
+    const hoistsPerBridge = Math.max(1, Math.round(Number(bay.hoistsPerBridge) || 1));
+    const totalHoists = bridges * hoistsPerBridge;
     const hoistMake = bay.hoistMake || 'Malgudi';
     const marginPct = bay.profitMarginPct !== undefined ? Number(bay.profitMarginPct) : (Number(rates.profitMarginPct) || 35);
 
-    // Hoist cost lookup (chain / wire rope)
-    let hoistCost = 0;
+    // Hoist cost lookup (chain / wire rope) per hoist, multiplied by totalHoists (bridges x hoistsPerBridge)
+    let unitHoistCost = 0;
     if (cap > 0) {
       if (hoistMake === 'Carlstahl') {
-        hoistCost = Math.round(145000 + cap * 95000 + hol * 5000);
+        unitHoistCost = Math.round(145000 + cap * 95000 + hol * 5000);
       } else {
-        hoistCost = Math.round(72000 + cap * 48000 + hol * 3500);
+        unitHoistCost = Math.round(72000 + cap * 48000 + hol * 3500);
       }
     }
+    const hoistCost = unitHoistCost * totalHoists;
 
     const railAndBridgeRaw =
       bayLen * 2 * (Number(rates.kbkProfilePerM) || 6800) +
-      span * (Number(rates.kbkBridgePerM) || 8200) +
-      (Number(rates.kbkTrolleyFestoonBase) || 65000) +
-      (bay.travel === 'motorised' ? (Number(rates.frictionDrivePrice) || 640962) : 0);
+      span * bridges * (Number(rates.kbkBridgePerM) || 8200) +
+      (Number(rates.kbkTrolleyFestoonBase) || 65000) * bridges +
+      (bay.travel === 'motorised' ? (Number(rates.frictionDrivePrice) || 640962) * bridges : 0);
     const kbkBase = railAndBridgeRaw + hoistCost;
     const kbkMarkup = bay.kbkMarkupMode === 'fixed' ? marginPct : kbkBase * (marginPct / 100);
     const kbkList = kbkBase + kbkMarkup;
@@ -969,9 +973,10 @@ export function computeKbkCostingSheet(bays = [], rates = DEFAULT_KBK_RATES) {
         : Math.round(kbkNet);
 
     const capText = cap > 0 ? ` of ${cap < 1 ? `${capKg} Kg (${cap}T)` : `${cap}T`} Capacity` : '';
+    const ctInfo = bridges > 1 || totalHoists > 1 ? ` (${bridges} CT, ${totalHoists} Hoists)` : '';
     const rows = [
       {
-        description: `Design manufacturing and Supply of LCS Rail System${capText}`,
+        description: `Design manufacturing and Supply of LCS Rail System${capText}${ctInfo}`,
         qty,
         uom: 'NOS',
         span: `${span}m`,

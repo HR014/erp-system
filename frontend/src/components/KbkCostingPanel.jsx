@@ -80,13 +80,30 @@ function computeSteelTakeoff(span, runway, lift) {
   };
 }
 
-export function KbkStandardRates({ rfq, savedInputs }) {
+export function KbkStandardRates({ rfq, savedInputs, onUpdateLcsParams }) {
   const [template, setTemplate] = useState(() => resolveTemplateFromRfq(rfq, savedInputs));
   const [includeSteel, setIncludeSteel] = useState(() => savedInputs?.scope === 'with-steel');
+  const [localCtSpan, setLocalCtSpan] = useState('');
+  const [localLtBay, setLocalLtBay] = useState('');
+  const [localBridges, setLocalBridges] = useState('');
+  const [localHoistsPerBridge, setLocalHoistsPerBridge] = useState('');
 
   useEffect(() => {
     setTemplate(resolveTemplateFromRfq(rfq, savedInputs));
   }, [rfq?.cap, savedInputs?.capacity, savedInputs?.travel]);
+
+  useEffect(() => {
+    if (rfq?.span !== undefined && rfq?.span !== '') setLocalCtSpan(String(rfq.span));
+  }, [rfq?.span]);
+  useEffect(() => {
+    if (rfq?.bay !== undefined && rfq?.bay !== '') setLocalLtBay(String(rfq.bay));
+  }, [rfq?.bay]);
+  useEffect(() => {
+    if (rfq?.bridges !== undefined && rfq?.bridges !== '') setLocalBridges(String(rfq.bridges));
+  }, [rfq?.bridges]);
+  useEffect(() => {
+    if (rfq?.hoistsPerBridge !== undefined && rfq?.hoistsPerBridge !== '') setLocalHoistsPerBridge(String(rfq.hoistsPerBridge));
+  }, [rfq?.hoistsPerBridge]);
 
   useEffect(() => {
     if (savedInputs?.scope) setIncludeSteel(savedInputs.scope === 'with-steel');
@@ -94,10 +111,12 @@ export function KbkStandardRates({ rfq, savedInputs }) {
 
   const rates = standardRates(template);
   const base = defaults(template);
-  const span = Math.max(0.01, Number(rfq?.span) || Number(savedInputs?.span) || base.span);
-  const runway = Math.max(0.01, Number(rfq?.bay) || Number(savedInputs?.runway) || base.runway);
+  const span = Math.max(0.01, Number(localCtSpan) || Number(rfq?.span) || Number(savedInputs?.span) || base.span);
+  const runway = Math.max(0.01, Number(localLtBay) || Number(rfq?.bay) || Number(savedInputs?.runway) || base.runway);
   const lift = Math.max(0.01, Number(rfq?.hol) || Number(savedInputs?.lift) || base.lift);
-  const bridges = Math.max(1, Math.round(Number(savedInputs?.bridges) || 1));
+  const bridges = Math.max(1, Math.round(Number(localBridges) || Number(rfq?.bridges) || Number(savedInputs?.bridges) || 1));
+  const hoistsPerBridge = Math.max(1, Math.round(Number(localHoistsPerBridge) || Number(rfq?.hoistsPerBridge) || Number(savedInputs?.hoistsPerBridge) || 1));
+  const totalHoists = bridges * hoistsPerBridge;
   const cranesPerBay = Math.max(1, Math.round(Number(rfq?.qty) || Number(savedInputs?.cranesPerBay) || 1));
   const markupMode = savedInputs?.markupMode === 'fixed' ? 'fixed' : 'pct';
   const markup = savedInputs?.markup !== '' && savedInputs?.markup != null ? Number(savedInputs.markup) : base.markup;
@@ -165,6 +184,8 @@ export function KbkStandardRates({ rfq, savedInputs }) {
         liftHeight: lift,
         bayLength: runway,
         qty: cranesPerBay,
+        bridges,
+        hoistsPerBridge,
         hoistMake: rfq?.hoistMake || 'Malgudi',
         travel: template === '1000-M' || template === '2000' ? 'motorised' : 'manual',
         withStructure: includeSteel,
@@ -187,6 +208,66 @@ export function KbkStandardRates({ rfq, savedInputs }) {
   return <section className="kbk-costing">
     <h4>LCS standard rates &amp; live working</h4>
     <SelectField label="Rate template" value={template} options={rateTemplates} onChange={setTemplate} />
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', margin: '8px 0' }}>
+      <label className="form-group" style={{ marginBottom: 0 }}>
+        <span className="form-label" style={{ fontSize: '11px' }}>CT Span (m)</span>
+        <input
+          type="number"
+          step="0.1"
+          min="0.5"
+          className="input-field"
+          value={localCtSpan !== '' ? localCtSpan : span}
+          onChange={(e) => {
+            setLocalCtSpan(e.target.value);
+            onUpdateLcsParams?.({ span: e.target.value });
+          }}
+        />
+      </label>
+      <label className="form-group" style={{ marginBottom: 0 }}>
+        <span className="form-label" style={{ fontSize: '11px' }}>LT Bay (m)</span>
+        <input
+          type="number"
+          step="0.5"
+          min="1"
+          className="input-field"
+          value={localLtBay !== '' ? localLtBay : runway}
+          onChange={(e) => {
+            setLocalLtBay(e.target.value);
+            onUpdateLcsParams?.({ bay: e.target.value });
+          }}
+        />
+      </label>
+      <label className="form-group" style={{ marginBottom: 0 }}>
+        <span className="form-label" style={{ fontSize: '11px' }}>No. of CT (Bridges)</span>
+        <input
+          type="number"
+          min="1"
+          step="1"
+          className="input-field"
+          value={localBridges !== '' ? localBridges : bridges}
+          onChange={(e) => {
+            const val = Math.max(1, Math.round(Number(e.target.value) || 1));
+            setLocalBridges(String(val));
+            onUpdateLcsParams?.({ bridges: val });
+          }}
+        />
+      </label>
+      <label className="form-group" style={{ marginBottom: 0 }}>
+        <span className="form-label" style={{ fontSize: '11px' }}>Hoists / Bridge (Total: {totalHoists})</span>
+        <input
+          type="number"
+          min="1"
+          step="1"
+          className="input-field"
+          value={localHoistsPerBridge !== '' ? localHoistsPerBridge : hoistsPerBridge}
+          onChange={(e) => {
+            const val = Math.max(1, Math.round(Number(e.target.value) || 1));
+            setLocalHoistsPerBridge(String(val));
+            onUpdateLcsParams?.({ hoistsPerBridge: val });
+          }}
+        />
+      </label>
+    </div>
     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 600, margin: '8px 0', cursor: 'pointer' }}>
       <input
         type="checkbox"
@@ -201,7 +282,7 @@ export function KbkStandardRates({ rfq, savedInputs }) {
         <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
           <span>Working Cost (Matches Costing Engine)</span>
           <span style={{ fontSize: '11px', fontWeight: 600, color: '#475569' }}>
-            Span {span}m · Bay {runway}m · HOL {lift}m · Qty {cranesPerBay}
+            Span {span}m · Bay {runway}m · {bridges} CT · {totalHoists} Hoist(s) · Qty {cranesPerBay}
           </span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: '4px', columnGap: '8px' }}>

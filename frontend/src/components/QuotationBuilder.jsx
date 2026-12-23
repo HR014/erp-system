@@ -7723,6 +7723,16 @@ export default function QuotationBuilder({
                               />
                             </div>
                             <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Hoists per Bridge (Total: {(techRefOptions.bridges || 1) * (techRefOptions.hoistsPerBridge || 1)})</label>
+                              <input
+                                type="number"
+                                min={1}
+                                className="input-field"
+                                value={techRefOptions.hoistsPerBridge}
+                                onChange={(e) => applyTechRefPatch({ hoistsPerBridge: Math.max(1, Number(e.target.value) || 1) })}
+                              />
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
                               <label className="form-label">Girder Type</label>
                               <select
                                 className="input-field"
@@ -8810,7 +8820,34 @@ export default function QuotationBuilder({
               rateSheets={rateSheets}
               onUpdateRateSheet={handleUpdateRateSheet}
               onApplyNonEotSheet={handleApplyNonEotSheet}
-              rfqInputs={rfqInputs}
+              rfqInputs={{
+                ...rfqInputs,
+                bridges: techRefOptions.bridges,
+                hoistsPerBridge: techRefOptions.hoistsPerBridge,
+              }}
+              onUpdateLcsParams={(patch) => {
+                const nextOpts = { ...techRefOptions };
+                let changed = false;
+                if (patch.span !== undefined) setCalcSpan(patch.span);
+                if (patch.bay !== undefined) setCalcBay(patch.bay);
+                if (patch.bridges !== undefined) {
+                  nextOpts.bridges = Math.max(1, Number(patch.bridges) || 1);
+                  changed = true;
+                }
+                if (patch.hoistsPerBridge !== undefined) {
+                  nextOpts.hoistsPerBridge = Math.max(1, Number(patch.hoistsPerBridge) || 1);
+                  changed = true;
+                }
+                if (changed) setTechRefOptions(nextOpts);
+                if (isModularCrane(productType)) {
+                  const updated = buildTechRefResult({
+                    span: patch.span !== undefined ? patch.span : calcSpan,
+                    bay: patch.bay !== undefined ? patch.bay : calcBay,
+                    options: nextOpts,
+                  });
+                  if (updated) setSpecs(updated.specs.map((s) => ({ ...s })));
+                }
+              }}
               kbkCosting={kbkCosting}
               eotSummary={liveEotWorking?.summary}
               includedComponents={isEotSelected ? includedComponents : null}

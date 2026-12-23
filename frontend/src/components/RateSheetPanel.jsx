@@ -36,7 +36,8 @@ export default function RateSheetPanel({
   selectedHoist = null,
   primarySpecs = null,
   additionalTechnicalSheets = [],
-  items = []
+  items = [],
+  onUpdateLcsParams = null
 }) {
   const [selectedModule, setSelectedModule] = useState(() =>
     getModuleKeyForProduct(activeProductType)
@@ -314,7 +315,7 @@ export default function RateSheetPanel({
         </section>
       )}
 
-      {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} /> : <>
+      {selectedModule === 'KBK_LCS' ? <KbkStandardRates rfq={rfqInputs} savedInputs={kbkCosting?.inputs} onUpdateLcsParams={onUpdateLcsParams} /> : <>
       {hoistEntriesData && (() => {
         const { isWire, cap, hol, qty, make, capText, entries, panelRate, pendantRate, totalEst } = hoistEntriesData;
         const fmt = (n) => inrRate.format(n || 0);
