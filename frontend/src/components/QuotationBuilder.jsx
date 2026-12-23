@@ -2249,6 +2249,24 @@ export default function QuotationBuilder({
       value: specValues?.[row.key] || row.value,
     }));
     let matchedRate = null;
+    if (!isHoist && isTechRefSupportedProduct(matchedProduct)) {
+      const refRes = buildTechRefResult({
+        type: matchedProduct,
+        cap: inputs.cap,
+        span: inputs.span,
+        hol: inputs.hol,
+        bay: inputs.bay,
+        qty: inputs.qty,
+        hoistMake: inputs.hoistMake,
+        rotation: specValues?.Rotation || specValues?.["Rotation Drive"] || "",
+      });
+      if (refRes) {
+        mergedSpecs = refRes.specs.map((row) => ({
+          ...row,
+          value: technicalValue(specValues?.[row.key] || row.value || ""),
+        }));
+      }
+    }
     if (isHoist) {
       const make = ["Carlstahl", "Malgudi"].includes(inputs.hoistMake)
         ? inputs.hoistMake
@@ -4951,6 +4969,17 @@ export default function QuotationBuilder({
   };
 
   const addTechnicalSheet = () => {
+    if (isTechRefSupportedProduct(productType)) {
+      const refRes = buildTechRefResult();
+      if (refRes) {
+        addTechnicalSheets({
+          title: `${productType}${calcCap ? ` - ${calcCap}T` : ""}`,
+          kind: isModularCrane(productType) ? "modular" : undefined,
+          specs: refRes.specs.map((spec) => ({ ...spec })),
+        });
+        return;
+      }
+    }
     const template =
       CRANE_TEMPLATES[productType] ||
       CRANE_TEMPLATES["Single Girder EOT (SGEOT)"];
@@ -8536,6 +8565,78 @@ export default function QuotationBuilder({
                   )}
                 </section>
               )}
+
+              {!isHoistProduct && leads.length > 0 && (() => {
+                const currentRefs = new Set(
+                  String(leadRef || "")
+                    .split(",")
+                    .map((s) => s.trim().toUpperCase())
+                    .filter(Boolean),
+                );
+                const curComp = String(customerName || "").trim().toLowerCase();
+                const availableLeads = leads.filter((l) => {
+                  const ref = `LEAD-${getLeadSr(l) || ""}`.toUpperCase();
+                  return !currentRefs.has(ref);
+                });
+                if (!availableLeads.length) return null;
+                const sortedLeads = [...availableLeads].sort((a, b) => {
+                  const aSame = String(a["Company Name"] || a["Company"] || "").trim().toLowerCase() === curComp ? 0 : 1;
+                  const bSame = String(b["Company Name"] || b["Company"] || "").trim().toLowerCase() === curComp ? 0 : 1;
+                  return aSame - bSame;
+                });
+                return (
+                  <div
+                    className="info-card"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      flexWrap: "wrap",
+                      borderColor: "rgba(59,130,246,0.35)",
+                      background: "rgba(59,130,246,0.06)",
+                    }}
+                  >
+                    <span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--link-ink)" }}>
+                      📑 Add 2nd Technical Sheet from Another RFQ:
+                    </span>
+                    <select
+                      id="step2MergeRfqSel"
+                      className="select-field"
+                      style={{ flex: "1 1 280px", minWidth: "220px" }}
+                      defaultValue=""
+                    >
+                      <option value="">-- Select another RFQ / Inquiry to add as Technical Sheet 2 --</option>
+                      {sortedLeads.map((l, i) => {
+                        const sr = getLeadSr(l) || i + 1;
+                        const comp = l["Company Name"] || l["Company"] || "";
+                        const sameTag = comp.trim().toLowerCase() === curComp && curComp ? "★ Same Customer | " : "";
+                        return (
+                          <option key={`s2-${sr}-${i}`} value={sr}>
+                            {sameTag}#{sr} | {comp} — {l["Product Type"]} {l["Capacity / Specs"] ? `(${String(l["Capacity / Specs"]).slice(0, 40)})` : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ fontWeight: 700, borderColor: "#3b82f6", color: "var(--link-ink)" }}
+                      onClick={() => {
+                        const sel = document.getElementById("step2MergeRfqSel");
+                        const sr = sel?.value;
+                        if (!sr) return;
+                        const target = sortedLeads.find((l) => String(getLeadSr(l)) === String(sr));
+                        if (target) {
+                          mergeAdditionalLeadToQuotation(target);
+                          sel.value = "";
+                        }
+                      }}
+                    >
+                      ➕ Add Technical Sheet from RFQ
+                    </button>
+                  </div>
+                );
+              })()}
 
               <div className="wizard-nav-footer">
                 {!isHoistProduct && (
