@@ -531,6 +531,7 @@ export default function QuotationBuilder({
   const signatureInputRef = useRef(null);
   const pendingSignaturePageRef = useRef(null);
   const [showTechRefPanel, setShowTechRefPanel] = useState(true);
+  const [showSecondRfqPicker, setShowSecondRfqPicker] = useState(false);
   const [techRefOptions, setTechRefOptions] = useState({
     hoistOption: "",
     dutyClass: "M5",
@@ -8639,52 +8640,77 @@ export default function QuotationBuilder({
                   <div
                     className="info-card"
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      flexWrap: "wrap",
+                      display: "grid",
+                      gap: "8px",
                       borderColor: "rgba(59,130,246,0.35)",
                       background: "rgba(59,130,246,0.06)",
                     }}
                   >
-                    <span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--link-ink)" }}>
-                      📑 Add 2nd Technical Sheet from Another RFQ:
-                    </span>
-                    <select
-                      id="step2MergeRfqSel"
-                      className="select-field"
-                      style={{ flex: "1 1 280px", minWidth: "220px" }}
-                      defaultValue=""
-                    >
-                      <option value="">-- Select another RFQ / Inquiry to add as Technical Sheet 2 --</option>
-                      {sortedLeads.map((l, i) => {
-                        const sr = getLeadSr(l) || i + 1;
-                        const comp = l["Company Name"] || l["Company"] || "";
-                        const sameTag = comp.trim().toLowerCase() === curComp && curComp ? "★ Same Customer | " : "";
-                        return (
-                          <option key={`s2-${sr}-${i}`} value={sr}>
-                            {sameTag}#{sr} | {comp} — {l["Product Type"]} {l["Capacity / Specs"] ? `(${String(l["Capacity / Specs"]).slice(0, 40)})` : ""}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      style={{ fontWeight: 700, borderColor: "#3b82f6", color: "var(--link-ink)" }}
-                      onClick={() => {
-                        const sel = document.getElementById("step2MergeRfqSel");
-                        const sr = sel?.value;
-                        if (!sr) return;
-                        const target = sortedLeads.find((l) => String(getLeadSr(l)) === String(sr));
-                        if (target) {
-                          mergeAdditionalLeadToQuotation(target);
-                          sel.value = "";
-                        }
+                    <label
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        cursor: "pointer",
+                        fontSize: "12.5px",
+                        fontWeight: 700,
+                        color: "var(--link-ink)",
                       }}
                     >
-                      ➕ Add Technical Sheet from RFQ
-                    </button>
+                      <input
+                        type="checkbox"
+                        style={{ width: "auto", margin: 0 }}
+                        checked={showSecondRfqPicker}
+                        onChange={(e) => setShowSecondRfqPicker(e.target.checked)}
+                      />
+                      📑 Add 2nd Quotation / Technical Sheet from Another RFQ
+                    </label>
+                    {showSecondRfqPicker && (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "10px",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <select
+                          id="step2MergeRfqSel"
+                          className="select-field"
+                          style={{ flex: "1 1 280px", minWidth: "220px" }}
+                          defaultValue=""
+                        >
+                          <option value="">-- Select another RFQ / Inquiry to add as Technical Sheet 2 --</option>
+                          {sortedLeads.map((l, i) => {
+                            const sr = getLeadSr(l) || i + 1;
+                            const comp = l["Company Name"] || l["Company"] || "";
+                            const sameTag = comp.trim().toLowerCase() === curComp && curComp ? "★ Same Customer | " : "";
+                            return (
+                              <option key={`s2-${sr}-${i}`} value={sr}>
+                                {sameTag}#{sr} | {comp} — {l["Product Type"]} {l["Capacity / Specs"] ? `(${String(l["Capacity / Specs"]).slice(0, 40)})` : ""}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ fontWeight: 700, borderColor: "#3b82f6", color: "var(--link-ink)" }}
+                          onClick={() => {
+                            const sel = document.getElementById("step2MergeRfqSel");
+                            const sr = sel?.value;
+                            if (!sr) return;
+                            const target = sortedLeads.find((l) => String(getLeadSr(l)) === String(sr));
+                            if (target) {
+                              mergeAdditionalLeadToQuotation(target);
+                              sel.value = "";
+                            }
+                          }}
+                        >
+                          ➕ Add Technical Sheet from RFQ
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
