@@ -3087,6 +3087,8 @@ export default function QuotationBuilder({
             liftHeight: hol,
             bayLength: bay,
             qty,
+            bridges: Math.max(1, Number(cfg.bridges) || Number(techRefOptions.bridges) || 1),
+            hoistsPerBridge: Math.max(1, Number(cfg.hoistsPerBridge) || Number(techRefOptions.hoistsPerBridge) || 1),
             hoistMake: calcHoistMake || "Malgudi",
             travel: cfg.travel || "manual",
             withStructure: cfg.withStructure,
@@ -3464,7 +3466,9 @@ export default function QuotationBuilder({
   const handleGenerateStandardWorkingInCommercial = () => {
     const defaultMarkup = isHoistProduct ? 10 : calcProfitPct || 30;
     setWorkingModal({
-      travel: "manual",
+      travel: techRefOptions.motorisedLt === "Yes" ? "motorised" : "manual",
+      bridges: techRefOptions.bridges || 1,
+      hoistsPerBridge: techRefOptions.hoistsPerBridge || 1,
       hoistMounting: detectMountingKeyFromSpecs(),
       mountingTouched: false,
       perMtrOverride: "",
@@ -9176,6 +9180,44 @@ export default function QuotationBuilder({
                                   Motorised (+Friction Drive)
                                 </option>
                               </select>
+                            </label>
+                            <label>
+                              No. of CT:{" "}
+                              <input
+                                type="number"
+                                min={1}
+                                className="input-field"
+                                style={{
+                                  width: "56px",
+                                  display: "inline-block",
+                                  padding: "3px 6px",
+                                  fontSize: "12px",
+                                }}
+                                value={workingModal.bridges ?? techRefOptions.bridges ?? 1}
+                                onChange={(e) => {
+                                  const val = Math.max(1, Math.round(Number(e.target.value) || 1));
+                                  setWorkingModal((m) => ({ ...m, bridges: val }));
+                                }}
+                              />
+                            </label>
+                            <label>
+                              Hoists / Bridge:{" "}
+                              <input
+                                type="number"
+                                min={1}
+                                className="input-field"
+                                style={{
+                                  width: "56px",
+                                  display: "inline-block",
+                                  padding: "3px 6px",
+                                  fontSize: "12px",
+                                }}
+                                value={workingModal.hoistsPerBridge ?? techRefOptions.hoistsPerBridge ?? 1}
+                                onChange={(e) => {
+                                  const val = Math.max(1, Math.round(Number(e.target.value) || 1));
+                                  setWorkingModal((m) => ({ ...m, hoistsPerBridge: val }));
+                                }}
+                              />
                             </label>
                             <label>
                               <input
