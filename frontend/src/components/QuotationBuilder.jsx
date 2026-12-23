@@ -1420,8 +1420,13 @@ export default function QuotationBuilder({
   } = {}) => {
     if (!isTechRefSupportedProduct(type)) return null;
     const capTon = parseTonCapacity(cap);
+    const optMatchesMake =
+      !options.hoistOption ||
+      !hoistMake ||
+      (hoistMake === "Malgudi" && /^(MAL-|CUSTOM)/.test(options.hoistOption)) ||
+      (hoistMake === "Carlstahl" && /^CS-/.test(options.hoistOption));
     const effectiveHoistOpt =
-      options.hoistOption ||
+      (optMatchesMake ? options.hoistOption : "") ||
       resolveDefaultHoistOption(type, capTon || (type.includes("DGEOT") ? 10 : 5), hoistMake);
     if (type === "Single Girder EOT (SGEOT)") {
       return generateSgeotTechnicalSheet({
@@ -1433,12 +1438,12 @@ export default function QuotationBuilder({
         hoistOption: effectiveHoistOpt,
         dutyClass: options.dutyClass,
         location: options.location,
-        control: options.control,
+        control: calcRrc ? "Radio remote control" : options.control,
         servicePlatform: options.servicePlatform,
         painting: options.painting,
-        loadCell: options.loadCell,
-        rrc: options.rrc,
-        antiCollision: options.antiCollision,
+        loadCell: calcLoadCell ? "Included" : options.loadCell,
+        rrc: calcRrc ? "Included" : options.rrc,
+        antiCollision: calcAntiCollision ? "Included" : options.antiCollision,
       });
     }
     if (type === "Double Girder EOT (DGEOT)") {
@@ -1451,12 +1456,12 @@ export default function QuotationBuilder({
         hoistOption: effectiveHoistOpt,
         dutyClass: options.dutyClass,
         location: options.location,
-        control: options.control,
+        control: calcRrc ? "Radio remote control" : options.control,
         servicePlatform: options.servicePlatform,
         painting: options.painting,
-        loadCell: options.loadCell,
-        rrc: options.rrc,
-        antiCollision: options.antiCollision,
+        loadCell: calcLoadCell ? "Included" : options.loadCell,
+        rrc: calcRrc ? "Included" : options.rrc,
+        antiCollision: calcAntiCollision ? "Included" : options.antiCollision,
       });
     }
     if (type === "Jib Crane") {
@@ -2250,6 +2255,9 @@ export default function QuotationBuilder({
     }));
     let matchedRate = null;
     if (!isHoist && isTechRefSupportedProduct(matchedProduct)) {
+      const refMake = ["Carlstahl", "Malgudi"].includes(inputs.hoistMake)
+        ? inputs.hoistMake
+        : calcHoistMake || "Carlstahl";
       const refRes = buildTechRefResult({
         type: matchedProduct,
         cap: inputs.cap,
@@ -2257,7 +2265,7 @@ export default function QuotationBuilder({
         hol: inputs.hol,
         bay: inputs.bay,
         qty: inputs.qty,
-        hoistMake: inputs.hoistMake,
+        hoistMake: refMake,
         rotation: specValues?.Rotation || specValues?.["Rotation Drive"] || "",
       });
       if (refRes) {
@@ -2265,6 +2273,27 @@ export default function QuotationBuilder({
           ...row,
           value: technicalValue(specValues?.[row.key] || row.value || ""),
         }));
+      }
+      if (
+        (matchedProduct.includes("SGEOT") || matchedProduct.includes("DGEOT")) &&
+        Number(inputs.cap) > 0 &&
+        Number(inputs.span) > 0 &&
+        Number(inputs.hol) > 0
+      ) {
+        const eotCalc = calculateEotCosting({
+          isDoubleGirder: matchedProduct.includes("DGEOT"),
+          capacity: inputs.cap,
+          span: inputs.span,
+          hol: inputs.hol,
+          bayLength: inputs.bay,
+          qty: Number(inputs.qty) > 0 ? Number(inputs.qty) : 1,
+          hoistMake: refMake,
+          ...getEotCostingOptions(),
+        });
+        matchedRate = eotCalc?.craneUnitSellingPrice ?? null;
+        if (eotCalc?.lineItems) {
+          mergedSpecs = specsWithEotScope(mergedSpecs, eotCalc.lineItems);
+        }
       }
     }
     if (isHoist) {
@@ -6836,6 +6865,7 @@ export default function QuotationBuilder({
                       onChange={(e) => {
                         const mk = e.target.value;
                         setCalcHoistMake(mk);
+                        setTechRefOptions((prev) => ({ ...prev, hoistOption: "" }));
                         syncProductSpecsAndItems({
                           type: productType,
                           cap: calcCap,
@@ -7490,9 +7520,28 @@ export default function QuotationBuilder({
               const applyTechRefPatch = (patch) => {
                 const nextOpts = { ...techRefOptions, ...patch };
                 setTechRefOptions(nextOpts);
-                const updated = buildTechRefResult({ options: nextOpts });
+                let nextHoistMake = calcHoistMake;
+                if (patch.hoistOption !== undefined) {
+                  if (/^(MAL-|CUSTOM)/.test(patch.hoistOption)) {
+                    nextHoistMake = "Malgudi";
+                    setCalcHoistMake("Malgudi");
+                  } else if (/^CS-/.test(patch.hoistOption)) {
+                    nextHoistMake = "Carlstahl";
+                    setCalcHoistMake("Carlstahl");
+                  }
+                }
+                const updated = buildTechRefResult({
+                  hoistMake: nextHoistMake,
+                  options: nextOpts,
+                });
                 if (updated) {
-                  setSpecs(updated.specs.map((s) => ({ ...s })));
+                  const finalSpecs = isEotSelected
+                    ? specsWithEotScope(
+                        updated.specs,
+                        pendingEotWorking?.lineItems || items,
+                      )
+                    : updated.specs;
+                  setSpecs(finalSpecs.map((s) => ({ ...s })));
                 }
               };
               const isJib = productType === "Jib Crane";
@@ -7557,7 +7606,13 @@ export default function QuotationBuilder({
                         className="btn-secondary"
                         style={{ fontSize: "12px", padding: "5px 10px" }}
                         onClick={() => {
-                          setSpecs(liveTechRef.specs.map((s) => ({ ...s })));
+                          const finalSpecs = isEotSelected
+                            ? specsWithEotScope(
+                                liveTechRef.specs,
+                                pendingEotWorking?.lineItems || items,
+                              )
+                            : liveTechRef.specs;
+                          setSpecs(finalSpecs.map((s) => ({ ...s })));
                           setStatusMessage({
                             type: "info",
                             text: `✅ Applied ${productType} Technical Reference specs & checks.`,
