@@ -8043,14 +8043,22 @@ export default function QuotationBuilder({
                   </div>
                 </div>
               )}
-              {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)") && (
+              {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)" || productType === "Electric Wire Rope Hoist") && (
                 <div className="form-group" style={{ marginBottom: "10px" }}>
-                  <span className="form-label">EOT Crane Technical Sheet Image (Printed in Technical Sheet Only)</span>
+                  <span className="form-label">
+                    {productType === "Electric Wire Rope Hoist"
+                      ? "Wire Rope Hoist Technical Sheet Image (Printed in Technical Sheet Only)"
+                      : "EOT Crane Technical Sheet Image (Printed in Technical Sheet Only)"}
+                  </span>
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-                    {[
-                      { url: "/sgeot-visual.jpg", label: "SGEOT Image (Single Girder)" },
-                      { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
-                    ].map((opt) => {
+                    {(productType === "Electric Wire Rope Hoist"
+                      ? [{ url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (Carl Stahl 5T)" }]
+                      : [
+                          { url: "/sgeot-visual.jpg", label: "SGEOT Image (Single Girder)" },
+                          { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
+                          { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (Carl Stahl 5T)" },
+                        ]
+                    ).map((opt) => {
                       const active = primaryTechnicalImage === opt.url;
                       return (
                         <button
@@ -8074,7 +8082,7 @@ export default function QuotationBuilder({
                         </button>
                       );
                     })}
-                    {(primaryTechnicalImage === "/dgeot-visual.png" || primaryTechnicalImage === "/sgeot-visual.jpg" || primaryTechnicalImage === "/sgeot-installed.jpg") && (
+                    {(primaryTechnicalImage === "/dgeot-visual.png" || primaryTechnicalImage === "/sgeot-visual.jpg" || primaryTechnicalImage === "/sgeot-installed.jpg" || primaryTechnicalImage === "/clh05-hoist.jpg") && (
                       <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setPrimaryTechnicalImage("")}>
                         Clear Image
                       </button>
@@ -8449,6 +8457,7 @@ export default function QuotationBuilder({
                       {[
                         { url: "/sgeot-visual.jpg", label: "SGEOT Image" },
                         { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
+                        { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist" },
                       ].map((opt) => (
                         <button
                           key={opt.url}
