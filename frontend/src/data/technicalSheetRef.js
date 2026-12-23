@@ -224,7 +224,6 @@ export const LCS_REF = [
 export const isTechRefSupportedProduct = (type = '') =>
   type === 'Single Girder EOT (SGEOT)' ||
   type === 'Double Girder EOT (DGEOT)' ||
-  type === 'Jib Crane' ||
   type === 'LCS Crane' ||
   type === 'KBK / LCS Crane';
 
