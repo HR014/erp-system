@@ -11,7 +11,7 @@
 3. Check that the PDF has no technical annexure or drawing reference. Verify actual delivery before marking as shared.
 4. Refresh the service register and confirm the quotation number, status and pre-tax amount in the linked lead.
 
-[Installation and stack](readme.md) · [Backup and recovery](readme.md#local-backup-and-handover) · [Developer walkthrough](docs/DAY_WISE_LEARNING_GUIDE.md)
+[Installation and stack](readme.md) · [Data privacy and backups](readme.md#-data-privacy--security) · [Developer walkthrough](docs/DAY_WISE_LEARNING_GUIDE.md)
 
 ## 1. Sign in to the correct company
 
@@ -91,3 +91,31 @@ Use fictional data for testing. Keep backups, account details, attachments, cust
 2. **Hoist Model Locking, Saved Custom Unit Prices & ISMB Sync**:
    - Technical specs (`craftsmanChainSpecs.json`) lock hoist working sheets to exact selected models (including `CA2010F-1-050-C` 500 kg and `CA3216F-1-100-C` 1T), preserve selections across Mounting/Trolley switches, and save edited custom unit prices to server rates (`/api/rates/HOIST_CUSTOM_PRICES` + `erp_saved_hoist_rates`).
    - Unified SGEOT / DGEOT master costing sheets sync multi-hoist costs and selected **ISMB** beam profiles automatically into Step 3 Commercial Schedules.
+
+---
+
+## v2.3 Technical Reference Engine, LCS Scaling, USD Export, PDF Auto-Fit & Phone PWA (21–23 Dec 2026)
+
+1. **Automatic Technical Sheet Reference Engine (`frontend/src/data/technicalSheetRef.js`)**:
+   - Auto-fills **SGEOT**, **DGEOT**, and **LCS** (`KBK / LCS Crane`) technical specifications from Carl Stahl datasheet references (`HOIST_DB`), displays design checks, and provides **Refresh Technical Sheet** in Step 2B to recalculate after table edits.
+   - **Jib Crane** intentionally stays on the compact `buildJibCraneSpecs` template (`craneTemplates.js`) — it is excluded from `isTechRefSupportedProduct` so no extra calculated structure/foundation/hoist rows are added. **Hoist** sheets also remain untouched.
+   - **Merged RFQ 2nd Technical Sheet**: Step 1 & Step 2 include an opt-in selector to merge another enquiry for the same customer and generate a 2nd technical sheet.
+2. **Technical Sheet Images (`frontend/public/`)**:
+   - **SGEOT**: Select `SGEOT Image (Single Girder)` or `SGEOT Malgudi Installed` together with **CLH 01 (1T)**, **CLH 05 (5T)**, or **CLH 10 (10T)** wire rope hoist images.
+   - **LCS**: Carl Stahl LCS Single Girder, Double Girder, 3D system model, and HD Support Structure (both brushed-silver aluminum rail and red steel rail photos), plus Steel Rail, Profile & Craftsman Hoist options.
+   - **Jib Crane**: Manual and Motorized Jib Crane images (printed in the technical sheet only).
+3. **EOT & LCS Costing / Working Sheet Refinements**:
+   - **EOT (`eotCostingMaster.js`)**: Girder plate reference widths updated (`315 → 350 mm`, `415 → 450 mm`); `Rail (recommended)` row removed; `Rail` & `Busbar` deduplicated; `Yes` labels standardized to `Included`; Hoist Make, scope, safety features, and merged pricing stay synced between Technical Sheet and Working Cost. EOT commercial descriptions include Bay length when available and omit redundant Class / VFD brand labels.
+   - **LCS (`KbkCostingPanel.jsx` + `QuotationBuilder.jsx`)**: `No. of CT` bridges, `Hoists / Bridge`, and `Travel` (`Manual` / `Motorised`) are editable in the sidebar and initialized directly from Step 2 `techRefOptions` inside the **LCS Standard Working Sheet** modal, scaling working cost live.
+   - **Rate Sheets (`RateSheetPanel.jsx`)**: Component and VFD panel rates are editable for all users.
+   - **Step 3 Scope & Charges**: One-click **Standard Scope** button; `Packing & Forwarding` displays above Project Cost; zero-value tax/charge rows are hidden on the offer.
+4. **International / Export USD (`$`) Quotations**:
+   - Switch quotation currency to **USD (`$`)** with an editable FX rate and `0%` GST export mode; `Packing & Forwarding` shows a live USD equivalent.
+5. **Step 4 A4 PDF Auto-Fit, Signatures & Outlook Attachment Filenames**:
+   - Click **+ Insert Signature** for authorized signatures and toggle **Sales Dept Signoff** per page (or across all pages), aligned cleanly with offer/terms pages.
+   - Print/PDF layout uses `256mm` min-height, `break-inside: avoid`, and tighter image/font fit steps so dense technical sheets fit cleanly on a single A4 page without border bleed.
+   - Outlook PDF attachments preserve exact spaces and quotation numbers.
+6. **Installable Phone App (PWA) & Quick Fetch**:
+   - Added `manifest.webmanifest`, `sw.js`, `offline.html`, and app icons so ERP can be added to the phone home screen over office Wi-Fi (`Add to Home Screen`), and fixed **Quick Fetch** usability on mobile screens.
+7. **Demo Mode & Launchers**:
+   - Replaced real sample company names with fictional fixtures (`DEMO-CRANES`), removed passwords from docs/launchers, and pointed staff startup to `Start_Malgudi.bat` (or `Start_Demo_Mode.bat` for isolated demo mode on ports `4310`/`4311`).

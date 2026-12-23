@@ -3931,34 +3931,116 @@ export default function QuotationBuilder({
   };
 
   const buildQuotationPdf = (element, filename) => {
-    const printable = element.cloneNode(true);
-    printable.classList.add("quotation-pdf");
-    printable
-      .querySelectorAll(".no-print, .quotation-page-num")
-      .forEach((control) => control.remove());
-    fitTechnicalAnnexures(element, printable);
-    return html2pdf()
-      .set({
-        margin: 10,
-        filename,
-        image: { type: "jpeg", quality: 0.96 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          windowWidth: 718,
-          backgroundColor: "#ffffff",
-        },
-        pagebreak: {
-          mode: ["legacy"],
-          before: ".print-page-bordered + .print-page-bordered",
-          avoid:
-            ".print-table tr, .print-annexure-images figure, .print-terms-signoff, .print-scope-sections > div",
-        },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      })
-      .from(printable)
-      .toPdf()
-      .get("pdf", (pdf) => {
+    const renderPdf = async () => {
+      const printable = element.cloneNode(true);
+      printable.classList.add("quotation-pdf");
+      printable
+        .querySelectorAll(".no-print, .quotation-page-num")
+        .forEach((control) => control.remove());
+      printable.style.position = "fixed";
+      printable.style.left = "-10000px";
+      printable.style.top = "0";
+      printable.style.zIndex = "-1";
+      printable.style.background = "#ffffff";
+      document.body.appendChild(printable);
+
+      let pdf;
+      try {
+        fitTechnicalAnnexures(element, printable);
+        const borderedPages = Array.from(
+          printable.querySelectorAll(".print-page-bordered"),
+        );
+        const targets = borderedPages.length > 0 ? borderedPages : [printable];
+
+        const pageWidthMm = 210;
+        const pageHeightMm = 297;
+        const marginMm = 10;
+        const contentWidthMm = pageWidthMm - marginMm * 2; // 190 mm
+        const contentHeightMm = pageHeightMm - marginMm * 2 - 4; // 273 mm (leaves clear room for Page X of Y)
+
+        // Wrap each page inside a 2px white frame (normal flow; html2pdf creates its own overlay).
+        // Keeping width 190mm and 2px padding ensures html2canvas never clips outer 1.5px rounded borders.
+        const makeHolder = (pageEl) => {
+          const holder = document.createElement("div");
+          holder.className = "quotation-pdf";
+          holder.style.padding = "2px";
+          holder.style.background = "#ffffff";
+          holder.style.boxSizing = "border-box";
+          holder.style.width = "190mm";
+          const clone = pageEl.cloneNode(true);
+          clone.style.margin = "0";
+          clone.style.width = "100%";
+          clone.style.boxSizing = "border-box";
+          holder.appendChild(clone);
+          return holder;
+        };
+
+        const captureOpts = {
+          margin: 10,
+          filename,
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            windowWidth: 718,
+            backgroundColor: "#ffffff",
+            scrollX: 0,
+            scrollY: 0,
+          },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        };
+
+        const capturePage = async (pageEl) => {
+          const holder = makeHolder(pageEl);
+          return html2pdf().set(captureOpts).from(holder).toCanvas().get("canvas");
+        };
+
+        // Initialize a clean A4 jsPDF instance from the first page's html2pdf worker, then clear & draw exact bordered pages.
+        const firstHolder = makeHolder(targets[0]);
+        const firstWorker = html2pdf().set(captureOpts).from(firstHolder);
+        const firstCanvas = await firstWorker.toCanvas().get("canvas");
+        pdf = await firstWorker.toPdf().get("pdf");
+        while (pdf.internal.getNumberOfPages() > 1) {
+          pdf.deletePage(pdf.internal.getNumberOfPages());
+        }
+        pdf.setPage(1);
+        pdf.setFillColor(255, 255, 255);
+        pdf.rect(0, 0, pageWidthMm, pageHeightMm, "F");
+
+        let wroteAnyPage = false;
+        for (let idx = 0; idx < targets.length; idx += 1) {
+          const canvas = idx === 0 ? firstCanvas : await capturePage(targets[idx]);
+          if (!canvas || !canvas.width || !canvas.height) continue;
+          const pxPerMm = canvas.width / contentWidthMm;
+          const rawHeightMm = canvas.height / pxPerMm;
+          const slicePxH = Math.floor(contentHeightMm * pxPerMm);
+
+          if (rawHeightMm <= contentHeightMm + 4) {
+            if (wroteAnyPage) pdf.addPage();
+            const scale = rawHeightMm > contentHeightMm ? contentHeightMm / rawHeightMm : 1;
+            const drawW = contentWidthMm * scale;
+            const drawH = rawHeightMm * scale;
+            const drawX = marginMm + (contentWidthMm - drawW) / 2;
+            const imgData = canvas.toDataURL("image/jpeg", 0.96);
+            pdf.addImage(imgData, "JPEG", drawX, marginMm, drawW, drawH);
+            wroteAnyPage = true;
+          } else {
+            for (let offsetY = 0; offsetY < canvas.height; offsetY += slicePxH) {
+              if (wroteAnyPage) pdf.addPage();
+              const h = Math.min(slicePxH, canvas.height - offsetY);
+              const slice = document.createElement("canvas");
+              slice.width = canvas.width;
+              slice.height = h;
+              const ctx = slice.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, slice.width, slice.height);
+              ctx.drawImage(canvas, 0, offsetY, canvas.width, h, 0, 0, canvas.width, h);
+              const imgData = slice.toDataURL("image/jpeg", 0.96);
+              pdf.addImage(imgData, "JPEG", marginMm, marginMm, contentWidthMm, h / pxPerMm);
+              wroteAnyPage = true;
+            }
+          }
+        }
+
         const total = pdf.internal.getNumberOfPages();
         for (let i = 1; i <= total; i += 1) {
           pdf.setPage(i);
@@ -3966,12 +4048,28 @@ export default function QuotationBuilder({
           pdf.setTextColor(100, 116, 139);
           pdf.text(
             `Page ${i} of ${total}`,
-            pdf.internal.pageSize.getWidth() - 10,
-            pdf.internal.pageSize.getHeight() - 5,
+            pageWidthMm - marginMm,
+            pageHeightMm - 5,
             { align: "right" },
           );
         }
-      });
+        return pdf;
+      } finally {
+        printable.remove();
+      }
+    };
+
+    return {
+      save: async () => {
+        const pdf = await renderPdf();
+        pdf.save(filename);
+        return pdf;
+      },
+      outputPdf: async (type = "datauristring") => {
+        const pdf = await renderPdf();
+        return pdf.output(type);
+      },
+    };
   };
 
   const persistSavedHoistUnitPrices = (itemList, overrideModel = "", overridePrice = 0) => {

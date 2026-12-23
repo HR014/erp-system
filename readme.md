@@ -55,12 +55,13 @@ Company code: **`DEMO-CRANES`** (pre-filled automatically via the URL above). Al
 Demo Mode (`docs/demo/run-demo.js`) boots an in-memory API + Vite dev server with **14 fictional quotations spanning Jul–Dec 2026** across `SGEOT`, `DGEOT`, `Gantry`, `Jib`, `LCS`, `Electric Wire Rope Hoist`, and `Service` (`302+` series) in `DRAFT`, `SENT`, and `WON` statuses — so every dashboard graph works immediately:
 
 - **Home & Insights Dashboard**: Monthly trend, product mix, status breakdown, Sales vs. Service KPIs, and saved quotation lookup.
-- **Costing & Working Engine**: SGEOT, DGEOT, and LCS working sheets with markup (`%` or fixed ₹), discount (`%`), bay/structure calculations, and push-to-quotation integration.
+- **Costing & Working Engine**: SGEOT, DGEOT, and LCS working sheets with markup (`%` or fixed ₹), discount (`%`), bay/structure calculations, `No. of CT` / `Hoists per Bridge` / `Travel` scaling (editable in sidebar and Standard Working Sheet modal), girder plate sizing (`350` / `450 mm` flange widths), component & VFD rate editing for all users (`RateSheetPanel`), and one-click push-to-quotation integration.
 - **4-Step Quotation Wizard**:
-  1. **Customer & RFQ Sheet** — Pull from BI Hub or enter manually; supports **Service** and equipment categories.
-  2. **Technical Specifications** — Editable spec sheets with Excel upload/paste support (`.xlsx` / `.csv`).
-  3. **Commercial Schedule, Scope & Terms** — Single Offer & Multi-Area/Bay-wise pricing, Scope of Supply paste, GST calculation (`CGST/SGST` or `IGST`), discount/markup controls.
-  4. **Final A4 Quotation & PDF Preview** — Print-ready multi-page A4 export via browser print or `html2pdf.js`.
+  1. **Customer & RFQ Sheet** — Pull from BI Hub or enter manually; opt-in selector to merge additional RFQs for the same customer into one offer (generating a 2nd technical sheet); supports **Service** (`302+`) and equipment (`601+`/`610+`) categories.
+  2. **Technical Specifications** — Automatic **Technical Sheet Reference Engine** (`technicalSheetRef.js`) for **SGEOT**, **DGEOT**, and **LCS** synced with Carl Stahl datasheets, design checks & **Refresh Technical Sheet** button. **Jib Crane** intentionally stays on the compact `buildJibCraneSpecs` template (no extra calculated rows), and Hoist sheets remain customizable with Excel upload/paste (`.xlsx` / `.csv`). Includes combinable technical sheet images (**SGEOT** + **CLH 01 / 05 / 10** hoist photos, **LCS** Single/Double/3D/aluminum & steel support structure photos, **Jib** Manual/Motorized photos).
+  3. **Commercial Schedule, Scope & Terms** — Single Offer & Multi-Area/Bay-wise pricing, one-click **Standard Scope** button, synced Hoist Make / EOT scope / safety features / Bay length, **INR** or **International / Export USD (`$`)** currency (editable FX rate, `0%` GST, live USD equivalent on Packing & Forwarding), `Packing & Forwarding` shown above Project Cost (zero-value rows hidden), discount/markup controls.
+  4. **Final A4 Quotation & PDF Preview** — Print-ready multi-page A4 export (`256mm` print min-height, `break-inside: avoid`, automatic font/image fit steps so dense technical sheets fit cleanly without border bleed), click-to-insert authorized signature, per-page **Sales Department Signoff** toggle, and exact quotation filename preserved for Outlook PDF attachments.
+- **Installable Phone App (PWA)**: Responsive mobile layout with fixed **Quick Fetch**, `manifest.webmanifest`, `sw.js`, `offline.html`, and home-screen icons (`Add to Home Screen` over office Wi-Fi).
 - **Multi-Company & RBAC**: Register companies, configure custom letterheads & intros, approve/reject user signups, control per-user module access (`home`, `quotations`, `costing`, `overview`), and isolate Service vs. Sales quotations.
 - **Demo Safety**: Email/Outlook draft triggers are safely simulated in Demo Mode — no external Outlook client or outbound mail is invoked.
 
@@ -117,9 +118,10 @@ erp-system/
 └── frontend/
     ├── package.json
     ├── vite.config.js
+    ├── public/                # Crane/hoist technical images (SGEOT, DGEOT, CLH 01/05/10, LCS, Jib), PWA manifest & sw.js
     └── src/
-        ├── components/        # DashboardView, QuotationBuilder, CostingEngine, Admin panels, LoginPage
-        └── data/              # Fictional fallback catalog, costing helpers, technical templates
+        ├── components/        # DashboardView, QuotationBuilder, CostingEngine, KbkCostingPanel, RateSheetPanel, Admin panels, LoginPage
+        └── data/              # Fictional fallback catalog, technicalSheetRef.js, eotCostingMaster.js, craneTemplates.js
 ```
 
 ---
@@ -168,6 +170,18 @@ Open:
 - **No real customer data in code:** Fallback leads and reference catalogs in `frontend/src/data/craneTemplates.js` contain **fictional demo entries only**.
 - **Owner console provisioning (fresh install):** Pass `ERP_OWNER_LOGIN` and `ERP_OWNER_PASSWORD` (16+ characters) for one startup to create an HR Groups owner account, then unset those variables.
 - **Backups:** Run `Backup_Malgudi.bat` locally to dump `erp_db` and Hub files with SHA-256 verification. Store backups on encrypted private storage outside GitHub.
+
+---
+
+## ✨ Recent Updates (Dec 21–23, 2026)
+
+- **Technical Sheet Reference Engine (`technicalSheetRef.js`)**: Auto-populates SGEOT, DGEOT, and LCS specifications with Carl Stahl datasheet specs, design checks, and a **Refresh Technical Sheet** button. **Jib Crane** stays on the compact `buildJibCraneSpecs` template (`dfc0a26`) so no extra calculated rows are added.
+- **Merged RFQ 2nd Technical Sheet (`4126728`, `cd4afba`)**: Opt-in selector in Step 1 & Step 2 to merge another inquiry for the same customer and generate a 2nd technical sheet; `Yes` labels standardized to `Included`.
+- **Expanded Technical Sheet Images (`403fa07`–`119271f`)**: Added **CLH 01 (1T)**, **CLH 05 (5T)**, and **CLH 10 (10T)** hoist photos (combinable with SGEOT images), plus Carl Stahl LCS Single/Double/3D and aluminum/steel support structure photos.
+- **EOT & LCS Costing Sync (`aea909e`–`a333d62`)**: Updated girder plate widths (`315→350`, `415→450 mm`), removed `Rail (recommended)` row and redundant Class/VFD text in EOT commercial descriptions (Bay length included), added editable `No. of CT` / `Hoists per Bridge` / `Travel` scaling in sidebar & LCS Standard Working Sheet modal, and unlocked `RateSheetPanel` editing for all users.
+- **Export USD Currency (`533fce6`, `fc49680`)**: Added `USD ($)` quotation mode with editable FX rate, `0%` GST, and live USD equivalent on Packing & Forwarding.
+- **A4 PDF Auto-Fit & Signatures (`7f9e4a7`–`856459c`)**: Click-to-insert authorized signature, per-page Sales Department signoff toggle, `256mm` print auto-fit without border bleed, one-click **Standard Scope** button, and exact quotation numbers/spaces preserved on Outlook PDF attachments.
+- **Installable Phone App (`42690b0`)**: Added PWA manifest/service worker/offline fallback and fixed Quick Fetch on phones.
 
 ---
 
