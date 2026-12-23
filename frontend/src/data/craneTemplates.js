@@ -318,7 +318,7 @@ export function calculateEotCosting({
   const lineItems = [
     {
       itemName: `Design, Manufacturing and Supply of ${isDoubleGirder ? 'Double' : 'Single'} Girder EOT Crane (${cap}T)`,
-      description: `Span: ${sp}m | HOL: ${lift}m | ${hoistMake} Hoist | Class 2m/M5${panel === "none" ? "" : " | Fuji/Schneider VFD"}`,
+      description: `Span: ${sp}m | HOL: ${lift}m${bay > 0 ? ` | Bay: ${bay}m` : ''} | ${hoistMake} Hoist`,
       quantity: craneQty,
       unit: 'NOS',
       unitPrice: craneUnitSellingPrice

@@ -2328,6 +2328,7 @@ export default function QuotationBuilder({
           inputs.cap ? `SWL: ${inputs.cap}T` : "",
           inputs.span ? `Span: ${inputs.span}m` : "",
           inputs.hol ? `HOL: ${inputs.hol}m` : "",
+          Number(inputs.bay) > 0 ? `Bay: ${inputs.bay}m` : "",
         ]
           .filter(Boolean)
           .join(" | "),
