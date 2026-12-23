@@ -415,6 +415,7 @@ export default function QuotationBuilder({
   const [primaryTechnicalBay, setPrimaryTechnicalBay] = useState("");
   const [primaryTechnicalTab, setPrimaryTechnicalTab] = useState("");
   const [primaryTechnicalImage, setPrimaryTechnicalImage] = useState("");
+  const [primaryTechnicalExtraImages, setPrimaryTechnicalExtraImages] = useState([]);
   const [includeKbkReferencePhoto, setIncludeKbkReferencePhoto] =
     useState(false);
   const [kbkReferenceImage, setKbkReferenceImage] = useState(
@@ -1846,6 +1847,7 @@ export default function QuotationBuilder({
     setKbkCosting(null);
     setIncludeKbkReferencePhoto(false);
     setPrimaryTechnicalImage("");
+    setPrimaryTechnicalExtraImages([]);
     setAdditionalTechnicalSheets([]);
     setPrimaryTechnicalBay("");
     setPrimaryTechnicalTab("");
@@ -4763,6 +4765,7 @@ export default function QuotationBuilder({
     setPrimaryTechnicalBay("");
     setPrimaryTechnicalTab("");
     setPrimaryTechnicalImage("");
+    setPrimaryTechnicalExtraImages([]);
     setIncludeKbkReferencePhoto(false);
     setShowDiagramInOffer(false);
     setSignatureAllPages(false);
@@ -4848,6 +4851,11 @@ export default function QuotationBuilder({
     );
     const savedJibCoverImg = technical.productImageUrl === "/jib-manual.png" || technical.productImageUrl === "/jib-motorized.png" ? technical.productImageUrl : "";
     setPrimaryTechnicalImage(technical.primaryTechnicalImage || savedJibCoverImg);
+    setPrimaryTechnicalExtraImages(
+      Array.isArray(technical.primaryTechnicalExtraImages)
+        ? technical.primaryTechnicalExtraImages
+        : [],
+    );
     setProductImageUrl(savedJibCoverImg ? "" : (technical.productImageUrl || ""));
     setGalleryImageUrl(technical.galleryImageUrl || defaultGallery);
     setPrimaryTechnicalBay(technical.primaryTechnicalBay || "");
@@ -4897,6 +4905,9 @@ export default function QuotationBuilder({
       specs: isService ? [] : scopeSpecs,
       additionalSheets: isService ? [] : additionalTechnicalSheets,
       primaryTechnicalImage,
+      ...(primaryTechnicalExtraImages.length
+        ? { primaryTechnicalExtraImages }
+        : {}),
       ...(productImageUrl ? { productImageUrl } : {}),
       ...(galleryImageUrl !== defaultGallery ? { galleryImageUrl } : {}),
       ...(primaryTechnicalBay
@@ -5313,6 +5324,7 @@ export default function QuotationBuilder({
       title: previewTechnical.primaryTechnicalBay || previewData.productType,
       specs: previewTechnical.specs ?? [],
       image: previewTechnical.primaryTechnicalImage,
+      extraImages: previewTechnical.primaryTechnicalExtraImages ?? [],
       technicalTab: previewTechnical.primaryTechnicalTab || "",
       kind: previewTechnical.primaryTechnicalBay ? "technical-bay" : undefined,
     },
@@ -8043,53 +8055,81 @@ export default function QuotationBuilder({
                   </div>
                 </div>
               )}
-              {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)" || productType === "Electric Wire Rope Hoist") && (
-                <div className="form-group" style={{ marginBottom: "10px" }}>
-                  <span className="form-label">
-                    {productType === "Electric Wire Rope Hoist"
-                      ? "Wire Rope Hoist Technical Sheet Image (Printed in Technical Sheet Only)"
-                      : "EOT Crane Technical Sheet Image (Printed in Technical Sheet Only)"}
-                  </span>
-                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-                    {(productType === "Electric Wire Rope Hoist"
-                      ? [{ url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (Carl Stahl 5T)" }]
-                      : [
-                          { url: "/sgeot-visual.jpg", label: "SGEOT Image (Single Girder)" },
-                          { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
-                          { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (Carl Stahl 5T)" },
-                        ]
-                    ).map((opt) => {
-                      const active = primaryTechnicalImage === opt.url;
-                      return (
+              {(productType === "Double Girder EOT (DGEOT)" || productType === "Single Girder EOT (SGEOT)" || productType === "Electric Wire Rope Hoist") && (() => {
+                const selectedImgs = [
+                  ...(primaryTechnicalImage ? [primaryTechnicalImage] : []),
+                  ...primaryTechnicalExtraImages,
+                ];
+                const toggleEotImage = (url) => {
+                  const next = selectedImgs.includes(url)
+                    ? selectedImgs.filter((u) => u !== url)
+                    : [...selectedImgs, url];
+                  setPrimaryTechnicalImage(next[0] || "");
+                  setPrimaryTechnicalExtraImages(next.slice(1));
+                };
+                const imgChoices =
+                  productType === "Electric Wire Rope Hoist"
+                    ? [
+                        { url: "/clh01-hoist.jpg", label: "CLH 01 Hoist (1T)" },
+                        { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (5T)" },
+                        { url: "/clh10-hoist.jpg", label: "CLH 10 Hoist (10T)" },
+                      ]
+                    : [
+                        { url: "/sgeot-visual.jpg", label: "SGEOT Image (Single Girder)" },
+                        { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
+                        { url: "/clh01-hoist.jpg", label: "CLH 01 Hoist (1T)" },
+                        { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (5T)" },
+                        { url: "/clh10-hoist.jpg", label: "CLH 10 Hoist (10T)" },
+                      ];
+                return (
+                  <div className="form-group" style={{ marginBottom: "10px" }}>
+                    <span className="form-label">
+                      {productType === "Electric Wire Rope Hoist"
+                        ? "Wire Rope Hoist Technical Sheet Image (Click to Select)"
+                        : "EOT Crane & Hoist Technical Sheet Images (Click to Select One or Both)"}
+                    </span>
+                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                      {imgChoices.map((opt) => {
+                        const active = selectedImgs.includes(opt.url);
+                        return (
+                          <button
+                            key={opt.url}
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => toggleEotImage(opt.url)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              padding: "6px 10px",
+                              border: active ? "2px solid #2563eb" : "1px solid var(--border-color, #cbd5e1)",
+                              background: active ? "rgba(37, 99, 235, 0.1)" : undefined,
+                              fontWeight: active ? 700 : 500,
+                              fontSize: "12px",
+                            }}
+                          >
+                            <img src={opt.url} alt={opt.label} style={{ width: "36px", height: "30px", objectFit: "contain", background: "#fff", borderRadius: "4px" }} />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                      {selectedImgs.length > 0 && (
                         <button
-                          key={opt.url}
                           type="button"
                           className="btn-secondary"
-                          onClick={() => setPrimaryTechnicalImage(opt.url)}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            padding: "6px 10px",
-                            border: active ? "2px solid #2563eb" : "1px solid var(--border-color, #cbd5e1)",
-                            background: active ? "rgba(37, 99, 235, 0.1)" : undefined,
-                            fontWeight: active ? 700 : 500,
-                            fontSize: "12px",
+                          style={{ fontSize: "11.5px", padding: "6px 10px" }}
+                          onClick={() => {
+                            setPrimaryTechnicalImage("");
+                            setPrimaryTechnicalExtraImages([]);
                           }}
                         >
-                          <img src={opt.url} alt={opt.label} style={{ width: "36px", height: "30px", objectFit: "contain", background: "#fff", borderRadius: "4px" }} />
-                          <span>{opt.label}</span>
+                          Clear Images
                         </button>
-                      );
-                    })}
-                    {(primaryTechnicalImage === "/dgeot-visual.png" || primaryTechnicalImage === "/sgeot-visual.jpg" || primaryTechnicalImage === "/sgeot-installed.jpg" || primaryTechnicalImage === "/clh05-hoist.jpg") && (
-                      <button type="button" className="btn-secondary" style={{ fontSize: "11.5px", padding: "6px 10px" }} onClick={() => setPrimaryTechnicalImage("")}>
-                        Clear Image
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
               {!servicePreview && showDiagramInOffer && (
                 <EquipmentDiagram
                   productType={productType}
@@ -8457,7 +8497,9 @@ export default function QuotationBuilder({
                       {[
                         { url: "/sgeot-visual.jpg", label: "SGEOT Image" },
                         { url: "/sgeot-installed.jpg", label: "SGEOT Malgudi Installed" },
-                        { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist" },
+                        { url: "/clh01-hoist.jpg", label: "CLH 01 Hoist (1T)" },
+                        { url: "/clh05-hoist.jpg", label: "CLH 05 Hoist (5T)" },
+                        { url: "/clh10-hoist.jpg", label: "CLH 10 Hoist (10T)" },
                       ].map((opt) => (
                         <button
                           key={opt.url}
@@ -11606,11 +11648,15 @@ export default function QuotationBuilder({
                         : "68mm",
                     }}
                   >
-                    {(sheet.requirements ?? [sheet]).map(
-                      (requirement, imageIndex) =>
-                        requirement.image && (
-                          <figure key={imageIndex}>
-                            {sheet.requirements && (
+                    {(sheet.requirements ?? [sheet]).flatMap(
+                      (requirement, imageIndex) => {
+                        const imgs = [
+                          ...(requirement.image ? [requirement.image] : []),
+                          ...(Array.isArray(requirement.extraImages) ? requirement.extraImages : []),
+                        ];
+                        return imgs.map((imgSrc, subIdx) => (
+                          <figure key={`${imageIndex}-${subIdx}`}>
+                            {sheet.requirements && subIdx === 0 && (
                               <figcaption>
                                 {imageIndex === 0
                                   ? "Requirement 1"
@@ -11619,11 +11665,12 @@ export default function QuotationBuilder({
                               </figcaption>
                             )}
                             <img
-                              src={requirement.image}
+                              src={imgSrc}
                               alt="Technical annexure reference"
                             />
                           </figure>
-                        ),
+                        ));
+                      },
                     )}
                     {!isHoistPrint &&
                       isKbkOffer &&
