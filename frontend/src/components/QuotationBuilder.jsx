@@ -73,6 +73,7 @@ import {
   normalizeProductCategory,
   matchesProductFilter,
 } from "../data/craneTemplates";
+import { getJibSummary } from "../data/jibSummary";
 
 const eotScopeItems = [
   {
@@ -4583,7 +4584,7 @@ export default function QuotationBuilder({
         .map((t) => t.replace(/^LEAD-/i, "").trim())
         .filter((t) => /^[0-9]+$/.test(t));
       const preGstValue = Math.round(Math.max(0, Number(quote.subtotal || 0) - Number(quote.discountAmount || 0) + Number(quote.packingForwarding || 0)) * 100) / 100;
-      await fetch(`${hubApi}/quotations/save-pdf`, {
+      const res = await fetch(`${hubApi}/quotations/save-pdf`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -4596,6 +4597,7 @@ export default function QuotationBuilder({
           customerName: quote.customerName || customerName,
         }),
       });
+      return await res.json();
     } catch {}
   };
 
@@ -4726,7 +4728,7 @@ export default function QuotationBuilder({
     try {
       const synced = await syncLeadTrackerStatus("QUOTATION SHARED", quote);
       if (!synced) throw new Error(lastSyncErrorRef.current || "The BI Hub status could not be updated.");
-      await savePdfToHubFolder(quote);
+      const folderSave = await savePdfToHubFolder(quote);
 
       let updated = quote;
       if (quote.status !== "SENT") {
@@ -4763,7 +4765,7 @@ export default function QuotationBuilder({
       setShowShareModal(false);
       setStatusMessage({
         type: "info",
-        text: `Quotation ${updated.quoteNumber} marked as shared.`,
+        text: `Quotation ${updated.quoteNumber} marked as shared.${folderSave?.keptOriginal ? " The original PDF already in the quotation folder was kept unchanged. If this offer has changed, save it as a new revision." : ""}`,
       });
     } catch (error) {
       const msg = error.message || "Could not mark quotation as shared.";
@@ -5433,6 +5435,21 @@ export default function QuotationBuilder({
     ...previewTechnical.additionalSheets,
   ];
   const resolvedPreviewProduct = resolveSavedProduct(previewData);
+  const jibSummary =
+    resolvedPreviewProduct === "Jib Crane"
+      ? getJibSummary(previewTechnical.specs)
+      : [];
+  const renderJibSummary = () =>
+    jibSummary.length > 0 && (
+      <div className="print-jib-summary">
+        {jibSummary.map(({ label, value }) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+    );
   const isHoistPrint =
     resolvedPreviewProduct.includes("Wire Rope Hoist") ||
     resolvedPreviewProduct.includes("Chain Hoist");
@@ -11956,6 +11973,7 @@ export default function QuotationBuilder({
                         SCOPE &amp; COMMERCIAL PRICE SCHEDULE
                         {!isFirst ? " (Contd.)" : ""}
                       </h4>
+                      {isFirst && renderJibSummary()}
                       {isFirst && commercialScreenshotUrl && (
                         <div
                           className="print-product-image-box"
@@ -12223,6 +12241,7 @@ export default function QuotationBuilder({
                       SCOPE &amp; COMMERCIAL PRICE SCHEDULE
                       {!isFirst ? " (Contd.)" : ""}
                     </h4>
+                    {isFirst && renderJibSummary()}
                     {isFirst && commercialScreenshotUrl && (
                       <div
                         className="print-product-image-box"
