@@ -9,10 +9,10 @@ import {
   parseCommercialTableRows,
 } from "../data/commercialTableParser";
 import WorkingCostTable, { eotWorkingRows } from "./WorkingCostTable";
-import { fitTechnicalAnnexures } from "./fitTechnicalAnnexures";
+import { fitTechnicalAnnexures, measureBayPages } from "./fitTechnicalAnnexures";
 import { getHubApiBase, getHubPort, hubFetch, openHubFile, isErpDemoMode } from "../utils/hubConfig";
 import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import html2pdf from "html2pdf.js";
 import * as XLSX from "xlsx";
 import RateSheetPanel from "./RateSheetPanel";
@@ -75,6 +75,8 @@ import {
 } from "../data/craneTemplates";
 import { getJibDetailsText, getJibCostInputs, findJibItemIndex } from "../data/jibSummary";
 import JibCostPanel from "./JibCostPanel";
+import MergedRfqCosting from "./MergedRfqCosting";
+import { findLinkedLead, isRowOf, mergedInputs, mergedRef, mergedTitle, rfqDifferences } from "../data/mergedRfq";
 
 const eotScopeItems = [
   {
@@ -414,6 +416,7 @@ export default function QuotationBuilder({
   const [additionalTechnicalSheets, setAdditionalTechnicalSheets] = useState(
     [],
   );
+  const [costingRfqRef, setCostingRfqRef] = useState(""); // "" = main RFQ
   const [primaryTechnicalBay, setPrimaryTechnicalBay] = useState("");
   const [primaryTechnicalTab, setPrimaryTechnicalTab] = useState("");
   const [primaryTechnicalImage, setPrimaryTechnicalImage] = useState("");
@@ -592,11 +595,12 @@ export default function QuotationBuilder({
   const [mailBody, setMailBody] = useState("");
   const [isPreparingEmail, setIsPreparingEmail] = useState(false);
   const printSheetRef = useRef(null);
+  const [bayPageSizes, setBayPageSizes] = useState([]);
   useEffect(() => {
     if (step === 4 && printSheetRef.current) {
       fitTechnicalAnnexures(printSheetRef.current);
     }
-  }, [step, specs, items, commercialTerms, supplierScope, customerScope, signaturePages, signatureAllPages, salesSignoffPages, salesSignoffAllPages]);
+  }, [step, specs, items, commercialTerms, supplierScope, customerScope, signaturePages, signatureAllPages, salesSignoffPages, salesSignoffAllPages, bayPageSizes]);
 
   useEffect(() => {
     const prepare = () => {
@@ -857,12 +861,18 @@ export default function QuotationBuilder({
     }
   };
 
+  // A sign-off saved on a later price page moves to the last one when the bays now need fewer pages.
+  const getSavedPageFlag = (saved, pageKey) => {
+    if (Object.prototype.hasOwnProperty.call(saved, pageKey)) return Boolean(saved[pageKey]);
+    const page = Number(pageKey.match(/^commercial-bay-(\d+)$/)?.[1] ?? -1);
+    if (page < 0 || page !== bayPageSizes.length - 1) return undefined;
+    const isLater = (key) => Number(key.match(/^commercial-bay-(\d+)$/)?.[1] ?? -1) > page;
+    return Object.keys(saved).some((key) => isLater(key) && saved[key]) || undefined;
+  };
+
   const isSignatureOnPage = (pageKey) => {
     if (!signatureImageUrl || !pageKey) return false;
-    if (Object.prototype.hasOwnProperty.call(signaturePages, pageKey)) {
-      return Boolean(signaturePages[pageKey]);
-    }
-    return Boolean(signatureAllPages);
+    return getSavedPageFlag(signaturePages, pageKey) ?? Boolean(signatureAllPages);
   };
 
   const handlePageSignatureClick = (pageKey) => {
@@ -879,10 +889,7 @@ export default function QuotationBuilder({
 
   const isSalesSignoffOnPage = (pageKey) => {
     if (!pageKey) return false;
-    if (Object.prototype.hasOwnProperty.call(salesSignoffPages, pageKey)) {
-      return Boolean(salesSignoffPages[pageKey]);
-    }
-    return Boolean(salesSignoffAllPages);
+    return getSavedPageFlag(salesSignoffPages, pageKey) ?? Boolean(salesSignoffAllPages);
   };
 
   const handlePageSalesSignoffClick = (pageKey) => {
@@ -1423,6 +1430,9 @@ export default function QuotationBuilder({
     hoistMake = calcHoistMake,
     rotation = "",
     options = techRefOptions,
+    loadCell = calcLoadCell,
+    rrc = calcRrc,
+    antiCollision = calcAntiCollision,
   } = {}) => {
     if (!isTechRefSupportedProduct(type)) return null;
     const capTon = parseTonCapacity(cap);
@@ -1444,12 +1454,12 @@ export default function QuotationBuilder({
         hoistOption: effectiveHoistOpt,
         dutyClass: options.dutyClass,
         location: options.location,
-        control: calcRrc ? "Radio remote control" : options.control,
+        control: rrc ? "Radio remote control" : options.control,
         servicePlatform: options.servicePlatform,
         painting: options.painting,
-        loadCell: calcLoadCell ? "Included" : options.loadCell,
-        rrc: calcRrc ? "Included" : options.rrc,
-        antiCollision: calcAntiCollision ? "Included" : options.antiCollision,
+        loadCell: loadCell ? "Included" : options.loadCell,
+        rrc: rrc ? "Included" : options.rrc,
+        antiCollision: antiCollision ? "Included" : options.antiCollision,
       });
     }
     if (type === "Double Girder EOT (DGEOT)") {
@@ -1462,12 +1472,12 @@ export default function QuotationBuilder({
         hoistOption: effectiveHoistOpt,
         dutyClass: options.dutyClass,
         location: options.location,
-        control: calcRrc ? "Radio remote control" : options.control,
+        control: rrc ? "Radio remote control" : options.control,
         servicePlatform: options.servicePlatform,
         painting: options.painting,
-        loadCell: calcLoadCell ? "Included" : options.loadCell,
-        rrc: calcRrc ? "Included" : options.rrc,
-        antiCollision: calcAntiCollision ? "Included" : options.antiCollision,
+        loadCell: loadCell ? "Included" : options.loadCell,
+        rrc: rrc ? "Included" : options.rrc,
+        antiCollision: antiCollision ? "Included" : options.antiCollision,
       });
     }
     if (type === "Jib Crane") {
@@ -1937,9 +1947,13 @@ export default function QuotationBuilder({
     };
   }
 
-  function specsWithEotScope(current, lineItems) {
-    const scope = eotSupplyFromItems(lineItems);
-    const sections = {
+  const mergedRefs = additionalTechnicalSheets.map(mergedRef).filter(Boolean);
+  const isMergedRow = (item) => mergedRefs.some((ref) => isRowOf(item, ref));
+  const mergedRows = items.filter(isMergedRow);
+
+  function specsWithEotScope(current, lineItems, ownSections) {
+    const scope = eotSupplyFromItems(lineItems.filter((item) => !isMergedRow(item)));
+    const sections = ownSections || {
       includeRail: calcRail,
       includeBusbar: calcBusbar,
       includeGantry: calcGantry,
@@ -1968,10 +1982,192 @@ export default function QuotationBuilder({
 
   function applyGeneratedEotWorking(lineItems) {
     setHasCalculatedScope(true);
-    generatedEotItems.current = lineItems;
-    setItems(lineItems);
-    setSpecs((current) => specsWithEotScope(current, lineItems));
+    // Rows of other RFQs in this quotation stay as they are.
+    const next = [...lineItems.filter((item) => !isMergedRow(item)), ...mergedRows];
+    generatedEotItems.current = next;
+    setItems(next);
+    setSpecs((current) => specsWithEotScope(current, next));
   }
+
+  // Replaces only the price rows of one merged RFQ.
+  function replaceMergedRows(ref, rows) {
+    const base = pendingEotWorking ? pendingEotWorking.lineItems : items;
+    const next = [...base.filter((item) => !isRowOf(item, ref)), ...rows];
+    if (isEotSelected && (!items.length || items === generatedEotItems.current)) {
+      generatedEotItems.current = next;
+    }
+    setItems(next);
+  }
+
+  const getMergedCalc = (sheet) => ({
+    rail: calcRail,
+    busbar: calcBusbar,
+    gantry: calcGantry,
+    includeRail: false,
+    includeBusbar: false,
+    includeGantry: false,
+    profitPct: calcProfitPct,
+    loadCell: false,
+    rrc: false,
+    antiCollision: false,
+    installation: scopeOptions.installation ?? true,
+    transportSite: scopeOptions.transportSite ?? true,
+    ...mergedInputs(sheet),
+  });
+
+  const computeMergedCosting = (calc) => {
+    if (
+      !(Number(calc.cap) >= 1) ||
+      ![calc.span, calc.hol, calc.qty].every((value) => Number(value) > 0) ||
+      !["Carlstahl", "Malgudi"].includes(calc.hoistMake)
+    )
+      return null;
+    return calculateEotCosting({
+      ...scopeOptions,
+      isDoubleGirder: calc.type.includes("DGEOT"),
+      capacity: calc.cap,
+      span: calc.span,
+      hol: calc.hol,
+      bayLength: calc.bay,
+      qty: calc.qty,
+      hoistMake: calc.hoistMake,
+      gantrySection: calc.gantry,
+      railSection: calc.rail,
+      busbarMake: calc.busbar,
+      includeGantry: calc.includeGantry,
+      includeRail: calc.includeRail,
+      includeBusbar: calc.includeBusbar,
+      includeLoadCell: calc.loadCell,
+      includeRrc: calc.rrc,
+      includeAntiCollision: calc.antiCollision,
+      installation: calc.installation,
+      transportSite: calc.transportSite,
+      profitMarginPct: calc.profitPct,
+      customSheet: rateSheets[getModuleKeyForProduct(calc.type)],
+    });
+  };
+
+  const buildMergedSpecs = (calc) => {
+    const result = buildTechRefResult({
+      ...calc,
+      options: { ...techRefOptions, hoistOption: "" },
+    });
+    if (!result) return [];
+    // Rail, bus bar or gantry priced once in the main RFQ still belong to this crane's sheet.
+    const rail = calc.includeRail || (isEotSelected && eotSupply.includeRail);
+    const busbar = calc.includeBusbar || (isEotSelected && eotSupply.includeBusbar);
+    const gantry = calc.includeGantry || (isEotSelected && calcIncludeGantry);
+    return specsWithEotScope(
+      result.specs,
+      [
+        rail && { itemName: "Supply of Runway Rail" },
+        busbar && { itemName: "Supply of Bus Bar" },
+        gantry && { itemName: "Supply of Gantry Girder" },
+      ].filter(Boolean),
+      {
+        includeRail: calc.includeRail ? calc.rail : calcRail,
+        includeBusbar: calc.includeBusbar ? calc.busbar : calcBusbar,
+        includeGantry: calc.includeGantry ? calc.gantry : calcGantry,
+      },
+    );
+  };
+
+  const updateMergedRfq = (ref, patch) =>
+    setAdditionalTechnicalSheets((sheets) =>
+      sheets.map((sheet) => {
+        if (mergedRef(sheet) !== ref) return sheet;
+        const calc = { ...getMergedCalc(sheet), ...patch };
+        const fresh = new Map(buildMergedSpecs(calc).map((row) => [row.key, row]));
+        const kept = (sheet.specs || []).map((row) =>
+          fresh.has(row.key) ? { ...row, value: fresh.get(row.key).value } : row,
+        );
+        const keptKeys = new Set(kept.map((row) => row.key));
+        return {
+          ...sheet,
+          rfqRef: ref,
+          calc,
+          qty: Number(calc.qty) > 0 ? Number(calc.qty) : 1,
+          title: /^(Single|Double) Girder EOT \((SG|DG)EOT\)/.test(sheet.title || "")
+            ? mergedTitle(calc.type, calc.cap, ref)
+            : sheet.title,
+          specs: [...kept, ...[...fresh.values()].filter((row) => !keptKeys.has(row.key))],
+        };
+      }),
+    );
+
+  const mergedCraneRow = (title, ref, calc, unitPrice) => ({
+    itemName: `Supply of ${title.endsWith(`(${ref})`) ? title : `${title} (${ref})`}`,
+    description: [
+      calc.cap ? `SWL: ${calc.cap}T` : "",
+      calc.span ? `Span: ${calc.span}m` : "",
+      calc.hol ? `HOL: ${calc.hol}m` : "",
+      Number(calc.bay) > 0 ? `Bay: ${calc.bay}m` : "",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+    quantity: Number(calc.qty) > 0 ? Number(calc.qty) : 1,
+    unit: "NOS",
+    unitPrice: unitPrice || 0,
+  });
+
+  const mergedPriceRows = (sheet, calc, costing) => {
+    const ref = mergedRef(sheet);
+    const [, ...others] = costing.lineItems;
+    return [
+      mergedCraneRow(sheet.title || calc.type, ref, calc, costing.craneUnitSellingPrice),
+      ...others.map((item) => ({ ...item, itemName: `${item.itemName} (${ref})` })),
+    ];
+  };
+
+  const calculateMergedRfq = (sheet) => {
+    const ref = mergedRef(sheet);
+    const calc = getMergedCalc(sheet);
+    const costing = computeMergedCosting(calc);
+    if (!costing) return;
+    updateMergedRfq(ref, {});
+    updateTechnicalSheet(additionalTechnicalSheets.indexOf(sheet), (current) => ({
+      ...current,
+      rate: costing.craneUnitSellingPrice,
+    }));
+    if (priceMode === "single") replaceMergedRows(ref, mergedPriceRows(sheet, calc, costing));
+    setStatusMessage({
+      type: "info",
+      text:
+        priceMode === "single"
+          ? `Price updated for ${ref}. The other RFQ rows are unchanged.`
+          : `${ref} technical sheet updated. Update its bay price in Step 3.`,
+    });
+  };
+
+  const linkedRefs = String(leadRef || "").split(",").map((ref) => ref.trim()).filter(Boolean);
+  const mainLead = findLinkedLead(leads, linkedRefs[0], customerName, getLeadSr);
+  const mainRfqDifferences =
+    mainLead && matchProductType(mainLead["Product Type"]) !== "Service"
+      ? rfqDifferences(rfqInputs, readQuotationRfq(mainLead).inputs)
+      : [];
+  const useMainRfqValues = () => {
+    const patch = Object.fromEntries(mainRfqDifferences.map(({ key, value }) => [key, value]));
+    setRfqInputs({ ...rfqInputs, ...patch });
+    if ("hoistMake" in patch) setTechRefOptions((prev) => ({ ...prev, hoistOption: "" }));
+    syncProductSpecsAndItems(patch);
+  };
+
+  const renderRfqDifferences = (ref, differences, onUse) =>
+    differences.length > 0 && (
+      <div role="status" style={{
+        display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px", margin: "8px 0",
+        padding: "8px 10px", borderRadius: "8px", border: "1px solid #fcd34d", background: "#fef3c7",
+        color: "#92400e", fontSize: "12.5px",
+      }}>
+        <span>
+          <strong>{ref} RFQ now says:</strong>{" "}
+          {differences.map(({ label, rfq }) => `${label} ${rfq}`).join(" · ")}
+        </span>
+        <button type="button" className="btn-secondary" style={{ fontSize: "12px", padding: "4px 10px" }} onClick={onUse}>
+          Use RFQ values
+        </button>
+      </div>
+    );
 
   const handleRunCostingCalculator = () => {
     const isDG = productType.includes("DGEOT");
@@ -2161,7 +2357,7 @@ export default function QuotationBuilder({
         );
       }
       if (productType === "Service") setServiceLeadId(lead.id || "");
-      if (lead.Sr) setLeadRef(`LEAD-${lead.Sr}`);
+      if (lead.Sr && refTokens.length < 2) setLeadRef(`LEAD-${lead.Sr}`);
       setLeads((previous) =>
         previous.some((entry) => entry.id === lead.id)
           ? previous.map((entry) => (entry.id === lead.id ? lead : entry))
@@ -2256,45 +2452,38 @@ export default function QuotationBuilder({
       value: specValues?.[row.key] || row.value,
     }));
     let matchedRate = null;
+    let mergedCalc = null;
     if (!isHoist && isTechRefSupportedProduct(matchedProduct)) {
       const refMake = ["Carlstahl", "Malgudi"].includes(inputs.hoistMake)
         ? inputs.hoistMake
         : calcHoistMake || "Carlstahl";
-      const refRes = buildTechRefResult({
-        type: matchedProduct,
-        cap: inputs.cap,
-        span: inputs.span,
-        hol: inputs.hol,
-        bay: inputs.bay,
-        qty: inputs.qty,
-        hoistMake: refMake,
-        rotation: specValues?.Rotation || specValues?.["Rotation Drive"] || "",
-      });
-      if (refRes) {
-        mergedSpecs = refRes.specs.map((row) => ({
-          ...row,
-          value: technicalValue(specValues?.[row.key] || row.value || ""),
-        }));
-      }
-      if (
-        (matchedProduct.includes("SGEOT") || matchedProduct.includes("DGEOT")) &&
-        Number(inputs.cap) > 0 &&
-        Number(inputs.span) > 0 &&
-        Number(inputs.hol) > 0
-      ) {
-        const eotCalc = calculateEotCosting({
-          isDoubleGirder: matchedProduct.includes("DGEOT"),
-          capacity: inputs.cap,
-          span: inputs.span,
-          hol: inputs.hol,
-          bayLength: inputs.bay,
+      if (/EOT/.test(matchedProduct)) {
+        mergedCalc = {
+          ...getMergedCalc({}),
+          ...inputs,
+          type: matchedProduct,
           qty: Number(inputs.qty) > 0 ? Number(inputs.qty) : 1,
           hoistMake: refMake,
-          ...getEotCostingOptions(),
+        };
+        mergedSpecs = buildMergedSpecs(mergedCalc);
+        matchedRate = computeMergedCosting(mergedCalc)?.craneUnitSellingPrice ?? null;
+      } else {
+        const refRes = buildTechRefResult({
+          type: matchedProduct,
+          cap: inputs.cap,
+          span: inputs.span,
+          hol: inputs.hol,
+          bay: inputs.bay,
+          qty: inputs.qty,
+          hoistMake: refMake,
+          rotation: specValues?.Rotation || specValues?.["Rotation Drive"] || "",
+          options: { ...techRefOptions, hoistOption: "" },
         });
-        matchedRate = eotCalc?.craneUnitSellingPrice ?? null;
-        if (eotCalc?.lineItems) {
-          mergedSpecs = specsWithEotScope(mergedSpecs, eotCalc.lineItems);
+        if (refRes) {
+          mergedSpecs = refRes.specs.map((row) => ({
+            ...row,
+            value: technicalValue(specValues?.[row.key] || row.value || ""),
+          }));
         }
       }
     }
@@ -2319,31 +2508,17 @@ export default function QuotationBuilder({
       }
     }
     const qty = Number(inputs.qty) > 0 ? Number(inputs.qty) : 1;
-    const title = `${matchedProduct}${inputs.cap ? ` - ${inputs.cap}T` : ""} (${nextRef})`;
+    const title = mergedTitle(matchedProduct, inputs.cap, nextRef);
     addTechnicalSheets({
       title,
+      rfqRef: nextRef,
       kind: isHoist ? "hoist" : "inquiry",
       rate: matchedRate,
       qty,
+      ...(mergedCalc ? { calc: mergedCalc } : {}),
       specs: mergedSpecs,
     });
-    setItems((prev) => [
-      ...prev,
-      {
-        itemName: `Supply of ${title}`,
-        description: [
-          inputs.cap ? `SWL: ${inputs.cap}T` : "",
-          inputs.span ? `Span: ${inputs.span}m` : "",
-          inputs.hol ? `HOL: ${inputs.hol}m` : "",
-          Number(inputs.bay) > 0 ? `Bay: ${inputs.bay}m` : "",
-        ]
-          .filter(Boolean)
-          .join(" | "),
-        quantity: qty,
-        unit: "NOS",
-        unitPrice: matchedRate || 0,
-      },
-    ]);
+    replaceMergedRows(nextRef, [mergedCraneRow(title, nextRef, { ...inputs, qty }, matchedRate)]);
     setStatusMessage({
       type: "info",
       text: `✅ Merged inquiry #${srVal} (${matchedProduct}) into this quotation alongside ${existingRefs[0] || "primary inquiry"}.`,
@@ -5276,8 +5451,34 @@ export default function QuotationBuilder({
   const pendingEotWorking =
     priceMode === "single" &&
     (!items.length || items === generatedEotItems.current)
-      ? liveEotWorking
+      ? liveEotWorking && {
+          ...liveEotWorking,
+          lineItems: [...liveEotWorking.lineItems, ...mergedRows],
+        }
       : null;
+
+  const costingSheets = additionalTechnicalSheets.filter(
+    (sheet) => mergedRef(sheet) && mergedInputs(sheet).type,
+  );
+  // When the main product has no EOT calculator, the merged EOT crane is the only one to calculate.
+  const costingSheet =
+    costingSheets.find((sheet) => mergedRef(sheet) === costingRfqRef) ||
+    (isEotSelected ? null : costingSheets[0]) ||
+    null;
+  const mergedCalc = costingSheet && getMergedCalc(costingSheet);
+  const mergedCosting = step === 2 && mergedCalc ? computeMergedCosting(mergedCalc) : null;
+  const mergedWorking = mergedCosting && {
+    rows: eotWorkingRows(mergedCosting.lineItems, { span: mergedCalc.span, hol: mergedCalc.hol, bayLength: mergedCalc.bay }),
+    total: mergedCosting.summary.projectCostWithMargin,
+    unitPrice: mergedCosting.craneUnitSellingPrice,
+    craneWeightTon: mergedCosting.craneWeightTon,
+    wheelLoadTon: mergedCosting.wheelLoadTon,
+  };
+  const priceKey = (rows) => JSON.stringify(rows.map((row) => [row.itemName, row.quantity, row.unitPrice]));
+  const mergedPriceOutdated =
+    mergedCosting !== null &&
+    priceKey(mergedPriceRows(costingSheet, mergedCalc, mergedCosting)) !==
+      priceKey(items.filter((item) => isRowOf(item, mergedRef(costingSheet))));
 
   // Keep user-entered notes separate so reopening a draft never duplicates the generated list.
   const generatedSchedule = isEotSelected && priceMode === "single" &&
@@ -5643,6 +5844,29 @@ export default function QuotationBuilder({
     ) : (
       <strong>{companyName}</strong>
     );
+
+  useLayoutEffect(() => {
+    if (step !== 4 || priceMode !== "multi" || !printSheetRef.current) return undefined;
+    let active = true;
+    const measure = () => {
+      if (!active || !printSheetRef.current) return;
+      const next = measureBayPages(printSheetRef.current);
+      setBayPageSizes((prev) => (prev.join() === next.join() ? prev : next));
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+    const pending = [...printSheetRef.current.querySelectorAll(".print-bay-page img")].filter((img) => !img.complete);
+    pending.forEach((img) => img.addEventListener("load", measure));
+    return () => {
+      active = false;
+      pending.forEach((img) => img.removeEventListener("load", measure));
+    };
+  }, [
+    step, priceMode, areaSections, customColumns, commercialScreenshotUrl, signatureImageUrl,
+    previewData.supplierScope, previewData.customerScope, previewData.discountAmount,
+    previewData.packingForwarding, previewData.gstAmount,
+    signaturePages, signatureAllPages, salesSignoffPages, salesSignoffAllPages,
+  ]);
 
   const renderCommercialLetterhead = () => (
     <div className="print-letterhead print-letterhead-compact">
@@ -6539,10 +6763,7 @@ export default function QuotationBuilder({
                   .filter(Boolean);
                 const linkedLeads = refs
                   .map((ref) => {
-                    const srNum = ref.replace(/^LEAD-/i, "").trim();
-                    return (
-                      leads.find((l) => String(getLeadSr(l)) === srNum) || null
-                    );
+                    return findLinkedLead(leads, ref, customerName, getLeadSr);
                   })
                   .filter(Boolean);
                 return (
@@ -7070,6 +7291,8 @@ export default function QuotationBuilder({
                   </div>
                 </div>
 
+                {renderRfqDifferences(linkedRefs[0], mainRfqDifferences, useMainRfqValues)}
+
                 {additionalTechnicalSheets.length > 0 && (
                   <div
                     style={{
@@ -7088,10 +7311,46 @@ export default function QuotationBuilder({
                         color: "var(--link-ink)",
                       }}
                     >
-                      📑 Additional / Merged RFQ Parameters (
-                      {additionalTechnicalSheets.length}) — Editable
+                      📑{" "}
+                      {[
+                        mergedRefs.length && `Additional RFQs (${mergedRefs.length})`,
+                        additionalTechnicalSheets.length > mergedRefs.length &&
+                          `Technical Sheets (${additionalTechnicalSheets.length - mergedRefs.length})`,
+                      ]
+                        .filter(Boolean)
+                        .join(" and ")}{" "}
+                      — Editable
                     </div>
                     {additionalTechnicalSheets.map((sheet, sIdx) => {
+                      const sheetRef = mergedRef(sheet);
+                      const rfqNumber =
+                        additionalTechnicalSheets.slice(0, sIdx + 1).filter(mergedRef).length + 1;
+                      const isMergedEot = Boolean(sheetRef) && Boolean(mergedInputs(sheet).type);
+                      const calc = isMergedEot ? getMergedCalc(sheet) : null;
+                      const sheetLead = isMergedEot
+                        ? findLinkedLead(leads, sheetRef, customerName, getLeadSr)
+                        : null;
+                      const differences = sheetLead
+                        ? rfqDifferences(calc, readQuotationRfq(sheetLead).inputs)
+                        : [];
+                      const calcField = (key, label) => (
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="form-label">{label}</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            className="input-field"
+                            aria-label={`${sheetRef} ${label}`}
+                            value={calc[key]}
+                            onChange={(e) =>
+                              updateMergedRfq(sheetRef, {
+                                [key]: e.target.value === "" ? "" : Number(e.target.value),
+                              })
+                            }
+                          />
+                        </div>
+                      );
                       const getSpecVal = (regex) =>
                         (sheet.specs || []).find((r) => regex.test(r.key))
                           ?.value || "";
@@ -7127,7 +7386,7 @@ export default function QuotationBuilder({
                             }}
                           >
                             <strong style={{ fontSize: "12.5px" }}>
-                              RFQ #{sIdx + 2}: {sheet.title}
+                              {sheetRef ? `RFQ #${rfqNumber}` : "Technical sheet"}: {sheet.title}
                             </strong>
                             <button
                               type="button"
@@ -7164,11 +7423,35 @@ export default function QuotationBuilder({
                                 onChange={(e) =>
                                   updateTechnicalSheet(sIdx, (cur) => ({
                                     ...cur,
+                                    rfqRef: mergedRef(cur),
                                     title: e.target.value,
                                   }))
                                 }
                               />
                             </div>
+                            {calc ? (
+                              <>
+                                {calcField("cap", "Capacity / SWL (Tons)")}
+                                {calcField("hol", "Height of Lift — HOL (M)")}
+                                {calcField("span", "Span (M)")}
+                                {calcField("bay", "Bay / Travel Length (M)")}
+                                {calcField("qty", "Quantity (Nos)")}
+                                <div className="form-group" style={{ marginBottom: 0 }}>
+                                  <label className="form-label">Hoist Make</label>
+                                  <select
+                                    className="select-field"
+                                    aria-label={`${sheetRef} Hoist Make`}
+                                    value={calc.hoistMake}
+                                    onChange={(e) => updateMergedRfq(sheetRef, { hoistMake: e.target.value })}
+                                  >
+                                    <option value="">Select hoist make</option>
+                                    <option value="Carlstahl">Carlstahl Craftsman</option>
+                                    <option value="Malgudi">Malgudi Heavy Duty</option>
+                                  </select>
+                                </div>
+                              </>
+                            ) : (
+                              <>
                             <div
                               className="form-group"
                               style={{ marginBottom: 0 }}
@@ -7236,14 +7519,23 @@ export default function QuotationBuilder({
                               <label className="form-label">Make / Brand</label>
                               <input
                                 className="input-field"
-                                value={getSpecVal(/^make$/i)}
+                                value={getSpecVal(/^(hoist )?make$/i)}
                                 placeholder="e.g. Carl Stahl Craftsman"
                                 onChange={(e) =>
-                                  setSpecVal(/^make$/i, "Make", e.target.value)
+                                  setSpecVal(/^(hoist )?make$/i, "Make", e.target.value)
                                 }
                               />
                             </div>
+                              </>
+                            )}
                           </div>
+                          {calc &&
+                            renderRfqDifferences(sheetRef, differences, () =>
+                              updateMergedRfq(
+                                sheetRef,
+                                Object.fromEntries(differences.map(({ key, value }) => [key, value])),
+                              ),
+                            )}
                         </div>
                       );
                     })}
@@ -7337,8 +7629,49 @@ export default function QuotationBuilder({
                 </button>
               </div>
             </div>}
+            {costingSheets.length > 0 && isEotSelected && (
+              <div className="info-card" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }}>
+                <strong style={{ fontSize: "13px" }}>Calculate price for:</strong>
+                <div className="quote-mode-toggle" role="group" aria-label="RFQ to calculate" style={{ flexWrap: "wrap" }}>
+                  {[
+                    { ref: "", label: `RFQ #1 · ${[linkedRefs[0], `${productType.includes("DGEOT") ? "DG" : "SG"} EOT`, calcCap && `${calcCap}T`].filter(Boolean).join(" · ")}` },
+                    ...costingSheets.map((sheet) => {
+                      const calc = getMergedCalc(sheet);
+                      const ref = mergedRef(sheet);
+                      return {
+                        ref,
+                        label: `RFQ #${mergedRefs.indexOf(ref) + 2} · ${[ref, `${calc.type.includes("DGEOT") ? "DG" : "SG"} EOT`, calc.cap && `${calc.cap}T`].filter(Boolean).join(" · ")}`,
+                      };
+                    }),
+                  ].map(({ ref, label }) => {
+                    const active = ref === (costingSheet ? mergedRef(costingSheet) : "");
+                    return (
+                      <button key={ref || "main"} type="button" aria-pressed={active}
+                        className={`mode-pill ${active ? "active" : ""}`} onClick={() => setCostingRfqRef(ref)}>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {costingSheet && (
+              <MergedRfqCosting
+                key={mergedRef(costingSheet)}
+                rfqRef={mergedRef(costingSheet)}
+                calc={mergedCalc}
+                working={mergedWorking}
+                isMultiBay={priceMode !== "single"}
+                priceOutdated={mergedPriceOutdated}
+                sharedRunway={isEotSelected && (eotSupply.includeRail || eotSupply.includeBusbar)}
+                onChange={(patch) => updateMergedRfq(mergedRef(costingSheet), patch)}
+                onCalculate={() => calculateMergedRfq(costingSheet)}
+              />
+            )}
+
             {isEotSelected && (
-              <div className="info-card calc-card">
+              <div className="info-card calc-card" style={costingSheet ? { display: "none" } : undefined}>
                 <div className="card-head-row">
                   <h3 style={{ margin: 0 }}>
                     <button
@@ -11992,44 +12325,20 @@ export default function QuotationBuilder({
                 Array.isArray(areaSections) &&
                 areaSections.length > 0
               ) {
-                const bayChunks = [];
-                let curChunk = [];
-                let curWeight = 0;
-                const MAX_ROWS_PER_PAGE = 35;
-                areaSections.forEach((sec) => {
-                  const secWeight = (sec.rows?.length || 0) + 3;
-                  if (
-                    curChunk.length > 0 &&
-                    (curChunk.length >= 3 ||
-                      curWeight + secWeight > MAX_ROWS_PER_PAGE)
-                  ) {
-                    bayChunks.push(curChunk);
-                    curChunk = [];
-                    curWeight = 0;
-                  }
-                  curChunk.push(sec);
-                  curWeight += secWeight;
+                const measured =
+                  bayPageSizes.reduce((sum, count) => sum + count, 0) === areaSections.length;
+                let nextBay = 0;
+                const bayChunks = (measured ? bayPageSizes : [areaSections.length]).map((count) => {
+                  nextBay += count;
+                  return areaSections.slice(nextBay - count, nextBay);
                 });
-                if (curChunk.length > 0) bayChunks.push(curChunk);
-                // If the last chunk has multiple bays and won't leave room for Combined Total + Scope + Footer, shift only the last bay to a new page.
-                const lastChunk = bayChunks[bayChunks.length - 1];
-                if (lastChunk && lastChunk.length > 1) {
-                  const lastWeight = lastChunk.reduce(
-                    (s, sec) => s + (sec.rows?.length || 0) + 3,
-                    0,
-                  );
-                  if (lastWeight + 11 > 26) {
-                    const shiftedBay = lastChunk.pop();
-                    bayChunks.push([shiftedBay]);
-                  }
-                }
                 return bayChunks.map((chunk, chunkIdx) => {
                   const isFirst = chunkIdx === 0;
                   const isLast = chunkIdx === bayChunks.length - 1;
                   return (
                     <div
                       key={`multi-comm-${chunkIdx}`}
-                      className="print-commercial-page print-page-bordered"
+                      className="print-commercial-page print-bay-page print-page-bordered"
                     >
                       {renderCommercialLetterhead()}
                       <h4 style={{ marginTop: "6px" }}>
@@ -12195,7 +12504,7 @@ export default function QuotationBuilder({
                           );
                         })}
                         {isLast && (
-                          <table className="print-table">
+                          <table className="print-table print-bay-totals">
                             <tbody>
                               <tr className="print-project-cost">
                                 <td

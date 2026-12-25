@@ -357,14 +357,16 @@ export const GANTRY_ISMB_MASTER = {
 export const BUSBAR_MASTER = {
   'Silver Line': 1800,
   'Safe Lane': 1500,
-  'Crane Kit NBM': 1500
+  'Crane Kit NBM': 1500,
+  'Aluminium 200A': 3500
 };
 
 export const RAIL_MASTER = {
   '40 x 32': 1500,
   '40 x 30': 1500,
   '40 x 40': 1800,
-  '50 x 40': 1900
+  '50 x 40': 1900,
+  '50 x 50': 2500
 };
 
 export const CRANE_MOTOR_RATINGS_MASTER = [
@@ -638,7 +640,7 @@ export function computeEotCostingMaster(inputs, rates = DEFAULT_MASTER_RATES) {
   }
   if (inputs.supplyBusbar && runwayLen > 0) {
     optionAItems.push({
-      itemName: `Supply of bus bar 125A (${inputs.busbarMake})`,
+      itemName: `Supply of bus bar ${/200A/.test(inputs.busbarMake) ? '' : '125A '}(${inputs.busbarMake})`,
       description: `Shrouded DSL busbar for ${runwayLen}m runway`,
       quantity: runwayLen,
       unit: 'MTR',

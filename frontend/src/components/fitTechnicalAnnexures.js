@@ -38,7 +38,7 @@ function applyFit(page, step, prefix = 'technical') {
   page.style.removeProperty('zoom');
 }
 
-export function fitTechnicalAnnexures(source, target = source) {
+function createMeasurement(source) {
   const measurement = source.cloneNode(true);
   measurement.classList.add('quotation-pdf', 'quotation-measure');
   measurement.querySelectorAll('.no-print, .quotation-page-num').forEach((el) => el.remove());
@@ -51,8 +51,63 @@ export function fitTechnicalAnnexures(source, target = source) {
   });
 
   document.body.append(measurement);
+  return measurement;
+}
+
+const pageLimit = (266 * 96) / 25.4;
+
+// Groups bays into as few pages as possible. `tail` is the totals and scope, which must follow the last bay.
+export function packBays(bayHeights, { first, other, tail, limit }) {
+  const pages = [];
+  let used = 0;
+  bayHeights.forEach((height) => {
+    if (pages.length && used + height <= limit) {
+      pages[pages.length - 1] += 1;
+      used += height;
+    } else {
+      used = (pages.length ? other : first) + height;
+      pages.push(1);
+    }
+  });
+  const last = pages.length - 1;
+  if (last >= 0 && pages[last] > 1 && used + tail > limit) {
+    pages[last] -= 1;
+    pages.push(1);
+  }
+  return pages;
+}
+
+// Returns how many bays go on each price page, from their real printed heights.
+export function measureBayPages(source) {
+  const measurement = createMeasurement(source);
   try {
-    const pageLimit = (266 * 96) / 25.4;
+    const pages = [...measurement.querySelectorAll('.print-bay-page')];
+    if (!pages.length) return [];
+    pages.forEach((page) => applyFit(page, commercialFitSteps[2], 'commercial'));
+    const outerHeight = (el) => {
+      const style = getComputedStyle(el);
+      return el.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+    };
+    const total = (root, selector) =>
+      [...root.querySelectorAll(selector)].reduce((sum, el) => sum + outerHeight(el), 0);
+    const screenshot = total(pages[0], '.print-product-image-box');
+    const signoff = Math.max(...pages.map((page) => total(page, '.print-page-signature-wrap')));
+    const tail = total(measurement, '.print-bay-totals, .print-bay-page .print-scope-sections');
+    const frame =
+      pages[0].getBoundingClientRect().height -
+      total(pages[0], '.print-multi-area-table, .print-bay-totals, .print-scope-sections, .print-page-signature-wrap') -
+      screenshot +
+      signoff;
+    const bays = [...measurement.querySelectorAll('.print-bay-page .print-multi-area-table')].map(outerHeight);
+    return packBays(bays, { first: frame + screenshot, other: frame, tail, limit: pageLimit });
+  } finally {
+    measurement.remove();
+  }
+}
+
+export function fitTechnicalAnnexures(source, target = source) {
+  const measurement = createMeasurement(source);
+  try {
     const fitGroup = (selector, steps, prefix) => {
       const targetPages = target.querySelectorAll(selector);
       measurement.querySelectorAll(selector).forEach((page, index) => {

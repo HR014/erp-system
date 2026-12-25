@@ -70,13 +70,15 @@ export const RAIL_RATES = {
   '40x32 Square Bar': 1500,
   '40x40 Square Bar': 1800,
   '50x30 Square Bar': 1500,
-  '50x40 Square Bar': 1900
+  '50x40 Square Bar': 1900,
+  '50x50 Square Bar': 2500
 };
 
 export const BUSBAR_RATES = {
   'Silver Line (125A GI Shrouded)': 1800,
   'Safe Lane (125A GI Shrouded)': 1500,
-  'Crane Kit NBM (125A)': 1500
+  'Crane Kit NBM (125A)': 1500,
+  'Aluminium 200A (Shrouded)': 3500
 };
 
 // Hoist Price Matrix by Capacity (MT) and HOL (m)
@@ -335,12 +337,14 @@ export function calculateEotCosting({
     });
   }
 
+  const busbarAmps = busbarMake.match(/\d+A/)?.[0] || '125A';
+  const busbarMetal = /alumin/i.test(busbarMake) ? 'Aluminium' : 'GI';
   const suppliesBusbar = includeBusbar && bay > 0;
   const suppliesRail = includeRail && bay > 0;
   if (suppliesBusbar) {
     lineItems.push({
-      itemName: `Supply of Shrouded Bus Bar 125A (${busbarMake.split(' ')[0]})`,
-      description: `4-Pole GI Shrouded DSL Bus Bar along ${bay}m bay`,
+      itemName: `Supply of Shrouded Bus Bar ${busbarAmps} (${busbarMake.split(' ')[0]})`,
+      description: `4-Pole ${busbarMetal} Shrouded DSL Bus Bar along ${bay}m bay`,
       quantity: bay,
       unit: 'MTR',
       unitPrice: busbarRate
