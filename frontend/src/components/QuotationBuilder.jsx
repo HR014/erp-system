@@ -76,7 +76,7 @@ import {
 import { getJibDetailsText, getJibCostInputs, findJibItemIndex } from "../data/jibSummary";
 import JibCostPanel from "./JibCostPanel";
 import MergedRfqCosting from "./MergedRfqCosting";
-import { findLinkedLead, isRowOf, mergedInputs, mergedRef, mergedTitle, rfqDifferences } from "../data/mergedRfq";
+import { findLinkedLead, isRowOf, leadPatchFromQuotation, mergedInputs, mergedRef, mergedTitle, rfqDifferences, splitQuotationValue } from "../data/mergedRfq";
 
 const eotScopeItems = [
   {
@@ -416,6 +416,7 @@ export default function QuotationBuilder({
   const [additionalTechnicalSheets, setAdditionalTechnicalSheets] = useState(
     [],
   );
+  const [trackerUpdateRef, setTrackerUpdateRef] = useState("");
   const [costingRfqRef, setCostingRfqRef] = useState(""); // "" = main RFQ
   const [primaryTechnicalBay, setPrimaryTechnicalBay] = useState("");
   const [primaryTechnicalTab, setPrimaryTechnicalTab] = useState("");
@@ -2139,35 +2140,107 @@ export default function QuotationBuilder({
     });
   };
 
+  // Lead numbers of every RFQ in this quotation. Older saves kept only the first one in the reference box.
+  const getLeadNumbers = () => [
+    ...new Set(
+      [...String(leadRef || "").split(/[,;]+/), ...mergedRefs]
+        .map((ref) => ref.trim().replace(/^LEAD-/i, ""))
+        .filter((ref) => /^[0-9]+$/.test(ref)),
+    ),
+  ];
+
   const linkedRefs = String(leadRef || "").split(",").map((ref) => ref.trim()).filter(Boolean);
   const mainLead = findLinkedLead(leads, linkedRefs[0], customerName, getLeadSr);
-  const mainRfqDifferences =
-    mainLead && matchProductType(mainLead["Product Type"]) !== "Service"
-      ? rfqDifferences(rfqInputs, readQuotationRfq(mainLead).inputs)
-      : [];
+  const compareWithLead = (lead, current) => {
+    if (!lead || matchProductType(lead["Product Type"]) === "Service") return [];
+    return rfqDifferences(
+      current,
+      { ...readQuotationRfq(lead).inputs, type: matchProductType(lead["Product Type"]) },
+      Boolean(lead.rfqDetails?.[lead.rfqDetails.equipType]),
+    );
+  };
+  const mainRfqDifferences = compareWithLead(mainLead, { ...rfqInputs, type: productType });
   const useMainRfqValues = () => {
-    const patch = Object.fromEntries(mainRfqDifferences.map(({ key, value }) => [key, value]));
+    const patch = Object.fromEntries(
+      mainRfqDifferences
+        .filter(({ key, missing }) => !missing && key !== "type")
+        .map(({ key, value }) => [key, value]),
+    );
     setRfqInputs({ ...rfqInputs, ...patch });
     if ("hoistMake" in patch) setTechRefOptions((prev) => ({ ...prev, hoistOption: "" }));
     syncProductSpecsAndItems(patch);
   };
 
-  const renderRfqDifferences = (ref, differences, onUse) =>
-    differences.length > 0 && (
+  const updateLeadTracker = async (ref, lead, differences) => {
+    const changes = differences.filter(({ canSend }) => canSend);
+    setTrackerUpdateRef(ref);
+    try {
+      const response = await hubFetch(
+        `${hubApi}/leads/${encodeURIComponent(lead.id || getLeadSr(lead))}?year=${encodeURIComponent(lead.FY || "all")}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(leadPatchFromQuotation(lead, changes)),
+        },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.lead) throw new Error(body.error || `BI Hub HTTP ${response.status}`);
+      setLeads((previous) => previous.map((entry) => (entry === lead || (lead.id && entry.id === lead.id) ? body.lead : entry)));
+      setStatusMessage({
+        type: "info",
+        text: `✅ ${ref} updated in the lead tracker: ${changes.map(({ label, quote }) => `${label} ${quote}`).join(", ")}.`,
+      });
+    } catch (error) {
+      setStatusMessage({ type: "danger", text: `${ref} was not updated in the lead tracker. ${error.message}` });
+    } finally {
+      setTrackerUpdateRef("");
+    }
+  };
+
+  const renderRfqDifferences = (ref, lead, differences, onUse) => {
+    if (!differences.length) return null;
+    const canUse = differences.some(({ key, missing }) => !missing && (key !== "type" || ref !== linkedRefs[0]));
+    return (
       <div role="status" style={{
         display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px", margin: "8px 0",
         padding: "8px 10px", borderRadius: "8px", border: "1px solid #fcd34d", background: "#fef3c7",
         color: "#92400e", fontSize: "12.5px",
       }}>
         <span>
-          <strong>{ref} RFQ now says:</strong>{" "}
-          {differences.map(({ label, rfq }) => `${label} ${rfq}`).join(" · ")}
+          <strong>{ref} is different in the lead tracker:</strong>{" "}
+          {differences
+            .map(({ label, rfq, quote, missing }) => `${label} ${missing ? "blank" : rfq} (here ${quote.trim() || "blank"})`)
+            .join(" · ")}
         </span>
-        <button type="button" className="btn-secondary" style={{ fontSize: "12px", padding: "4px 10px" }} onClick={onUse}>
-          Use RFQ values
-        </button>
+        {differences.some(({ canSend }) => canSend) && (
+          <button type="button" className="btn-secondary" style={{ fontSize: "12px", padding: "4px 10px" }}
+            disabled={Boolean(trackerUpdateRef)} onClick={() => updateLeadTracker(ref, lead, differences)}>
+            {trackerUpdateRef === ref ? "Updating..." : "Update lead tracker"}
+          </button>
+        )}
+        {canUse && (
+          <button type="button" className="btn-secondary" style={{ fontSize: "12px", padding: "4px 10px" }} onClick={onUse}>
+            Use RFQ values here
+          </button>
+        )}
       </div>
     );
+  };
+
+  const renderMainRfqDifferences = () =>
+    renderRfqDifferences(linkedRefs[0], mainLead, mainRfqDifferences, useMainRfqValues);
+
+  const renderMergedRfqDifferences = (sheet) => {
+    const ref = mergedRef(sheet);
+    const lead = findLinkedLead(leads, ref, customerName, getLeadSr);
+    const differences = compareWithLead(lead, getMergedCalc(sheet));
+    return renderRfqDifferences(ref, lead, differences, () =>
+      updateMergedRfq(
+        ref,
+        Object.fromEntries(differences.filter(({ missing }) => !missing).map(({ key, value }) => [key, value])),
+      ),
+    );
+  };
 
   const handleRunCostingCalculator = () => {
     const isDG = productType.includes("DGEOT");
@@ -2219,10 +2292,7 @@ export default function QuotationBuilder({
             Number(quote.packingForwarding || 0),
         ) * 100,
       ) / 100;
-    const refTokens = String(leadRef || "")
-      .split(/[,;]+/)
-      .map((t) => t.replace(/^LEAD-/i, "").trim())
-      .filter((t) => /^[0-9]+$/.test(t));
+    const refTokens = getLeadNumbers();
     const ref = refTokens[0] || "";
     // Lead serials repeat by financial year. Match the stored service RFQ ID first.
     const stableId = quote.productType === "Service" && ref ? serviceLeadId : "";
@@ -2231,7 +2301,7 @@ export default function QuotationBuilder({
       leadsSource === "live"
         ? leads.find((lead) =>
             ref
-              ? getLeadSr(lead) === ref
+              ? lead === findLinkedLead(leads, ref, customerName, getLeadSr)
               : String(lead["Quotation No"] || "").trim() === quoteNo ||
                 (normCust && String(lead["Company Name"] || "").trim().toUpperCase() === normCust),
           )
@@ -2248,16 +2318,20 @@ export default function QuotationBuilder({
     )
       return true;
 
-    const statusFields = {
+    const { main: mainValue, others: otherValues } = splitQuotationValue(
+      quote.items || [],
+      Number(quote.subtotal || 0),
+      preGstValue,
+      refTokens.slice(1).map((sr) => `LEAD-${sr}`),
+    );
+    const leadStatusFields = (value) => ({
       "Inquiry Status": nextStatus,
       "Quotation No": quoteNo,
-      ...(preGstValue > 0
-        ? {
-            "Quotation Shared Value": preGstValue,
-            "Expected Order Value": preGstValue,
-          }
+      ...(value > 0
+        ? { "Quotation Shared Value": value, "Expected Order Value": value }
         : {}),
-    };
+    });
+    const statusFields = leadStatusFields(mainValue);
     if (stableId && !linkedLead) {
       // Never update a different year's lead or downgrade a status we could not check.
       return false;
@@ -2346,14 +2420,31 @@ export default function QuotationBuilder({
         return false;
       }
       if (refTokens.length > 1) {
+        // Match each extra RFQ by its own lead: numbers repeat every year, and a closed lead must stay closed.
+        const extraLeads = refTokens
+          .slice(1)
+          .map((sr) => ({ sr, lead: findLinkedLead(leads, sr, customerName, getLeadSr) }))
+          .filter(({ lead: extra }) => {
+            const status = String(extra?.["Inquiry Status"] || "").trim().toUpperCase();
+            return (
+              extra?.id &&
+              !/\b(?:WON|WIN|LOST|LOSS|CLOSED|PO RECEIVED)\b/.test(status) &&
+              !(nextStatus === "QUOTATION REQ." && status === "QUOTATION SHARED")
+            );
+          });
         await Promise.allSettled(
-          refTokens.slice(1).map((extraSr) =>
-            hubFetch(`${hubApi}/leads/${encodeURIComponent(extraSr)}?year=all`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(statusFields),
-            }),
-          ),
+          extraLeads.map(async ({ sr, lead: extra }) => {
+            const extraResponse = await hubFetch(
+              `${hubApi}/leads/${encodeURIComponent(extra.id)}?year=${encodeURIComponent(extra.FY || "all")}`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(leadStatusFields(otherValues[`LEAD-${sr}`])),
+              },
+            );
+            const { lead: saved } = await extraResponse.json();
+            if (saved) setLeads((previous) => previous.map((entry) => (entry.id === saved.id ? saved : entry)));
+          }),
         );
       }
       if (productType === "Service") setServiceLeadId(lead.id || "");
@@ -4778,10 +4869,7 @@ export default function QuotationBuilder({
     try {
       const fileName = `${String(quote.quoteNumber).replace(/[\\/:*?"<>|]/g, "_")}.pdf`;
       const pdfBase64 = await buildQuotationPdf(printSheetRef.current, fileName).outputPdf("datauristring");
-      const refTokens = String(leadRef || "")
-        .split(/[,;]+/)
-        .map((t) => t.replace(/^LEAD-/i, "").trim())
-        .filter((t) => /^[0-9]+$/.test(t));
+      const refTokens = getLeadNumbers();
       const preGstValue = Math.round(Math.max(0, Number(quote.subtotal || 0) - Number(quote.discountAmount || 0) + Number(quote.packingForwarding || 0)) * 100) / 100;
       const res = await hubFetch(`${hubApi}/quotations/save-pdf`, {
         method: "POST",
@@ -4792,7 +4880,8 @@ export default function QuotationBuilder({
           category: isService ? "SERVICE" : "SALES",
           leadIds: refTokens,
           quoteNo: quote.quoteNumber,
-          quotationSharedValue: preGstValue,
+          // With several RFQs each lead already has its own share of the value.
+          ...(refTokens.length < 2 ? { quotationSharedValue: preGstValue } : {}),
           customerName: quote.customerName || customerName,
         }),
       });
@@ -7291,7 +7380,7 @@ export default function QuotationBuilder({
                   </div>
                 </div>
 
-                {renderRfqDifferences(linkedRefs[0], mainRfqDifferences, useMainRfqValues)}
+                {renderMainRfqDifferences()}
 
                 {additionalTechnicalSheets.length > 0 && (
                   <div
@@ -7327,12 +7416,6 @@ export default function QuotationBuilder({
                         additionalTechnicalSheets.slice(0, sIdx + 1).filter(mergedRef).length + 1;
                       const isMergedEot = Boolean(sheetRef) && Boolean(mergedInputs(sheet).type);
                       const calc = isMergedEot ? getMergedCalc(sheet) : null;
-                      const sheetLead = isMergedEot
-                        ? findLinkedLead(leads, sheetRef, customerName, getLeadSr)
-                        : null;
-                      const differences = sheetLead
-                        ? rfqDifferences(calc, readQuotationRfq(sheetLead).inputs)
-                        : [];
                       const calcField = (key, label) => (
                         <div className="form-group" style={{ marginBottom: 0 }}>
                           <label className="form-label">{label}</label>
@@ -7529,13 +7612,7 @@ export default function QuotationBuilder({
                               </>
                             )}
                           </div>
-                          {calc &&
-                            renderRfqDifferences(sheetRef, differences, () =>
-                              updateMergedRfq(
-                                sheetRef,
-                                Object.fromEntries(differences.map(({ key, value }) => [key, value])),
-                              ),
-                            )}
+                          {calc && renderMergedRfqDifferences(sheet)}
                         </div>
                       );
                     })}
@@ -7656,6 +7733,8 @@ export default function QuotationBuilder({
               </div>
             )}
 
+            {isEotSelected && !costingSheet && renderMainRfqDifferences()}
+            {costingSheet && renderMergedRfqDifferences(costingSheet)}
             {costingSheet && (
               <MergedRfqCosting
                 key={mergedRef(costingSheet)}
