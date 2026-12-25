@@ -73,7 +73,8 @@ import {
   normalizeProductCategory,
   matchesProductFilter,
 } from "../data/craneTemplates";
-import { getJibDetailsText, findJibItemIndex } from "../data/jibSummary";
+import { getJibDetailsText, getJibCostInputs, findJibItemIndex } from "../data/jibSummary";
+import JibCostPanel from "./JibCostPanel";
 
 const eotScopeItems = [
   {
@@ -517,6 +518,8 @@ export default function QuotationBuilder({
   const [showCommPasteBox, setShowCommPasteBox] = useState(false);
   const [showScopePasteBox, setShowScopePasteBox] = useState(false);
   const [workingModal, setWorkingModal] = useState(null);
+  // Approximate jib price, worked out by the BI Hub from past quotations
+  const [jibCost, setJibCost] = useState({ data: null, error: "", loading: false });
   const [showDiagramInOffer, setShowDiagramInOffer] = useState(false);
   const SIGNATURE_STORAGE_KEY = "erp_quotation_signature_image";
   const [signatureImageUrl, setSignatureImageUrl] = useState(() => {
@@ -3435,6 +3438,26 @@ export default function QuotationBuilder({
       };
     }
     const tpl = CRANE_TEMPLATES[productType];
+    if (productType === "Jib Crane") {
+      const { data, error } = jibCost;
+      const [crane, installation, transport] = tpl.defaultItems;
+      const jibRows = [
+        [crane, data ? data.price : crane.unitPrice, Number(calcQty) || 1],
+        [installation, data ? data.installation : installation.unitPrice, 1],
+        [transport, data ? data.transport : transport.unitPrice, 1],
+      ].map(([it, unitPrice, qty]) => ({ description: it.itemName, qty, uom: it.unit, unitPrice }));
+      return {
+        isJib: true,
+        rows: jibCost.loading ? [] : jibRows,
+        structureWorking: null,
+        total: jibCost.loading ? 0 : jibRows.reduce((sum, r) => sum + r.qty * r.unitPrice, 0),
+        warning: error
+          ? `${error} Showing the standard default prices instead, which do not depend on this crane's size.`
+          : data?.outsideData
+            ? "Few or no past quotations are this size, so treat this price as a rough guess."
+            : "",
+      };
+    }
     const rows = (tpl?.defaultItems || []).map((it) => ({
       description: it.itemName,
       qty: it.quantity || 1,
@@ -5333,6 +5356,30 @@ export default function QuotationBuilder({
       sheets.map((sheet, i) => (i === index ? update(sheet) : sheet)),
     );
   };
+
+  const jibCostInputs = { ...getJibCostInputs(specs), ...workingModal?.jib };
+  const jibCostQuery =
+    workingModal && productType === "Jib Crane"
+      ? new URLSearchParams(jibCostInputs).toString()
+      : "";
+  useEffect(() => {
+    if (!jibCostQuery) return undefined;
+    let active = true;
+    setJibCost({ data: null, error: "", loading: true });
+    fetch(`${hubApi}/jib-cost-estimate?${jibCostQuery}`)
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.success) throw new Error(body.error || "The BI Hub could not estimate this price.");
+        if (active) setJibCost({ data: body, error: "", loading: false });
+      })
+      .catch((err) => {
+        const error = err instanceof TypeError ? "The BI Hub is not reachable." : err.message;
+        if (active) setJibCost({ data: null, error, loading: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, [jibCostQuery]);
 
   // Jib details fill the crane row's description in Step 3A and follow the technical
   // sheet until someone edits that box; what the box says is what gets printed.
@@ -9261,7 +9308,9 @@ export default function QuotationBuilder({
                       >
                         <h4 style={{ margin: 0 }}>
                           🧮 Standard Working Sheet ({productType} —{" "}
-                          {calcCap || 1}T × {calcSpan || 6}m)
+                          {preview.isJib
+                            ? `${jibCostInputs.capacityKg / 1000}T × ${jibCostInputs.span}m`
+                            : `${calcCap || 1}T × ${calcSpan || 6}m`})
                         </h4>
                         <button
                           type="button"
@@ -9272,7 +9321,15 @@ export default function QuotationBuilder({
                         </button>
                       </div>
 
-                      {preview.isKbk ? (
+                      {preview.isJib ? (
+                        <JibCostPanel
+                          inputs={jibCostInputs}
+                          state={jibCost}
+                          onChange={(change) =>
+                            setWorkingModal((m) => ({ ...m, jib: { ...m.jib, ...change } }))
+                          }
+                        />
+                      ) : preview.isKbk ? (
                         <>
                           <div
                             className="calc-checks"
