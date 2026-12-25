@@ -5439,17 +5439,14 @@ export default function QuotationBuilder({
     resolvedPreviewProduct === "Jib Crane"
       ? getJibSummary(previewTechnical.specs)
       : [];
-  const renderJibSummary = () =>
-    jibSummary.length > 0 && (
-      <div className="print-jib-summary">
-        {jibSummary.map(({ label, value }) => (
-          <div key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-    );
+  // Shown in small text under the crane's own line, not under installation or transport
+  const jibItemIndex = jibSummary.length
+    ? printCommercialItems.findIndex(
+        (it) =>
+          /jib/i.test(it.printName || "") &&
+          !/^(?:installation|erection|transport|commissioning)/i.test(it.printName || ""),
+      )
+    : -1;
   const isHoistPrint =
     resolvedPreviewProduct.includes("Wire Rope Hoist") ||
     resolvedPreviewProduct.includes("Chain Hoist");
@@ -11973,7 +11970,6 @@ export default function QuotationBuilder({
                         SCOPE &amp; COMMERCIAL PRICE SCHEDULE
                         {!isFirst ? " (Contd.)" : ""}
                       </h4>
-                      {isFirst && renderJibSummary()}
                       {isFirst && commercialScreenshotUrl && (
                         <div
                           className="print-product-image-box"
@@ -12241,7 +12237,6 @@ export default function QuotationBuilder({
                       SCOPE &amp; COMMERCIAL PRICE SCHEDULE
                       {!isFirst ? " (Contd.)" : ""}
                     </h4>
-                    {isFirst && renderJibSummary()}
                     {isFirst && commercialScreenshotUrl && (
                       <div
                         className="print-product-image-box"
@@ -12309,6 +12304,15 @@ export default function QuotationBuilder({
                                     }}
                                   >
                                     {it.description}
+                                  </div>
+                                )}
+                                {startIdx + idx === jibItemIndex && (
+                                  <div className="print-jib-details">
+                                    {jibSummary.map(({ label, value }) => (
+                                      <span key={label}>
+                                        {label}: {value}
+                                      </span>
+                                    ))}
                                   </div>
                                 )}
                               </td>

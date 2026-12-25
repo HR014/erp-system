@@ -22,9 +22,9 @@ const formatRotation = (angle, drive) => {
 export function getJibSummary(specs = []) {
   const list = Array.isArray(specs) ? specs : [];
   return [
-    ['Capacity (SWL)', formatCapacity(pick(list, 'Crane Capacity (SWL)', 'Capacity', 'Load Capacity'))],
-    ['Span / Arm Length', pick(list, 'Span / Outreach', 'Span / Arm Length', 'Span')],
-    ['Height of Lift (HOL)', pick(list, 'Height of Lift', 'Lifting Height', 'Height of Clear Lift')],
+    ['Capacity', formatCapacity(pick(list, 'Crane Capacity (SWL)', 'Capacity', 'Load Capacity'))],
+    ['Span', pick(list, 'Span / Outreach', 'Span / Arm Length', 'Span')],
+    ['HOL', pick(list, 'Height of Lift', 'Lifting Height', 'Height of Clear Lift')],
     ['Rotation', formatRotation(pick(list, 'Rotation', 'Rotation Angle'), pick(list, 'Rotation (Slewing)', 'Rotation Drive'))],
     ['Hoist Make', pick(list, 'Hoist Make')],
   ].filter(([, value]) => value).map(([label, value]) => ({ label, value }));
