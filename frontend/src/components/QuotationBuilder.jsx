@@ -10,7 +10,7 @@ import {
 } from "../data/commercialTableParser";
 import WorkingCostTable, { eotWorkingRows } from "./WorkingCostTable";
 import { fitTechnicalAnnexures } from "./fitTechnicalAnnexures";
-import { getHubApiBase, getHubPort, isErpDemoMode } from "../utils/hubConfig";
+import { getHubApiBase, getHubPort, hubFetch, openHubFile, isErpDemoMode } from "../utils/hubConfig";
 import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import html2pdf from "html2pdf.js";
@@ -267,7 +267,7 @@ export default function QuotationBuilder({
   const loadFolderQuotations = async () => {
     try {
       const isSvc = userSession?.role === "ROLE_SERVICE";
-      const res = await fetch(`${hubApi}/admin/quotation-folders/list?category=${isSvc ? "SERVICE" : "SALES"}`);
+      const res = await hubFetch(`${hubApi}/admin/quotation-folders/list?category=${isSvc ? "SERVICE" : "SALES"}`);
       const data = await res.json();
       if (res.ok && data.success) {
         setFolderQuotesInfo({ dir: data.dir || "", files: Array.isArray(data.files) ? data.files : [] });
@@ -285,7 +285,7 @@ export default function QuotationBuilder({
     let added = 0;
     try {
       for (const f of missingFiles) {
-        const pRes = await fetch(`${hubApi}/admin/quotation-folders/parse-file`, {
+        const pRes = await hubFetch(`${hubApi}/admin/quotation-folders/parse-file`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ fileName: f.fileName, category: isServiceRole ? "SERVICE" : "SALES" }),
@@ -1090,7 +1090,7 @@ export default function QuotationBuilder({
 
   const fetchSalesCompanies = async () => {
     try {
-      const res = await fetch(`${hubApi}/sales`);
+      const res = await hubFetch(`${hubApi}/sales`);
       if (res.ok) {
         const json = await res.json();
         const rows = Array.isArray(json) ? json : json.data || [];
@@ -1117,7 +1117,7 @@ export default function QuotationBuilder({
 
   const fetchHubLeads = async () => {
     try {
-      const res = await fetch(`${hubApi}/leads?${new URLSearchParams(window.location.search).has("serviceLead") ? "year=all&limit=100000" : "limit=5000"}`);
+      const res = await hubFetch(`${hubApi}/leads?${new URLSearchParams(window.location.search).has("serviceLead") ? "year=all&limit=100000" : "limit=5000"}`);
       if (res.ok) {
         const json = await res.json();
         if (json.data && json.data.length > 0) {
@@ -2086,13 +2086,13 @@ export default function QuotationBuilder({
         };
 
     try {
-      let response = await fetch(url, {
+      let response = await hubFetch(url, {
         method: leadId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       if (leadId && response.status === 404) {
-        response = await fetch(`${hubApi}/leads/${encodeURIComponent(leadId)}?year=all`, {
+        response = await hubFetch(`${hubApi}/leads/${encodeURIComponent(leadId)}?year=all`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(statusFields),
@@ -2101,7 +2101,7 @@ export default function QuotationBuilder({
       if (response.status === 404 && normCust) {
         const byName = leads.find((l) => String(l["Company Name"] || "").trim().toUpperCase() === normCust);
         if (byName) {
-          response = await fetch(`${hubApi}/leads/${encodeURIComponent(byName.id || getLeadSr(byName))}?year=all`, {
+          response = await hubFetch(`${hubApi}/leads/${encodeURIComponent(byName.id || getLeadSr(byName))}?year=all`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(statusFields),
@@ -2109,7 +2109,7 @@ export default function QuotationBuilder({
         }
       }
       if (response.status === 404) {
-        response = await fetch(`${hubApi}/leads`, {
+        response = await hubFetch(`${hubApi}/leads`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2129,7 +2129,7 @@ export default function QuotationBuilder({
       if (response.status === 409) {
         const dupInfo = await response.json().catch(() => ({}));
         if (dupInfo?.existingSr) {
-          response = await fetch(
+          response = await hubFetch(
             `${hubApi}/leads/${encodeURIComponent(dupInfo.existingSr)}?year=all`,
             {
               method: "PATCH",
@@ -2152,7 +2152,7 @@ export default function QuotationBuilder({
       if (refTokens.length > 1) {
         await Promise.allSettled(
           refTokens.slice(1).map((extraSr) =>
-            fetch(`${hubApi}/leads/${encodeURIComponent(extraSr)}?year=all`, {
+            hubFetch(`${hubApi}/leads/${encodeURIComponent(extraSr)}?year=all`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(statusFields),
@@ -4608,7 +4608,7 @@ export default function QuotationBuilder({
         .map((t) => t.replace(/^LEAD-/i, "").trim())
         .filter((t) => /^[0-9]+$/.test(t));
       const preGstValue = Math.round(Math.max(0, Number(quote.subtotal || 0) - Number(quote.discountAmount || 0) + Number(quote.packingForwarding || 0)) * 100) / 100;
-      const res = await fetch(`${hubApi}/quotations/save-pdf`, {
+      const res = await hubFetch(`${hubApi}/quotations/save-pdf`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -4649,7 +4649,7 @@ export default function QuotationBuilder({
         r.onerror = () => reject(new Error("Read failed"));
         r.readAsDataURL(file);
       });
-      const res = await fetch(`${hubApi}/admin/quotation-folders/parse-upload`, {
+      const res = await hubFetch(`${hubApi}/admin/quotation-folders/parse-upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fileName: file.name, dataUrl }),
@@ -5366,7 +5366,7 @@ export default function QuotationBuilder({
     if (!jibCostQuery) return undefined;
     let active = true;
     setJibCost({ data: null, error: "", loading: true });
-    fetch(`${hubApi}/jib-cost-estimate?${jibCostQuery}`)
+    hubFetch(`${hubApi}/jib-cost-estimate?${jibCostQuery}`)
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.success) throw new Error(body.error || "The BI Hub could not estimate this price.");
@@ -12874,16 +12874,15 @@ export default function QuotationBuilder({
                           );
                           if (!folderMatch) return null;
                           return (
-                            <a
-                              href={`${hubApi}/admin/quotation-folders/view?fileName=${encodeURIComponent(folderMatch.fileName)}&category=${isServiceRole ? "SERVICE" : "SALES"}`}
-                              target="_blank"
-                              rel="noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => openHubFile(`${hubApi}/admin/quotation-folders/view?fileName=${encodeURIComponent(folderMatch.fileName)}&category=${isServiceRole ? "SERVICE" : "SALES"}`)}
                               className="btn-secondary"
-                              style={{ marginLeft: "6px", textDecoration: "none", display: "inline-block" }}
+                              style={{ marginLeft: "6px" }}
                               title={`Open original PDF: ${folderMatch.fileName}`}
                             >
                               📄 PDF
-                            </a>
+                            </button>
                           );
                         })()}
                         <button

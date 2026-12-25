@@ -12,7 +12,7 @@ import {
   computeKbkCostingSheet
 } from '../data/eotCostingMaster';
 import { parseCapacityTon } from '../data/craneTemplates';
-import { getHubApiBase } from '../utils/hubConfig';
+import { getHubApiBase, hubFetch } from '../utils/hubConfig';
 
 const formatINR = (num) =>
   new Intl.NumberFormat('en-IN', {
@@ -116,7 +116,7 @@ export default function CostingEngine({ userSession, onPushToQuotation }) {
   });
 
   useEffect(() => {
-    fetch(`${hubApi}/leads?limit=5000`)
+    hubFetch(`${hubApi}/leads?limit=5000`)
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (json?.data?.length) setLeads(json.data);

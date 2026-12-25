@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getHubApiBase } from '../utils/hubConfig';
+import { getHubApiBase, hubFetch } from '../utils/hubConfig';
 
 const API_BASE = '/api';
 
@@ -47,7 +47,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
 
   const loadQuotationFolders = useCallback(async () => {
     try {
-      const res = await fetch(`${hubApiBase}/admin/quotation-folders`);
+      const res = await hubFetch(`${hubApiBase}/admin/quotation-folders`);
       const data = await res.json();
       if (res.ok && data.success) {
         setSalesQuotDir(data.salesQuotationDir || '');
@@ -61,7 +61,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
     e.preventDefault();
     setQuotFolderMsg('Saving folder paths...');
     try {
-      const res = await fetch(`${hubApiBase}/admin/quotation-folders`, {
+      const res = await hubFetch(`${hubApiBase}/admin/quotation-folders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ salesQuotationDir: salesQuotDir.trim(), serviceQuotationDir: serviceQuotDir.trim() })
@@ -78,7 +78,7 @@ export default function AdminApprovalsPanel({ userSession, onPendingCountChange 
   const syncOfflineQuotationFolders = async () => {
     setQuotFolderMsg('⏳ Syncing offline PDFs from Sales & Service folders...');
     try {
-      const res = await fetch(`${hubApiBase}/admin/quotation-folders/sync`, { method: 'POST' });
+      const res = await hubFetch(`${hubApiBase}/admin/quotation-folders/sync`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Sync failed');
       setQuotFolderMsg(`✅ Scanned ${data.scanned} PDFs and linked ${data.linked} lead(s) in BI Hub.`);

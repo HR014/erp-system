@@ -6,7 +6,7 @@ import { formatDisplayDate, normalizeProductCategory, matchesProductFilter } fro
 import CostingEngine from "./CostingEngine";
 import AdminApprovalsPanel from "./AdminApprovalsPanel";
 import CompanySettings from "./CompanySettings";
-import { getHubOrigin, getHubApiBase, isErpDemoMode } from "../utils/hubConfig";
+import { getHubOrigin, getHubApiBase, hubFetch, isErpDemoMode } from "../utils/hubConfig";
 
 export default function DashboardView({
   userSession,
@@ -177,7 +177,7 @@ export default function DashboardView({
         r.readAsDataURL(file);
       });
       const hubApi = getHubApiBase();
-      const res = await fetch(`${hubApi}/rfq/upload-parse`, {
+      const res = await hubFetch(`${hubApi}/rfq/upload-parse`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fileName: file.name, dataUrl }),
@@ -376,9 +376,7 @@ export default function DashboardView({
         })),
       );
 
-    fetch(new URL("/api/leads", hubUrl).href, {
-      headers: { "x-hub-user": "admin" },
-    })
+    hubFetch(new URL("/api/leads", hubUrl).href)
       .then((r) => (r.ok ? r.json() : []))
       .then((leadsData) => {
         const arr = Array.isArray(leadsData)
