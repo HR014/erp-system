@@ -2187,23 +2187,6 @@ body {
   print-color-adjust: exact;
 }
 
-.print-jib-details {
-  margin-top: 2px;
-  font-size: 10.5px;
-  line-height: 1.4;
-  color: #4b5563;
-}
-
-.print-jib-details span {
-  display: inline-block;
-}
-
-.print-jib-details span:not(:last-child)::after {
-  content: "|";
-  margin: 0 6px;
-  color: #9ca3af;
-}
-
 .print-commercial-page .print-project-cost td {
   background: #e0f1d8;
   print-color-adjust: exact;

@@ -1,5 +1,4 @@
-// Key jib crane details for the commercial page, read from the technical sheet
-// so both pages always show the same values.
+// Key jib crane details for the price schedule, read from the technical sheet.
 const pick = (specs, ...keys) => {
   for (const key of keys) {
     const value = String(specs.find((s) => String(s.key || '').trim().toLowerCase() === key.toLowerCase())?.value ?? '').trim();
@@ -19,7 +18,7 @@ const formatRotation = (angle, drive) => {
   return [degrees, mode].filter(Boolean).join(' ');
 };
 
-export function getJibSummary(specs = []) {
+export function getJibDetailsText(specs = []) {
   const list = Array.isArray(specs) ? specs : [];
   return [
     ['Capacity', formatCapacity(pick(list, 'Crane Capacity (SWL)', 'Capacity', 'Load Capacity'))],
@@ -27,5 +26,11 @@ export function getJibSummary(specs = []) {
     ['HOL', pick(list, 'Height of Lift', 'Lifting Height', 'Height of Clear Lift')],
     ['Rotation', formatRotation(pick(list, 'Rotation', 'Rotation Angle'), pick(list, 'Rotation (Slewing)', 'Rotation Drive'))],
     ['Hoist Make', pick(list, 'Hoist Make')],
-  ].filter(([, value]) => value).map(([label, value]) => ({ label, value }));
+  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(' | ');
+}
+
+// The crane's own line, not installation or transport. -1 when there is none.
+export function findJibItemIndex(items = []) {
+  return items.findIndex(({ itemName }) =>
+    /jib/i.test(itemName || '') && !/^(?:installation|erection|transport|commissioning)/i.test(itemName || ''));
 }

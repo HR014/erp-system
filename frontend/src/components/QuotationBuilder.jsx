@@ -73,7 +73,7 @@ import {
   normalizeProductCategory,
   matchesProductFilter,
 } from "../data/craneTemplates";
-import { getJibSummary } from "../data/jibSummary";
+import { getJibDetailsText, findJibItemIndex } from "../data/jibSummary";
 
 const eotScopeItems = [
   {
@@ -2391,6 +2391,7 @@ export default function QuotationBuilder({
       ...updated[idx],
       [field]:
         field === "quantity" || field === "unitPrice" ? Number(value) : value,
+      ...(field === "description" ? { descriptionEdited: true } : {}),
     };
     setItems(updated);
   };
@@ -5333,6 +5334,26 @@ export default function QuotationBuilder({
     );
   };
 
+  // Jib details fill the crane row's description in Step 3A and follow the technical
+  // sheet until someone edits that box; what the box says is what gets printed.
+  const lastJibDetails = useRef("");
+  const jibDetailsText =
+    productType === "Jib Crane" ? getJibDetailsText(specs) : "";
+  useEffect(() => {
+    const idx = jibDetailsText ? findJibItemIndex(items) : -1;
+    if (idx < 0) return;
+    const current = String(items[idx].description || "").trim();
+    const isAutoText = !current || current === lastJibDetails.current;
+    if (current !== jibDetailsText && isAutoText && !items[idx].descriptionEdited) {
+      setItems((rows) =>
+        rows.map((row, i) =>
+          i === idx ? { ...row, description: jibDetailsText } : row,
+        ),
+      );
+    }
+    lastJibDetails.current = jibDetailsText;
+  }, [jibDetailsText, items]);
+
   // Live preview object for Step 4 (always reflects latest edits in Steps 1-3, even after saving a draft)
   const previewData = {
     ...(savedQuoteRecord || {}),
@@ -5435,18 +5456,6 @@ export default function QuotationBuilder({
     ...previewTechnical.additionalSheets,
   ];
   const resolvedPreviewProduct = resolveSavedProduct(previewData);
-  const jibSummary =
-    resolvedPreviewProduct === "Jib Crane"
-      ? getJibSummary(previewTechnical.specs)
-      : [];
-  // Shown in small text under the crane's own line, not under installation or transport
-  const jibItemIndex = jibSummary.length
-    ? printCommercialItems.findIndex(
-        (it) =>
-          /jib/i.test(it.printName || "") &&
-          !/^(?:installation|erection|transport|commissioning)/i.test(it.printName || ""),
-      )
-    : -1;
   const isHoistPrint =
     resolvedPreviewProduct.includes("Wire Rope Hoist") ||
     resolvedPreviewProduct.includes("Chain Hoist");
@@ -12304,15 +12313,6 @@ export default function QuotationBuilder({
                                     }}
                                   >
                                     {it.description}
-                                  </div>
-                                )}
-                                {startIdx + idx === jibItemIndex && (
-                                  <div className="print-jib-details">
-                                    {jibSummary.map(({ label, value }) => (
-                                      <span key={label}>
-                                        {label}: {value}
-                                      </span>
-                                    ))}
                                   </div>
                                 )}
                               </td>
