@@ -2,6 +2,8 @@
 // Built from MALGUDI CRANES – TECHNICAL SHEET REFERENCE workbook.
 // Hoist-only technical sheets are intentionally NOT handled here.
 
+import { getClhd10LiftData } from './clhdCrab.js';
+
 export const TECH_REF_SETTINGS = {
   eta: 0.85,
   mu: 0.012,
@@ -152,7 +154,7 @@ export const HOIST_DB = [
   // CS-CRAB (Carl Stahl DG crab CLHD)
   { option: 'CS-CRAB', capacity: 5, make: 'Carl Stahl Craftsman', model: 'CLHD 05', hoistType: 'DG crab – wire rope', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 7.5, motorText: '7.5 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '', hoistWtKg: 1200, headroomMm: null },
   { option: 'CS-CRAB', capacity: 7.5, make: 'Carl Stahl Craftsman', model: 'CLHD 07', hoistType: 'DG crab – wire rope', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 7.5, motorText: '', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '', hoistWtKg: 1600, headroomMm: null },
-  { option: 'CS-CRAB', capacity: 10, make: 'Carl Stahl Craftsman', model: 'CLHD 10', hoistType: 'DG crab – wire rope', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 9.2, motorText: '9.2 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.55 kW x 2 Nos.', hoistWtKg: 2000, headroomMm: null },
+  { option: 'CS-CRAB', capacity: 10, make: 'Carl Stahl Craftsman', model: 'CLHD 10', hoistType: 'DG crab – wire rope', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 9.2, motorText: '9.2 kW', ropeOrChain: 'Wire rope 11 mm', ropeDiaMm: 11, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.55 kW x 2 Nos.', ctWheelDia: 125, wheelBaseMm: 1000, hoistWtKg: 2000, headroomMm: 400 },
   { option: 'CS-CRAB', capacity: 15, make: 'Carl Stahl Craftsman', model: 'CLHD 15', hoistType: 'DG crab – wire rope', mainSpeed: 4.7, microSpeed: 1.2, motorKw: 15.0, motorText: '15 kW', ropeOrChain: 'Wire rope 14 mm', ropeDiaMm: 14, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '0.75 kW x 2 Nos.', hoistWtKg: 2800, headroomMm: null },
   { option: 'CS-CRAB', capacity: 20, make: 'Carl Stahl Craftsman', model: 'CLHD 20', hoistType: 'DG crab – wire rope', mainSpeed: 4.0, microSpeed: 1.0, motorKw: 18.5, motorText: '', ropeOrChain: 'Wire rope 16 mm', ropeDiaMm: 16, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '', hoistWtKg: 3600, headroomMm: null },
   { option: 'CS-CRAB', capacity: 25, make: 'Carl Stahl Craftsman', model: 'CLHD 25', hoistType: 'DG crab – wire rope', mainSpeed: 3.5, microSpeed: 0.9, motorKw: 18.5, motorText: '', ropeOrChain: 'Wire rope 18 mm', ropeDiaMm: 18, falls: 4, reeving: '4/1', ctSpeed: '5~20 m/min', ctMotor: '', hoistWtKg: 4300, headroomMm: null },
@@ -379,7 +381,11 @@ function generateEotTechnicalSheet({
   const ctMotorStr = hoist?.ctMotor || ref?.ctMotorDefault || '0.37 kW x 1 Nos.';
   const ctWheelDia = hoist?.ctWheelDia ?? ref?.ctWheelDia ?? 100;
   const ctWheelbaseMm = hoist?.wheelBaseMm || ref?.ctWheelbaseMm || null;
-  const headroomStr = hoist?.headroomMm ? `${hoist.headroomMm} mm` : 'TBC (as per hoist GA)';
+  // Data sheet values for display; hoistWtKg above stays the design weight for crane weight and wheel load
+  const clhd = hoist?.model === 'CLHD 10' ? getClhd10LiftData(lift) : null;
+  const headroomStr = hoist?.headroomMm
+    ? `${hoist.headroomMm} mm${clhd ? ' (CT rail to hook)' : ''}`
+    : 'TBC (as per hoist GA)';
 
   const typeLabel = isDoubleGirder ? `DG EOT Crane of ${cap} MT` : `SG EOT Crane ${cap} MT`;
   const specs = [
@@ -411,12 +417,21 @@ function generateEotTechnicalSheet({
     { key: 'No. of Falls', value: hoist ? `${hoist.reeving} reeving` : '4/1 reeving', group: 'Hoisting Unit' },
     { key: 'Overload Protection', value: 'Included', group: 'Hoisting Unit' },
     { key: 'Headroom', value: headroomStr, group: 'Hoisting Unit' },
+    ...(clhd ? [
+      { key: 'Hook Displacement (I)', value: clhd.hookDisplacement, group: 'Hoisting Unit' },
+      { key: 'Hook Centre to CT Rail (H)', value: clhd.hookToRail, group: 'Hoisting Unit' },
+      { key: 'Hoist Weight', value: clhd.weight, group: 'Hoisting Unit' },
+    ] : []),
 
     { key: 'CT Speed Type', value: 'Two speed / VFD', group: 'Cross Travel Unit' },
     { key: 'C.T. Speed', value: ctSpeedStr, group: 'Cross Travel Unit' },
     { key: 'CT Motors', value: ctMotorStr, group: 'Cross Travel Unit' },
     { key: 'CT Wheel', value: `4 Nos. x ${ctWheelDia} mm`, group: 'Cross Travel Unit' },
     ...(ctWheelbaseMm ? [{ key: 'CT Wheelbase', value: `${ctWheelbaseMm} mm`, group: 'Cross Travel Unit' }] : []),
+    ...(clhd ? [
+      { key: 'CT Track Gauge', value: clhd.gauge, group: 'Cross Travel Unit' },
+      { key: 'CT Rail', value: 'Width 50 mm, minimum St 52-3', group: 'Cross Travel Unit' },
+    ] : []),
     { key: 'CT VFD', value: 'Included (Fuji / Schneider make)', group: 'Cross Travel Unit' },
     { key: 'C.T. Brake', value: 'Electromagnetic disc brake', group: 'Cross Travel Unit' },
     { key: 'CT Supply', value: 'Festoon cable', group: 'Cross Travel Unit' },

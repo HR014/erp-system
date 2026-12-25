@@ -1,3 +1,4 @@
+import { buildClhd10Specs } from './clhdCrab.js';
 import { parseHoistCapacityTonnes } from './quotationRfq.js';
 import { buildHoistSpecs, HOIST_CATALOG, MALGUDI_SG_HOIST_SPECS } from './craneTemplates.js';
 import rows from './craftsmanChainSpecs.json';
@@ -229,6 +230,18 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
       baseRate: wireRate,
       perMtr: 0,
       specs
+    });
+  }
+  if (make === 'Carlstahl' && kg === 10000) {
+    options.push({
+      id: 'wire-rope-clhd-10',
+      label: 'CLHD 10 (Double Girder Crab)',
+      title: 'Double Girder Crab Hoist - CLHD 10',
+      rate: null,
+      baseLift: 6,
+      baseRate: null,
+      perMtr: 0,
+      specs: buildClhd10Specs({ hol: meters, makeLabel })
     });
   }
   if (make === 'Malgudi') {
