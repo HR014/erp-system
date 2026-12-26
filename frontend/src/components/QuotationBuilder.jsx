@@ -12,6 +12,8 @@ import WorkingCostTable, { eotWorkingRows } from "./WorkingCostTable";
 import { fitTechnicalAnnexures, measureBayPages } from "./fitTechnicalAnnexures";
 import { getHubApiBase, getHubPort, hubFetch, openHubFile, isErpDemoMode } from "../utils/hubConfig";
 import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
+import { HoistImageSync, markSavedHoistSheet } from "./HoistImages";
+import { hoistReferenceImage } from "../data/hoistImages";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import html2pdf from "html2pdf.js";
 import * as XLSX from "xlsx";
@@ -75,6 +77,8 @@ import {
 import { getJibDetailsText, getJibCostInputs, findJibItemIndex } from "../data/jibSummary";
 import { buildJibSheet, dropGaDetails, missingJibChoices, readJibSheet, refillJibSheet } from "../data/jibSheet";
 import JibCostPanel from "./JibCostPanel";
+import SparePartsPicker, { loadPriceCatalog, savedMargin } from "./SparePartsPicker";
+import { addSpareLines, linesFromHub } from "../data/spareParts";
 import MergedRfqCosting from "./MergedRfqCosting";
 import { findLinkedLead, isRowOf, leadPatchFromQuotation, mergedInputs, mergedRef, mergedTitle, rfqDifferences, splitQuotationValue } from "../data/mergedRfq";
 
@@ -393,6 +397,9 @@ export default function QuotationBuilder({
   const [leadRef, setLeadRef] = useState("");
   const [serviceLeadId, setServiceLeadId] = useState("");
   const [serviceFormat, setServiceFormat] = useState("CUSTOM");
+  const [showSparesPicker, setShowSparesPicker] = useState(false);
+  const hubSparesTaken = useRef(false);
+  const hubSparesNeedLead = useRef(new URLSearchParams(window.location.search).has("serviceLead"));
   const [leadOwner, setLeadOwner] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
@@ -436,7 +443,11 @@ export default function QuotationBuilder({
     const editorId = ++technicalSheetSequence.current;
     setAdditionalTechnicalSheets((previous) => [
       ...previous,
-      { ...sheet, editorId },
+      {
+        ...(sheet.kind === "hoist" ? { image: hoistReferenceImage(sheet.specs) } : {}),
+        ...sheet,
+        editorId,
+      },
     ]);
   };
   const [hoistSheetMake, setHoistSheetMake] = useState("");
@@ -953,6 +964,7 @@ export default function QuotationBuilder({
     revNo,
     customerName,
     productType,
+    serviceFormat,
     calcCap,
     isQuoteNoEdited,
   ]);
@@ -1122,6 +1134,47 @@ export default function QuotationBuilder({
     setSubTab("builder");
     setStep(1);
   }, [leadsSource, leads]);
+
+  // Parts chosen in the BI Hub (Services > Spare Parts) become priced lines of a service quotation.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const spares = url.searchParams.get("spares");
+    // A linked RFQ is filled in first, because that resets the price lines.
+    if (!spares || hubSparesTaken.current) return;
+    if (hubSparesNeedLead.current && selectedLeadIdx === "") return;
+    if (productType !== "Service") {
+      handleProductChange("Service");
+      return;
+    }
+    hubSparesTaken.current = true;
+    loadPriceCatalog()
+      .then(({ items: catalog }) => {
+        const { lines, missing } = linesFromHub(spares, catalog, savedMargin());
+        const linkedScope = String(leads[Number(selectedLeadIdx)]?.["Capacity / Specs"] || "");
+        const sparesOnly = selectedLeadIdx === "" || /^spares?\b/i.test(linkedScope);
+        if (selectedLeadIdx === "") {
+          const format = SERVICE_QUOTATION_FORMATS.SPARES;
+          setServiceFormat("SPARES");
+          setSubject(format.subject);
+          setSupplierScope(format.supplierScope);
+          setCustomerScope(format.customerScope);
+          setPaymentTerm(format.paymentTerm);
+          setDeliveryTerm(format.deliveryTerm);
+        }
+        setItems((rows) => addSpareLines(rows, lines, sparesOnly && lines.length > 0));
+        url.searchParams.delete("spares");
+        window.history.replaceState(window.history.state, "", url);
+        setSubTab("builder");
+        setStep(1);
+        setStatusMessage(missing.length
+          ? { type: "danger", text: `${lines.length} parts added. Not found, please add again: ${missing.join(", ")}` }
+          : { type: "info", text: `${lines.length} parts from the BI Hub are in the price schedule at website prices plus ${Number(savedMargin()) || 0}% margin. Check the rates before sharing.` });
+      })
+      .catch((err) => {
+        hubSparesTaken.current = false;
+        setStatusMessage({ type: "danger", text: `The parts chosen in the BI Hub were not added. ${err.message}` });
+      });
+  }, [leadsSource, leads, productType, selectedLeadIdx]);
 
   const fetchHubLeads = async () => {
     try {
@@ -5241,6 +5294,7 @@ export default function QuotationBuilder({
     const template =
       CRANE_TEMPLATES[resolveSavedProduct(quote)] ||
       CRANE_TEMPLATES["Single Girder EOT (SGEOT)"];
+    markSavedHoistSheet(technical.specs);
     setSpecs(
       technical.specs ?? template.specs.map((spec) => ({ ...spec, value: "" })),
     );
@@ -8667,6 +8721,8 @@ export default function QuotationBuilder({
                   setPrimaryTechnicalImage(next[0] || "");
                   setPrimaryTechnicalExtraImages(next.slice(1));
                 };
+                // The hoist photo below replaces these general pictures.
+                if (isHoistProduct && hoistReferenceImage(specs) && !selectedImgs.some((url) => /^\/clh\d+-hoist/.test(url))) return null;
                 const imgChoices =
                   productType === "Electric Wire Rope Hoist"
                     ? [
@@ -8792,6 +8848,7 @@ export default function QuotationBuilder({
 
               <TechnicalAnnexureImage
                 src={primaryTechnicalImage}
+                reference={isHoistProduct ? hoistReferenceImage(specs) : ""}
                 onChange={setPrimaryTechnicalImage}
               />
 
@@ -9155,6 +9212,7 @@ export default function QuotationBuilder({
                   )}
                   <TechnicalAnnexureImage
                     src={sheet.image}
+                    reference={sheet.kind === "hoist" ? hoistReferenceImage(sheet.specs) : ""}
                     onChange={(image) =>
                       setAdditionalTechnicalSheets((previous) =>
                         previous.map((entry) =>
@@ -9457,9 +9515,24 @@ export default function QuotationBuilder({
         </div>
       )}
 
+      {isHoistProduct && (
+        <HoistImageSync
+          key={productType}
+          specs={specs}
+          image={primaryTechnicalImage}
+          onChange={setPrimaryTechnicalImage}
+        />
+      )}
+
       {/* ── WIZARD STEP 3: PRICE SCHEDULE, SCOPE & STC ── */}
       {subTab === "builder" && step === 3 && (
         <div className="builder-grid">
+          {showSparesPicker && (
+            <SparePartsPicker
+              onAdd={(lines) => setItems((rows) => addSpareLines(rows, lines, serviceFormat === "SPARES"))}
+              onClose={() => setShowSparesPicker(false)}
+            />
+          )}
           <div className="info-card">
             <div
               className="card-head-row"
@@ -9519,6 +9592,16 @@ export default function QuotationBuilder({
                     >
                       + Top Row
                     </button>
+                    {isService && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => setShowSparesPicker(true)}
+                        title="Search Carl Stahl spare parts and hoists with prices"
+                      >
+                        🔩 Add Spare Parts
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn-secondary"

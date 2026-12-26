@@ -62,3 +62,11 @@ test('splits the quotation value between its RFQs', () => {
   assert.deepEqual(splitQuotationValue(items, 1000, 900, ['LEAD-2']), { main: 675, others: { 'LEAD-2': 225 } });
   assert.deepEqual(splitQuotationValue(items.slice(0, 1), 750, 750, ['LEAD-2']), { main: 750, others: {} });
 });
+
+test('sending our hoist make also takes the hoist out of customer scope', () => {
+  const lead = { rfqDetails: { equipType: 'jib', jib: { hoistMake: 'Malgudi Make', scope: { hoist: 'Customer Scope', crane: 'Vendor Scope' } } } };
+  const patch = leadPatchFromQuotation(lead, [{ key: 'hoistMake', current: 'Carlstahl' }]);
+  assert.equal(patch.rfqDetails.jib.hoistMake, 'Carl Stahl Craftsman Make');
+  assert.deepEqual(patch.rfqDetails.jib.scope, { hoist: 'Vendor Scope', crane: 'Vendor Scope' });
+  assert.equal(lead.rfqDetails.jib.scope.hoist, 'Customer Scope');
+});

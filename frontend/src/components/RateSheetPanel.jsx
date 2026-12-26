@@ -1,3 +1,4 @@
+import { HoistRateImages } from './HoistImages';
 import React, { useState, useEffect } from 'react';
 import { KbkStandardRates } from './KbkCostingPanel';
 import { getEotHoistPricing } from '../data/craneTemplates';
@@ -324,6 +325,7 @@ export default function RateSheetPanel({
             <div style={{ fontWeight: 700, color: '#1e3a8a', marginBottom: '6px' }}>
               {isWire ? 'Wire Rope Hoist' : 'Chain Hoist'} Costing ({entries.length > 1 ? `${entries.length} Models Selected | ${make}` : `${capText} | ${hol}m HOL | ${make}`})
             </div>
+            <HoistRateImages entries={entries} />
             {!isWire && make === 'Malgudi' && (
               <div style={{ marginBottom: '6px' }}>
                 <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px', width: '100%' }} value={malgudiBrand} onChange={(e) => { setManualMountingOverride(true); setMalgudiBrand(e.target.value); }}>

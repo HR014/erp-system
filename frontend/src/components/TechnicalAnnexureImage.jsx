@@ -1,6 +1,6 @@
 ﻿import { useRef, useState } from 'react';
 
-export default function TechnicalAnnexureImage({ src, onChange }) {
+export default function TechnicalAnnexureImage({ src, onChange, reference = '' }) {
   const latest = useRef(0);
   const [error, setError] = useState('');
 
@@ -46,6 +46,16 @@ export default function TechnicalAnnexureImage({ src, onChange }) {
           attach(image);
         }
       }}>
+      {reference && src !== reference && (
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
+          <img src={reference} alt="Hoist reference" style={{ width: '60px', height: '72px', objectFit: 'contain', background: '#fff', borderRadius: '6px' }} />
+          <button type="button" className="btn-secondary" onClick={() => {
+            latest.current++;
+            setError('');
+            onChange(reference);
+          }}>{src ? 'Use Hoist Image Instead' : 'Keep Hoist Image'}</button>
+        </div>
+      )}
       <label className="form-label">
         Image below this technical sheet
         <input className="input-field" type="file" accept="image/*" onChange={(event) => {

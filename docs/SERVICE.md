@@ -63,3 +63,9 @@ Review customer responsibilities, service dates, payment conditions and warranty
 ## Implementation map
 
 The Hub form uses `POST /api/rfq/upload-parse` for supported text extraction and `POST /api/leads` for registration. File attachment is a separate request to `POST /api/leads/:idOrSr/attachment`. The link goes through `/api/erp/open?serviceLead=…`. The wizard looks up the service lead and preserves its identifier in the quotation metadata. A linked save can update the lead by ID. Check both the quotation response and the Hub update when diagnosing partial success.
+
+## Spare parts in a service quotation
+
+In **Commercials & STC** press **Add Spare Parts**. Search the parts or hoists, select the choices and quantity, set **Your margin %** and press **Add**. The part number, model, choices and HSN go into the description, and the rate includes the margin. Choices that the maker does not offer together cannot be added. Items marked **On request** arrive with a zero rate, so enter the price by hand.
+
+Parts can also be collected first in BI Hub under **Services → Spare Parts & Hoists** and sent here. The BI Hub holds the price list and shares it only after sign-in. See its service user guide for updating prices.

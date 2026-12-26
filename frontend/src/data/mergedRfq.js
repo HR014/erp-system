@@ -115,6 +115,10 @@ export function leadPatchFromQuotation(lead, differences) {
     if (details) details[field.keys.find((name) => name in details) || field.keys[0]] = value;
     specs = setLabel(specs, field.labels, value, true);
     if (key === 'hoistMake') remarks = setLabel(remarks, field.labels, value, false);
+    // A jib RFQ with the hoist in customer scope would otherwise keep hiding the new make.
+    if (key === 'hoistMake' && type === 'jib' && details?.scope?.hoist) {
+      details.scope = { ...details.scope, hoist: /customer/i.test(value) ? 'Customer Scope' : 'Vendor Scope' };
+    }
   }
   if (specs !== (lead['Capacity / Specs'] || '')) patch['Capacity / Specs'] = specs;
   if (differences.some(({ key }) => key === 'hoistMake') && remarks) patch.Remarks = remarks;
