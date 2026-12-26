@@ -87,12 +87,15 @@ for ($attempt = 1; $attempt -le 3; $attempt++) {
     $prevPwd = $env:MYSQL_PWD
     try {
         $env:MYSQL_PWD = $dbPass
+        # A wrong password must lead to the next attempt, not stop the script.
+        $ErrorActionPreference = 'Continue'
         & $mysqlPath -h $dbHost -P $dbPort -u $dbUser -e "SELECT 1;" > $null 2>&1
         if ($LASTEXITCODE -eq 0) {
             $connected = $true
             break
         }
     } finally {
+        $ErrorActionPreference = 'Stop'
         $env:MYSQL_PWD = $prevPwd
     }
     Write-Host "[ERROR] Could not connect to MySQL with those credentials (attempt $attempt/3)." -ForegroundColor Red
@@ -115,8 +118,10 @@ try {
             throw "SQL backup file not found: $cleanSql"
         }
         Write-Host "Importing $cleanSql into erp_db..." -ForegroundColor Yellow
-        Get-Content -LiteralPath $cleanSql -Raw | & $mysqlPath -h $dbHost -P $dbPort -u $dbUser erp_db
-        if ($LASTEXITCODE -ne 0) { throw 'SQL backup import failed.' }
+        # The file goes to MySQL byte for byte; a PowerShell pipe would turn the rupee sign and other special characters into "?".
+        $import = Start-Process -FilePath $mysqlPath -NoNewWindow -Wait -PassThru -RedirectStandardInput $cleanSql `
+            -ArgumentList "--default-character-set=utf8mb4 -h `"$dbHost`" -P $dbPort -u `"$dbUser`" erp_db"
+        if ($import.ExitCode -ne 0) { throw 'SQL backup import failed.' }
         Write-Host '[OK] Backup imported into erp_db.' -ForegroundColor Green
     }
 } finally {
@@ -125,16 +130,19 @@ try {
 
 # Write local gitignored application.properties
 $appPropsPath = Join-Path $erpRoot 'backend\src\main\resources\application.properties'
+# In a .properties file a backslash must be doubled and other than plain letters written as \uXXXX.
+$savedPass = [regex]::Replace($dbPass.Replace('\', '\\'), '[^\x20-\x7E]|^ ', { param($m) '\u{0:X4}' -f [int]$m.Value[0] })
 $propsContent = @"
 spring.datasource.url=jdbc:mysql://$($dbHost):$($dbPort)/erp_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
 spring.datasource.username=$dbUser
-spring.datasource.password=$dbPass
+spring.datasource.password=$savedPass
 
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=false
 spring.jpa.properties.hibernate.format_sql=true
 "@
-Set-Content -LiteralPath $appPropsPath -Value $propsContent -Encoding UTF8
+# Without a byte order mark, which would become part of the first setting name.
+[IO.File]::WriteAllText($appPropsPath, $propsContent, (New-Object Text.UTF8Encoding($false)))
 Write-Host "[OK] Wrote local MySQL config to $appPropsPath (gitignored)." -ForegroundColor Green
 
 Write-Host ''

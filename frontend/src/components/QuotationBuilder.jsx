@@ -12,6 +12,7 @@ import WorkingCostTable, { eotWorkingRows } from "./WorkingCostTable";
 import { fitTechnicalAnnexures, measureBayPages } from "./fitTechnicalAnnexures";
 import { getHubApiBase, getHubPort, hubFetch, openHubFile, isErpDemoMode } from "../utils/hubConfig";
 import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
+import WordDownloadButton from "./WordDownloadButton";
 import { HoistImageSync, markSavedHoistSheet } from "./HoistImages";
 import { hoistReferenceImage } from "../data/hoistImages";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -11588,6 +11589,13 @@ export default function QuotationBuilder({
               >
                 🖨️ Print / Save as PDF
               </button>
+              <WordDownloadButton
+                name={previewData.quoteNumber}
+                getSheet={() => {
+                  fitTechnicalAnnexures(printSheetRef.current);
+                  return printSheetRef.current;
+                }}
+              />
               <button
                 type="button"
                 className="submit-btn"
