@@ -3,20 +3,28 @@ import { parseHoistCapacityTonnes } from './quotationRfq.js';
 import { buildHoistSpecs, HOIST_CATALOG, MALGUDI_SG_HOIST_SPECS } from './craneTemplates.js';
 import rows from './craftsmanChainSpecs.json';
 import { craftsmanVariants } from './craftsmanVariants.js';
+import { chainHoistPrice, findChainRate, wireRopeHoistPrice } from './carlStahlRates.js';
 
 export const craftsmanChain = craftsmanVariants(rows);
 
-// Carl Stahl Craftsman E-Series price list (Base = 3m lift, plus extra per-meter chain/cable).
+// Carl Stahl models offered per capacity. Their rates are in carlStahlRateList.js.
 const carlstahlESeries = [
-  { kg: 250, model: 'ES 2X', perMtr: 3090, singleHole: true, doubleHole: true, hook: 95151, eye: 92505, eye4: 106942.5, eye6: 116203.5, manual: 101104, power4: 144984, power6: 152260 },
-  { kg: 500, model: 'ES 3', perMtr: 3090, singleHole: true, doubleHole: true, hook: 100443, eye: 97797, eye4: 112234.5, eye6: 121495.5, manual: 106396.5, power4: 150276, power6: 157552.5 },
-  { kg: 1000, model: 'ES 4', perMtr: 3090, singleHole: false, doubleHole: true, hook: 161679, eye: 161679, eye4: 176389.5, eye6: 185829, manual: 177177, power4: 220888.5, power6: 228301.5 },
-  { kg: 1000, model: 'ES 4e', perMtr: 3090, singleHole: false, doubleHole: true, hook: 161679, eye: 161679, eye4: 176389.5, eye6: 185829, manual: 177177, power4: 220888.5, power6: 228301.5 },
-  { kg: 1600, model: 'ES 5', perMtr: 3090, singleHole: false, doubleHole: true, hook: 188643, eye: 188643, eye4: 203353.5, eye6: 212793, manual: 206955, power4: 247852.5, power6: 255265.5 },
-  { kg: 2000, model: 'ES 4', perMtr: 6090, singleHole: false, doubleHole: true, hook: 180547, eye: 180547, eye4: 195268, eye6: 204707.5, manual: 196055.5, power4: 239756.5, power6: 247169.5 },
-  { kg: 2500, model: 'ES 5-I', perMtr: 6720, singleHole: false, doubleHole: true, hook: 262122, eye: 262122, manual: 262122, power4: 321321, power6: 328744.5 },
-  { kg: 3200, model: 'ES 5', perMtr: 6720, singleHole: false, doubleHole: true, hook: 210094, eye: 210094, manual: 210094, power4: 269303.5, power6: 276727 },
-  { kg: 5000, model: 'ES 6x', perMtr: 15833, singleHole: false, doubleHole: true, hook: 321982, eye: 321982, manual: 321982, power4: 397004.5, power6: 404428 }
+  [250, 'ES 2X'], [500, 'ES 3'], [1000, 'ES 4'], [1000, 'ES 4e'], [1600, 'ES 5'],
+  [2000, 'ES 4'], [2500, 'ES 6x'], [3200, 'ES 5'], [5000, 'ES 6x']
+];
+
+const carlstahlMountings = [
+  ['hook', 'Hook mounted (2-Way Pendant)'],
+  ['suspension', 'Double hole suspension (2-Way Pendant)'],
+  ['lcsSingle2', 'LCS Single Hole (2-Way Pendant)'],
+  ['lcsSingle4', 'LCS Single Hole (4-Way Pendant)'],
+  ['lcsSingle6', 'LCS Single Hole (6-Way Pendant)'],
+  ['lcsDouble2', 'LCS Double Hole (2-Way Pendant)'],
+  ['lcsDouble4', 'LCS Double Hole (4-Way Pendant)'],
+  ['lcsDouble6', 'LCS Double Hole (6-Way Pendant)'],
+  ['manual', 'Manual / Geared trolley (2-Way Pendant)'],
+  ['power4', 'Electric / Power trolley (4-Way Pendant)'],
+  ['power6', 'Electric / Power trolley (6-Way Pendant)']
 ];
 
 // Hook-mounted 4 m TCH price list and separate trolley add-ons.
@@ -116,63 +124,48 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
     };
   };
 
-  const ePriceList = carlstahlESeries.filter((e) => e.kg === kg);
-  const ePrice = ePriceList[0];
-  const carlLift = meters > 0 ? meters : 3;
-  const carlCalc = (base, priceRow = ePrice) => (base != null ? Math.round(base + Math.max(0, carlLift - 3) * (priceRow?.perMtr || 0)) : null);
+  // Models without a hook are quoted under "Hook mounted" at their suspension price.
+  const hookPrice = (row, extra) => chainHoistPrice(row, 'hook', meters, extra) || chainHoistPrice(row, 'suspension', meters, extra);
 
-  const dSeriesOptions = craftsmanChain
-    .filter((model) => model.kg === kg && /^CA/.test(model.model))
-    .map(({ model, configuration, lift: standardLift, specs }) =>
-      chain('D Series / ' + configuration, model, standardLift, '', null, specs));
+  const eSeriesOptions = carlstahlESeries.filter(([size]) => size === kg).flatMap(([, name]) => {
+    const row = findChainRate(name, kg);
+    const modelToken = name.replace(/\s+/g, '').toLowerCase();
+    const matchedSpec =
+      craftsmanChain.find((m) => m.kg === kg && m.model.split('-')[0].toLowerCase() === modelToken) ||
+      craftsmanChain.find((m) => m.kg === kg && !/^CA/.test(m.model));
+    return carlstahlMountings
+      .filter(([key]) => key !== 'suspension')
+      .map(([key, mounting]) => [mounting, key === 'hook' ? hookPrice(row) : chainHoistPrice(row, key, meters)])
+      .filter(([, price]) => price)
+      .map(([mounting, price]) => chain('E Series', name, 3, mounting, price.rate, matchedSpec?.specs || {}, price));
+  });
 
   const eSeriesSpecVariants = craftsmanChain
     .filter((model) => model.kg === kg && !/^CA/.test(model.model))
     .map(({ model, configuration, lift: standardLift, specs }) => {
       const isVfd = /VFD/i.test(configuration);
-      const base = ePrice ? (isVfd ? (ePrice.power4 ?? ePrice.hook) : ePrice.hook) : null;
-      return chain('E Series / ' + configuration, model, standardLift, isVfd ? 'Electric / Power trolley (VFD)' : 'Hook / Trolley (Contactor)', base != null ? carlCalc(base) : null, specs, ePrice ? {
-        baseLift: 3,
-        baseRate: base,
-        perMtr: ePrice.perMtr
-      } : {});
+      const row = findChainRate(model, kg);
+      const price = isVfd
+        ? chainHoistPrice(row, 'power4', meters, { travelV2: /V2/.test(configuration) })
+        : hookPrice(row);
+      return chain('E Series / ' + configuration, model, standardLift, isVfd ? 'Electric / Power trolley (VFD)' : 'Hook / Trolley (Contactor)', price?.rate ?? null, specs, price || {});
+    });
+
+  // Cross travel V2 only applies to a power trolley, so the other mountings are listed once under V1.
+  const dSeriesOptions = craftsmanChain
+    .filter((model) => model.kg === kg && /^CA/.test(model.model))
+    .flatMap(({ model, configuration, lift: standardLift, specs }) => {
+      const travelV2 = /V2/.test(configuration);
+      const row = findChainRate(model, kg);
+      return carlstahlMountings
+        .filter(([key]) => !travelV2 || key.startsWith('power'))
+        .map(([key, mounting]) => [mounting, chainHoistPrice(row, key, meters, { travelV2 })])
+        .filter(([, price]) => price)
+        .map(([mounting, price]) => chain('D Series / ' + configuration, model, standardLift, mounting, price.rate, specs, price));
     });
 
   const options = make === 'Carlstahl'
-    ? (ePriceList.length
-        ? [
-            ...ePriceList.flatMap((ep) => [
-              ['Hook mounted (2-Way Pendant)', ep.hook],
-              ...(ep.singleHole ? [
-                ['LCS Single Hole (2-Way Pendant)', ep.eye],
-                ...(ep.eye4 != null ? [['LCS Single Hole (4-Way Pendant)', ep.eye4]] : []),
-                ...(ep.eye6 != null ? [['LCS Single Hole (6-Way Pendant)', ep.eye6]] : [])
-              ] : []),
-              ...(ep.doubleHole ? [
-                ['LCS Double Hole (2-Way Pendant)', ep.eye],
-                ...(ep.eye4 != null ? [['LCS Double Hole (4-Way Pendant)', ep.eye4]] : []),
-                ...(ep.eye6 != null ? [['LCS Double Hole (6-Way Pendant)', ep.eye6]] : [])
-              ] : []),
-              ['Manual / Geared trolley (2-Way Pendant)', ep.manual],
-              ['Electric / Power trolley (4-Way Pendant)', ep.power4],
-              ...(ep.power6 != null ? [['Electric / Power trolley (6-Way Pendant)', ep.power6]] : [])
-            ].map(([mounting, base]) => {
-              const modelToken = ep.model.replace(/\s+/g, '').toLowerCase();
-              const matchedSpec =
-                craftsmanChain.find((m) => m.kg === kg && m.model.toLowerCase().startsWith(modelToken)) ||
-                craftsmanChain.find((m) => m.kg === kg && !/^CA/.test(m.model)) ||
-                craftsmanChain.find((m) => m.kg === kg);
-              return chain('E Series', ep.model, 3, mounting, carlCalc(base, ep), matchedSpec?.specs || {}, {
-                baseLift: 3,
-                baseRate: base,
-                perMtr: ep.perMtr
-              });
-            })),
-            ...eSeriesSpecVariants,
-            ...dSeriesOptions
-          ]
-        : craftsmanChain.filter((model) => model.kg === kg).map(({ model, configuration, lift: standardLift, specs }) =>
-            chain((/^CA/.test(model) ? 'D Series / ' : 'E Series / ') + configuration, model, standardLift, '', null, specs)))
+    ? [...eSeriesOptions, ...eSeriesSpecVariants, ...dSeriesOptions]
     : [
         ...tchModels.filter(([size]) => size === kg).flatMap(([, model, speed, falls, base, manual, motorized]) => {
           const perMtr = kg <= 1000 ? 1500 : kg <= 2000 ? 2500 : 3500;
@@ -215,12 +208,13 @@ export function getQuotationHoistOptions({ make, capacity, lift, flangeWidth }) 
       ];
 
   const wireRates = HOIST_CATALOG[make]?.[kg / 1000];
-  if (wireRates) {
+  if (wireRates || (make === 'Carlstahl' && wireRopeHoistPrice(kg, 6))) {
     const specs = buildHoistSpecs({ capacity: kg / 1000, hol: meters, hoistMake: make, flangeWidth })
       .map((row) => row.key === 'Make' ? { ...row, value: makeLabel }
         : row.key === 'Height of Clear Lift' && !meters ? { ...row, value: 'N/A' } : row);
-    const wireBucket = meters > 0 ? (meters <= 6 ? 6 : meters <= 9 ? 9 : 12) : 6;
-    const wireRate = wireRates[meters] ?? wireRates[wireBucket] ?? null;
+    const listed = make === 'Carlstahl' ? wireRopeHoistPrice(kg, meters) : null;
+    const wireBucket = listed?.lift ?? (meters > 0 ? (meters <= 6 ? 6 : meters <= 9 ? 9 : 12) : 6);
+    const wireRate = make === 'Carlstahl' ? (listed?.rate ?? null) : (wireRates[meters] ?? wireRates[wireBucket] ?? null);
     options.push({
       id: 'wire-rope',
       label: 'Electric Wire Rope Hoist',

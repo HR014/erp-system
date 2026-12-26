@@ -1,3 +1,4 @@
+import { wireRopeHoistPrice } from './carlStahlRates.js';
 import {
   CARLSTAHL_HOIST_DATA,
   DEFAULT_MASTER_RATES,
@@ -81,7 +82,7 @@ export const BUSBAR_RATES = {
   'Aluminium 200A (Shrouded)': 3500
 };
 
-// Hoist Price Matrix by Capacity (MT) and HOL (m)
+// Hoist Price Matrix by Capacity (MT) and HOL (m). Carl Stahl rates are in carlStahlRateList.js.
 export const HOIST_CATALOG = {
   Malgudi: {
     1: { 6: 140000, 9: 148000, 12: 156000 },
@@ -91,15 +92,6 @@ export const HOIST_CATALOG = {
     7.5: { 6: 255000, 9: 270000, 12: 285000 },
     10: { 6: 355000, 9: 370000, 12: 385000 },
     15: { 6: 540000, 9: 565000, 12: 590000 }
-  },
-  Carlstahl: {
-    1: { 6: 326326, 9: 335251, 12: 353101 },
-    2: { 6: 344088, 9: 353013, 12: 370863 },
-    3: { 6: 373425, 9: 382350, 12: 400200 },
-    5: { 6: 457447, 9: 466372, 12: 484222 },
-    7.5: { 6: 744737, 9: 753662, 12: 771512 },
-    10: { 6: 809034, 9: 817959, 12: 835809 },
-    15: { 6: 1278767, 9: 1305542, 12: 1305542 }
   }
 };
 
@@ -1167,7 +1159,9 @@ export function buildHoistLineItems({
   const holBucket = lift <= 6 ? 6 : lift <= 9 ? 9 : 12;
   const basePrice = isChainHoist
     ? Math.round(95000 + cap * 35000 + lift * 3000)
-    : (HOIST_CATALOG[hoistMake]?.[nearestCap]?.[holBucket] || 373425);
+    : (hoistMake === 'Carlstahl'
+      ? wireRopeHoistPrice(nearestCap * 1000, lift)?.rate ?? 0
+      : HOIST_CATALOG[hoistMake]?.[nearestCap]?.[holBucket] || 373425);
 
   return [
     {
