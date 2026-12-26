@@ -4,15 +4,16 @@
 const FOLDER = "/hoists/";
 
 // Chain hoists: capacity limit in kg, photo set, and the mountings that have their own photo.
+// Then, where Carl Stahl has no photo, a look-alike set and the mountings to show from it.
 const CHAIN = {
   ES2: [[Infinity, "es2", "hook lcs-single lcs-double manual power"]],
   ES3: [[Infinity, "es3", "hook lcs-single lcs-double manual power"]],
   ES3I: [[Infinity, "es3i", "hook lcs-double manual power"]],
-  ES4E: [[Infinity, "es4e", ""]],
+  ES4E: [[Infinity, "es4e", "", "es3i", "lcs-double manual power"]],
   ES4: [[1000, "es4-1fall", "lcs-double manual power"], [Infinity, "es4-2fall", "lcs-double manual power"]],
   ES5: [[2500, "es5-1fall", "lcs-double manual power"], [Infinity, "es5-2fall", "manual power"]],
   ES6: [[2500, "es6x-1fall", "power"], [Infinity, "es6x-2fall", "power"]],
-  CA2010: [[1000, "ca2010", "manual power"], [Infinity, "ca2010-2fall", ""]],
+  CA2010: [[1000, "ca2010", "manual power"], [Infinity, "ca2010-2fall", "", "ca2010", "manual power"]],
   CA3216: [[2000, "ca3216", "manual power"], [Infinity, "ca3216-2fall", "power"]],
 };
 
@@ -28,7 +29,10 @@ const WIRE = {
 };
 
 function capacityKg(text) {
-  const match = String(text || "").replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(kgs?|t|mt|tons?|tonnes?)?/i);
+  const clean = String(text || "").replace(/,/g, "");
+  const twin = clean.match(/(\d+)\s*x\s*(\d+)\s*kg/i); // "2x500kg"
+  if (twin) return twin[1] * twin[2];
+  const match = clean.match(/(\d+(?:\.\d+)?)\s*(kgs?|t|mt|tons?|tonnes?)?/i);
   if (!match) return 0;
   const value = Number(match[1]);
   const inKg = match[2] ? /^kg/i.test(match[2]) : value >= 50;
@@ -37,8 +41,8 @@ function capacityKg(text) {
 
 function mountingOf(text) {
   if (/hook\s*\/\s*trolley/i.test(text)) return ""; // The sheet covers both, so show the plain hoist
-  if (/single hole/i.test(text)) return "lcs-single";
-  if (/lcs|double hole/i.test(text)) return "lcs-double";
+  if (/lcs/i.test(text)) return /single/i.test(text) ? "lcs-single" : "lcs-double";
+  if (/single hole|double hole|eye/i.test(text)) return ""; // Plain suspension
   if (/power|electric|motor/i.test(text)) return "power";
   if (/manual|geared|push/i.test(text)) return "manual";
   return /hook/i.test(text) ? "hook" : "";
@@ -57,9 +61,11 @@ export function hoistReferenceImage(specs = []) {
     const [, series, suffix] = chain;
     if (series.startsWith("CA") && suffix === "T") return `${FOLDER}twin-${kg > 1600 ? 2 : 1}fall.jpg`;
     const name = series === "ES4" && suffix.startsWith("E") ? "ES4E" : series === "ES3" && suffix === "I" ? "ES3I" : series;
-    const [, photo, own] = CHAIN[name].find(([limit]) => kg <= limit);
+    const [, photo, own, similar, borrowed = ""] = CHAIN[name].find(([limit]) => kg <= limit);
     const mounting = mountingOf(value(/^(mounting|trolley)/i));
-    return `${FOLDER}${photo}-${mounting && own.split(" ").includes(mounting) ? mounting : "suspension"}.jpg`;
+    const has = (list) => mounting && list.split(" ").includes(mounting);
+    if (has(own)) return `${FOLDER}${photo}-${mounting}.jpg`;
+    return `${FOLDER}${has(borrowed) ? `${similar}-${mounting}` : `${photo}-suspension`}.jpg`;
   }
 
   const dual = model.match(/^(?:CLHD|CR)(10|16|20|32)\/(5|7\.5|10)$/);
@@ -76,6 +82,16 @@ export function hoistReferenceImage(specs = []) {
   // One photo covers CLHD 16 from 16 t to 25 t.
   const size = family === "CLHD" && kg > 16000 && kg <= 25000 ? 16000 : kg;
   return WIRE[family]?.includes(size) ? `${FOLDER}${family.toLowerCase()}-${size}.jpg` : "";
+}
+
+/** Photo of a price list hoist for the chosen mounting, or its website photo. */
+export function catalogHoistImage(item, picks = []) {
+  const at = item.options.findIndex(([name]) => name === "Type of Mounting");
+  return (item.kind === "hoist" && hoistReferenceImage([
+    { key: "Model No.", value: item.code },
+    { key: "Capacity", value: item.name },
+    { key: "Mounting", value: at < 0 ? "" : item.options[at][1][picks[at]]?.[0] },
+  ])) || item.photo;
 }
 
 export const isHoistReferenceImage = (src) => String(src || "").startsWith(FOLDER);

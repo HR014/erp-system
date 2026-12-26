@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { hoistReferenceImage, nextHoistImage } from "./hoistImages.js";
+import { catalogHoistImage, hoistReferenceImage, nextHoistImage } from "./hoistImages.js";
 
 const sheet = (model, capacity, mounting = "", make = "Carl Stahl Craftsman") => [
   { key: "Make", value: make },
@@ -21,6 +21,14 @@ test("chain hoist photos follow the model, falls and mounting", () => {
   assert.equal(photo("CA 2010 T", "2000 kg"), "twin-2fall");
 });
 
+test("models without trolley photos show a look-alike with the chosen mounting", () => {
+  assert.equal(photo("ES 4e", "1000 kg", "Electric / Power trolley (4-Way Pendant)"), "es3i-power");
+  assert.equal(photo("ES4ei-1-100-I", "1000 kg", "Manual / Geared trolley"), "es3i-manual");
+  assert.equal(photo("ES 4e", "1000 kg", "LCS Double Hole (2-Way Pendant)"), "es3i-lcs-double");
+  assert.equal(photo("CA 2010", "2000 kg", "Power trolley"), "ca2010-power");
+  assert.equal(photo("CA 2010", "2000 kg", "Hook mounted"), "ca2010-2fall-suspension");
+});
+
 test("wire rope hoist photos follow the capacity", () => {
   assert.equal(photo("CLH 02", "2000 Kg (2 MT)"), "clh-2000");
   assert.equal(photo("CLH 07", "7.5 T"), "clh-7500");
@@ -28,6 +36,17 @@ test("wire rope hoist photos follow the capacity", () => {
   assert.equal(photo("CLHD 16/5", "16T"), "dual-16-5");
   assert.equal(photo("CR 32-Z", "80000 kg"), "cr32z-80000");
   assert.equal(photo("CLH 07", "4 T"), "");
+});
+
+test("price list photos follow the chosen mounting", () => {
+  const item = (code, name) => ({ kind: "hoist", code, name, photo: "web.jpg", options: [["Height of Lift", [["3m", 0]]], ["Type of Mounting", [
+    ["Double Hole Suspension with 2 way Pendent", 0], ["LCS - Single Hole Suspension with 4 way Pendent", 0], ["LCS - Double Hole Suspension with 2 way Pendent", 0],
+    ["Manual Trolley with 2 way Pendent", 0], ["Power Trolley with 6 way Pendent", 0], ["Hook Suspension with 2 way Pendent", 0]]]] });
+  const photos = (entry) => [0, 1, 2, 3, 4, 5].map((pick) => catalogHoistImage(entry, [0, pick]).replace("/hoists/", ""));
+  assert.deepEqual(photos(item("ES 3", "500Kg Electric Chain Hoist")),
+    ["es3-suspension.jpg", "es3-lcs-single.jpg", "es3-lcs-double.jpg", "es3-manual.jpg", "es3-power.jpg", "es3-hook.jpg"]);
+  assert.equal(photos(item("CA 2010 T", "2x500kg Twin Hook"))[0], "twin-1fall.jpg");
+  assert.equal(photos(item("UNKNOWN", "500Kg"))[0], "web.jpg");
 });
 
 test("other makes never show a Carl Stahl photo", () => {

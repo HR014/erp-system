@@ -183,15 +183,17 @@ export default function RateSheetPanel({
       if (hoistMounting === 'lcs_s4') return /single hole.*4-way/i.test(lbl);
       if (hoistMounting === 'lcs_s6') return /single hole.*6-way/i.test(lbl);
       if (hoistMounting === 'lcs_d2' || hoistMounting === 'lcs') return (/double hole.*2-way|\blcs\b|eye|suspension/i.test(lbl)) && !/single hole|4-way|6-way/i.test(lbl);
-      if (hoistMounting === 'lcs_d4' || hoistMounting === 'lcs4') return /double hole.*4-way|\blcs\b.*4-way/i.test(lbl);
-      if (hoistMounting === 'lcs_d6' || hoistMounting === 'lcs6') return /double hole.*6-way|\blcs\b.*6-way/i.test(lbl);
+      if (hoistMounting === 'lcs_d4' || hoistMounting === 'lcs4') return /double hole.*4-way/i.test(lbl);
+      if (hoistMounting === 'lcs_d6' || hoistMounting === 'lcs6') return /double hole.*6-way/i.test(lbl);
       if (hoistMounting === 'push') return /push-pull/i.test(lbl);
       if (hoistMounting === 'geared') return /manual|geared/i.test(lbl);
       if (hoistMounting === 'electric6') return /(electric|power).*6-way/i.test(lbl);
       if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
       return /hook/i.test(lbl);
     };
-    const pickedFromSidebar = filtered.find((o) => matchMounting(o) && o.rate != null)
+    // Changing the mounting keeps the chosen model when it is offered
+    const pickedFromSidebar = filtered.find((o) => matchMounting(o) && o.rate != null && o.title === selectedHoist?.title)
+      || filtered.find((o) => matchMounting(o) && o.rate != null)
       || filtered.find((o) => o.rate != null)
       || filtered[0];
     const picked = (!manualMountingOverride && matchesModule && selectedHoist
@@ -226,6 +228,7 @@ export default function RateSheetPanel({
       ? primarySpecEntry
       : {
           id: picked?.id || 'primary-hoist',
+          modelNo: picked?.specs?.find((r) => /model/i.test(r.key))?.value || '',
           title: picked?.title || (isWire ? `Wire Rope Hoist ${capText}` : `Chain Hoist ${capText}`),
           mounting: picked?.label || '',
           make,

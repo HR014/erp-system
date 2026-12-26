@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getHubApiBase, hubFetch } from "../utils/hubConfig";
+import { catalogHoistImage } from "../data/hoistImages";
 import { buildSpareLine, catalogModels, defaultPicks, findConflict, prepareCatalog, searchCatalog, sellingRate } from "../data/spareParts";
 
 const LIMIT = 40;
@@ -31,10 +32,11 @@ function PartRow({ item, model, marginPct, onAdd }) {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(0);
   const conflict = findConflict(item, picks);
+  const photo = catalogHoistImage(item, picks);
   return (
     <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", padding: "10px 0", borderBottom: "1px solid rgba(128,128,128,.25)" }}>
-      {item.photo
-        ? <img src={item.photo} alt="" loading="lazy" style={{ width: 64, height: 54, objectFit: "contain", background: "#fff", borderRadius: 6 }} />
+      {photo
+        ? <img src={photo} alt="" loading="lazy" style={{ width: 64, height: 54, objectFit: "contain", background: "#fff", borderRadius: 6 }} />
         : <div style={{ width: 64, textAlign: "center", ...small }}>No photo</div>}
       <div style={{ flex: "1 1 260px", minWidth: 0 }}>
         <strong>{item.name}</strong>

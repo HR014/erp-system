@@ -3487,9 +3487,9 @@ export default function QuotationBuilder({
             !/single hole|4-way|6-way/i.test(lbl)
           );
         if (mountingKey === "lcs_d4" || mountingKey === "lcs4")
-          return /double hole.*4-way|\blcs\b.*4-way/i.test(lbl);
+          return /double hole.*4-way/i.test(lbl);
         if (mountingKey === "lcs_d6" || mountingKey === "lcs6")
-          return /double hole.*6-way|\blcs\b.*6-way/i.test(lbl);
+          return /double hole.*6-way/i.test(lbl);
         if (mountingKey === "push") return /push-pull/i.test(lbl);
         if (mountingKey === "geared") return /manual|geared/i.test(lbl);
         if (mountingKey === "electric6")
