@@ -1,3 +1,4 @@
+import { hoistSeries } from '../data/hoistMounting';
 import { HoistRateImages } from './HoistImages';
 import React, { useState, useEffect } from 'react';
 import { KbkStandardRates } from './KbkCostingPanel';
@@ -38,7 +39,8 @@ export default function RateSheetPanel({
   primarySpecs = null,
   additionalTechnicalSheets = [],
   items = [],
-  onUpdateLcsParams = null
+  onUpdateLcsParams = null,
+  onHoistMountingChange = null
 }) {
   const [selectedModule, setSelectedModule] = useState(() =>
     getModuleKeyForProduct(activeProductType)
@@ -177,7 +179,7 @@ export default function RateSheetPanel({
     const filtered = (!isWire && make === 'Malgudi' && malgudiBrand !== 'all')
       ? byType.filter((o) => (malgudiBrand === 'tej' ? /^TEJ/i.test(o.id) : /^Loadmate/i.test(o.id)))
       : byType;
-    const matchMounting = (o) => {
+    const matchMounting = (o, hoistMounting) => {
       const lbl = String(o.label || '').toLowerCase();
       if (hoistMounting === 'lcs_s2') return /single hole.*2-way/i.test(lbl);
       if (hoistMounting === 'lcs_s4') return /single hole.*4-way/i.test(lbl);
@@ -191,9 +193,14 @@ export default function RateSheetPanel({
       if (hoistMounting === 'electric') return /electric|power|motor/i.test(lbl) && !/6-way/i.test(lbl);
       return /hook/i.test(lbl);
     };
-    // Changing the mounting keeps the chosen model when it is offered
-    const pickedFromSidebar = filtered.find((o) => matchMounting(o) && o.rate != null && o.title === selectedHoist?.title)
-      || filtered.find((o) => matchMounting(o) && o.rate != null)
+    // Changing the mounting keeps the chosen model, or at least its series, when it is offered
+    const findByMounting = (mounting) => {
+      const offered = filtered.filter((o) => matchMounting(o, mounting) && o.rate != null);
+      return offered.find((o) => o.title === selectedHoist?.title)
+        || offered.find((o) => hoistSeries(o.specs) === hoistSeries(selectedHoist?.specs))
+        || offered[0];
+    };
+    const pickedFromSidebar = findByMounting(hoistMounting)
       || filtered.find((o) => o.rate != null)
       || filtered[0];
     const picked = (!manualMountingOverride && matchesModule && selectedHoist
@@ -272,8 +279,15 @@ export default function RateSheetPanel({
     const pendantRate = isWire && includeWirePendant ? (currentSheet.rows?.find((r) => r.id === 'hoistPendant' || /pendant/i.test(r.name))?.rate || 0) : 0;
     const hoistSubtotal = entries.reduce((sum, item) => sum + item.unitRate * item.qty, 0);
     const totalEst = hoistSubtotal + panelRate * qty + pendantRate * qty;
-    return { isWire, cap, hol, qty, make, capText, entries, panelRate, pendantRate, totalEst };
+    return { isWire, cap, hol, qty, make, capText, entries, panelRate, pendantRate, totalEst, matchesModule, findByMounting };
   })() : null;
+
+  const changeMounting = (mounting) => {
+    setManualMountingOverride(true);
+    setHoistMounting(mounting);
+    const option = hoistEntriesData.findByMounting(mounting);
+    if (option && hoistEntriesData.matchesModule) onHoistMountingChange?.(option);
+  };
 
   return (
     <aside className="info-card rate-sheet-panel no-print">
@@ -340,7 +354,7 @@ export default function RateSheetPanel({
             )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 85px', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
               {!isWire ? (
-              <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => { setManualMountingOverride(true); setHoistMounting(e.target.value); }}>
+              <select className="select-field" style={{ fontSize: '11.5px', padding: '5px 8px' }} value={hoistMounting} onChange={(e) => changeMounting(e.target.value)}>
                 <option value="hook">Just Hoist (Hook Mounted)</option>
                 {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s2">LCS Single Hole (2-Way Pendant)</option>}
                 {make === 'Carlstahl' && cap <= 0.5 && <option value="lcs_s4">LCS Single Hole (4-Way Pendant)</option>}

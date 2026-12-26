@@ -15,6 +15,7 @@ import TechnicalAnnexureImage from "./TechnicalAnnexureImage";
 import WordDownloadButton from "./WordDownloadButton";
 import { HoistImageSync, markSavedHoistSheet } from "./HoistImages";
 import { hoistReferenceImage } from "../data/hoistImages";
+import { withHoistMounting } from "../data/hoistMounting";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import html2pdf from "html2pdf.js";
 import * as XLSX from "xlsx";
@@ -5637,6 +5638,17 @@ export default function QuotationBuilder({
     : supplierScope;
   const offerScope = [supplierNotes, scopeDetails].filter(Boolean).join("\n");
 
+  // A mounting chosen in the costing sheet also changes the technical sheet, and with it the photo.
+  const applyHoistMounting = (option) => {
+    setSpecs((rows) =>
+      withHoistMounting(rows, option, hoistOptions.filter(({ title }) => title === option.title)),
+    );
+    if (hoistOptions.some(({ id }) => id === option.id)) {
+      setHoistSheetType(option.id);
+      setIncludeHoistPrice(false);
+    }
+  };
+
   const addHoistTechnicalSheet = (replacePrimary = false) => {
     if (!selectedHoist) return;
     if (isHoistProduct && replacePrimary) {
@@ -9508,6 +9520,7 @@ export default function QuotationBuilder({
               eotPlateOverrides={eotPlateOverrides}
               onEotPlateOverridesChange={setEotPlateOverrides}
               selectedHoist={isHoistProduct ? selectedHoist : null}
+              onHoistMountingChange={isHoistProduct ? applyHoistMounting : null}
               primarySpecs={specs}
               additionalTechnicalSheets={additionalTechnicalSheets}
               items={items}
