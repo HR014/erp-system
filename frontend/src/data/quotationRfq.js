@@ -43,8 +43,9 @@ export function readQuotationRfq(lead) {
     }
     return structured ? '' : aliases.map((alias) => labels.get(alias)).find(Boolean) || '';
   };
-  const make = read(['hoistMake', 'make'], ['hoist make', 'make'])
-    || (!structured ? labels.get('hoists')?.match(/\(([^()]+)\)/)?.[1] : '');
+  const customerHoist = rfq?.equipType === 'jib' && /customer/i.test(text(structured?.scope?.hoist));
+  const make = customerHoist ? 'Customer Scope' : (read(['hoistMake', 'make'], ['hoist make', 'make'])
+    || (!structured ? labels.get('hoists')?.match(/\(([^()]+)\)/)?.[1] : ''));
   const angle = read(['angle'], ['angle', 'rotation angle']);
   const rotation = read(['rot'], ['rotation drive', 'rotation type']) || angle.match(/\(([^()]+)\)/)?.[1] || '';
   const capacity = read(['swl'], ['swl', 'cap', 'capacity', 'crane capacity'])

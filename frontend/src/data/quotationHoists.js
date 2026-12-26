@@ -4,7 +4,7 @@ import { buildHoistSpecs, HOIST_CATALOG, MALGUDI_SG_HOIST_SPECS } from './craneT
 import rows from './craftsmanChainSpecs.json';
 import { craftsmanVariants } from './craftsmanVariants.js';
 
-const craftsmanChain = craftsmanVariants(rows);
+export const craftsmanChain = craftsmanVariants(rows);
 
 // Carl Stahl Craftsman E-Series price list (Base = 3m lift, plus extra per-meter chain/cable).
 const carlstahlESeries = [

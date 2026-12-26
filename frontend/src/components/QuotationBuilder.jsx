@@ -18,6 +18,7 @@ import * as XLSX from "xlsx";
 import RateSheetPanel from "./RateSheetPanel";
 import EquipmentDiagram from "./EquipmentDiagram";
 import {
+  craftsmanChain,
   getQuotationHoistOptions,
   getSavedHoistRates,
   resolveHoistFromSpecs,
@@ -29,7 +30,6 @@ import {
 } from "../data/eotCostingMaster";
 import {
   generateDgeotTechnicalSheet,
-  generateJibTechnicalSheet,
   generateLcsTechnicalSheet,
   generateSgeotTechnicalSheet,
   isTechRefSupportedProduct,
@@ -59,7 +59,6 @@ import {
   findMatchingQuotations,
   formatMalgudiQuoteNo,
   buildHoistSpecs,
-  buildJibCraneSpecs,
   isModularCrane,
   DEFAULT_SUPPLIER_SCOPE,
   eotPanelChoice,
@@ -74,6 +73,7 @@ import {
   matchesProductFilter,
 } from "../data/craneTemplates";
 import { getJibDetailsText, getJibCostInputs, findJibItemIndex } from "../data/jibSummary";
+import { buildJibSheet, dropGaDetails, missingJibChoices, readJibSheet, refillJibSheet } from "../data/jibSheet";
 import JibCostPanel from "./JibCostPanel";
 import MergedRfqCosting from "./MergedRfqCosting";
 import { findLinkedLead, isRowOf, leadPatchFromQuotation, mergedInputs, mergedRef, mergedTitle, rfqDifferences, splitQuotationValue } from "../data/mergedRfq";
@@ -1481,30 +1481,6 @@ export default function QuotationBuilder({
         antiCollision: antiCollision ? "Included" : options.antiCollision,
       });
     }
-    if (type === "Jib Crane") {
-      const rotMode = rotation
-        ? /^motor/i.test(rotation)
-          ? "Power"
-          : "Manual"
-        : options.slewing;
-      return generateJibTechnicalSheet({
-        capacity: cap,
-        outreach: span,
-        hol,
-        columnHeight: options.columnHeight,
-        qty,
-        mounting: options.mounting,
-        arms: options.arms,
-        hoistOption: effectiveHoistOpt,
-        dutyClass: options.dutyClass,
-        crossTravel: options.crossTravel,
-        slewing: rotMode,
-        rotationDeg: rotation ? (/^motor/i.test(rotation) ? 360 : 270) : options.rotationDeg,
-        pillarType: options.pillarType,
-        location: options.location,
-        painting: options.painting === "Yellow RAL 1028" ? "RAL epoxy paint as per customer" : options.painting,
-      });
-    }
     // LCS Crane / KBK / LCS Crane
     return generateLcsTechnicalSheet({
       capacity: cap,
@@ -1614,6 +1590,25 @@ export default function QuotationBuilder({
     }
   };
 
+  const jibInputsFromRfq = ({ inputs, rotation, specValues = {} }) => ({
+    ...inputs,
+    rotation,
+    mount: specValues.Mounting,
+    angle: specValues["Rotation Angle"],
+    crossTravel: specValues["Hoist Cross Travel"],
+    control: specValues.Operation,
+    location: specValues.Location,
+  });
+  // Refills the standard jib sheet after a value changes, keeping what was typed by hand.
+  const refillJib = (previous, change = {}, values = rfqInputs) => {
+    const current = { ...values, ...readJibSheet(previous) };
+    return refillJibSheet(
+      previous,
+      buildJibSheet(current, craftsmanChain),
+      buildJibSheet({ ...current, ...change }, craftsmanChain),
+    );
+  };
+
   const syncProductSpecsAndItems = ({
     type = productType,
     cap = calcCap,
@@ -1712,11 +1707,7 @@ export default function QuotationBuilder({
         .map(([label, value]) => `${label}: ${value}`)
         .join(" | ");
     const productSpecs =
-      type === "Jib Crane"
-        ? buildJibCraneSpecs({
-            rotation: /^motor/i.test(rotation) ? "Motorized" : "Manual",
-          })
-        : isHoist
+      isHoist
           ? buildHoistSpecs({ isChainHoist: type.includes("Chain Hoist") })
           : (
               CRANE_TEMPLATES[type] ||
@@ -1781,6 +1772,23 @@ export default function QuotationBuilder({
     }
     if (isHoist && (reset || flangeWidth !== calcFlangeWidth))
       updates["Flange Width (Beam)"] = flangeWidth;
+
+    if (type === "Jib Crane") {
+      const inputs = { cap, span, hol, qty, hoistMake };
+      if (reset) {
+        setSpecs(buildJibSheet(jibInputsFromRfq({ inputs, rotation, specValues }), craftsmanChain));
+        setItems([]);
+        setKbkCosting(null);
+        setIncludeKbkReferencePhoto(false);
+      } else {
+        setSpecs((previous) =>
+          refillJib(previous, inputs).map((spec) =>
+            Object.hasOwn(updates, spec.key) ? { ...spec, value: updates[spec.key] } : spec,
+          ),
+        );
+      }
+      return null;
+    }
 
     if (reset) {
       const fromRfq = Object.entries(specValues).filter(
@@ -2534,7 +2542,7 @@ export default function QuotationBuilder({
     }
     const matchedProduct = matchProductType(lead["Product Type"]);
     const tpl = CRANE_TEMPLATES[matchedProduct] || {};
-    const { inputs, specValues } = readQuotationRfq(lead);
+    const { inputs, rotation, specValues } = readQuotationRfq(lead);
     const isHoist =
       matchedProduct.includes("Wire Rope Hoist") ||
       matchedProduct.includes("Chain Hoist");
@@ -2542,6 +2550,8 @@ export default function QuotationBuilder({
       ...row,
       value: specValues?.[row.key] || row.value,
     }));
+    if (matchedProduct === "Jib Crane")
+      mergedSpecs = buildJibSheet(jibInputsFromRfq({ inputs, rotation, specValues }), craftsmanChain);
     let matchedRate = null;
     let mergedCalc = null;
     if (!isHoist && isTechRefSupportedProduct(matchedProduct)) {
@@ -5355,33 +5365,13 @@ export default function QuotationBuilder({
     specs.find((spec) => spec.key === "Hoist Cross Travel")?.value || "";
 
   const applyJibTemplate = (rotation) => {
-    const current = new Map(specs.map(({ key, value }) => [key, value]));
-    const template = buildJibCraneSpecs({ rotation });
-    const legacyKeys = {
-      "Crane Capacity (SWL)": "Safe Working Load (SWL)",
-      "Span / Arm Length": "Span / Outreach Radius",
-      "Lifting Height": "Height of Lift (HOL)",
-    };
-    setSpecs([
-      ...template.map((spec) => ({
-        ...spec,
-        value:
-          spec.key === "Rotation Drive"
-            ? rotation
-            : (current.get(spec.key) ??
-              current.get(legacyKeys[spec.key]) ??
-              ""),
-      })),
-      ...specs.filter(
-        (spec) =>
-          !template.some(({ key }) => key === spec.key) &&
-          !Object.values(legacyKeys).includes(spec.key) &&
-          !(
-            rotation === "Manual" &&
-            spec.group === "Motor Specification - Rotation"
-          ),
-      ),
-    ]);
+    // The usual angle follows the drive, unless another angle was given.
+    const usualAngle = { Manual: "270 degrees", Motorized: "350 degrees" }[jibRotation];
+    const angle = readJibSheet(specs).angle;
+    setSpecs((previous) =>
+      refillJib(previous, { rotation, ...(angle === usualAngle ? { angle: "" } : {}) })
+        .map((spec) => (spec.key === "Rotation Drive" ? { ...spec, value: rotation } : spec)),
+    );
     if (!primaryTechnicalImage || primaryTechnicalImage === "/jib-manual.png" || primaryTechnicalImage === "/jib-motorized.png") {
       setPrimaryTechnicalImage(rotation === "Motorized" ? "/jib-motorized.png" : "/jib-manual.png");
     }
@@ -5389,12 +5379,19 @@ export default function QuotationBuilder({
 
   const setJibCrossTravel = (value) => {
     setSpecs((previous) =>
-      previous.some((spec) => spec.key === "Hoist Cross Travel")
-        ? previous.map((spec) =>
-            spec.key === "Hoist Cross Travel" ? { ...spec, value } : spec,
-          )
-        : [...previous, { key: "Hoist Cross Travel", value }],
+      refillJib(previous, { crossTravel: value }).map((spec) =>
+        spec.key === "Hoist Cross Travel" ? { ...spec, value } : spec,
+      ),
     );
+  };
+
+  // For older quotations: adds the standard lines and drops the sizes that belong in the GA drawing.
+  const fillJibSheet = () => {
+    setSpecs((previous) => {
+      const kept = dropGaDetails(previous);
+      return refillJibSheet(kept, [], buildJibSheet({ ...rfqInputs, ...readJibSheet(kept) }, craftsmanChain));
+    });
+    setStatusMessage({ type: "info", text: "Jib technical sheet filled. Values you typed are kept." });
   };
 
   const addTechnicalSheet = () => {
@@ -5415,10 +5412,9 @@ export default function QuotationBuilder({
     addTechnicalSheets({
       title: "",
       kind: isModularCrane(productType) ? "modular" : undefined,
-      specs: (productType === "Jib Crane"
-        ? buildJibCraneSpecs({ rotation: jibRotation })
-        : template.specs
-      ).map((spec) => ({ ...spec, value: "" })),
+      specs: productType === "Jib Crane"
+        ? buildJibSheet({}, craftsmanChain)
+        : template.specs.map((spec) => ({ ...spec, value: "" })),
     });
   };
 
@@ -8571,6 +8567,16 @@ export default function QuotationBuilder({
               </label>
               {productType === "Jib Crane" && (
                 <div className="form-row-2">
+                  <div style={{ gridColumn: "1 / -1", display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center", fontSize: "12px" }}>
+                    <button type="button" className="btn-secondary" style={{ fontSize: "12px", padding: "6px 10px" }} onClick={fillJibSheet}>
+                      Fill standard sheet
+                    </button>
+                    {missingJibChoices(specs).length > 0 && (
+                      <span style={{ color: "#b45309", fontWeight: 600 }}>
+                        Not given in the RFQ, please fill in: {missingJibChoices(specs).join(", ")}
+                      </span>
+                    )}
+                  </div>
                   <label className="form-group">
                     <span className="form-label">Jib Rotation Template</span>
                     <select
